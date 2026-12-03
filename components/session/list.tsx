@@ -179,32 +179,32 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type {
-    ArtifactDeleteResult,
-    ArtifactFavoriteToggleResult,
-    ArtifactLinkCheckResult,
-    ArtifactsDeleteResult,
-    NoteMutationResult,
-    SaveLinkResult,
+    ArtifactNoteMutationResult,
+    CheckArtifactLinkReachabilityResult,
+    SaveArtifactLinkResult,
+    ToggleArtifactFavoriteResult,
+    TrashArtifactResult,
+    TrashArtifactsResult,
 } from "@/lib/artifacts/actions";
 import {
-    checkArtifactLinks,
-    createNote,
-    deleteArtifact,
-    deleteArtifacts,
-    readArtifacts,
-    saveLink,
+    checkArtifactLinkReachability,
+    createArtifactNote,
+    getArtifactsByIds,
+    saveArtifactLink,
     toggleArtifactFavorite,
-    updateNote,
+    trashArtifact,
+    trashArtifacts,
+    updateArtifactNote,
 } from "@/lib/artifacts/actions";
 import { getArtifactLabel } from "@/lib/artifacts/display";
-import { collectDuplicateArtifactIds } from "@/lib/artifacts/duplicates";
-import { buildCsvExport } from "@/lib/artifacts/export";
+import { collectDuplicateArtifactLinkIds } from "@/lib/artifacts/duplicates";
+import { buildArtifactCsvExport } from "@/lib/artifacts/export";
 import {
+    ARTIFACT_LINK_CHECK_BATCH_MAX,
     canCheckArtifactLink,
-    LINK_CHECK_BATCH_MAX,
 } from "@/lib/artifacts/link";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
-import { buildSummary } from "@/lib/artifacts/summary";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
+import { buildArtifactSummary } from "@/lib/artifacts/summary";
 import type {
     ArtifactCollectionsUpdateResult,
     ArtifactsCollectionsUpdateResult,
@@ -899,9 +899,9 @@ function useItemActions(args: {
             current.filter((item) => item.id !== targetItem.id)
         );
 
-        let result: ArtifactDeleteResult;
+        let result: TrashArtifactResult;
         try {
-            result = await deleteArtifact(targetItem.id);
+            result = await trashArtifact(targetItem.id);
         } catch (error) {
             log.error("Failed to delete library item", error, {
                 itemId: targetItem.id,
@@ -1362,7 +1362,7 @@ function useCollectionMutations({
     const handleToggleItemFavorite = useStableCallback(
         async (
             item: ArtifactWithCollections
-        ): Promise<ArtifactFavoriteToggleResult> => {
+        ): Promise<ToggleArtifactFavoriteResult> => {
             const requestToken = Symbol(item.id);
             itemFavoriteToggleRequestTokenByItemId.set(item.id, requestToken);
             const currentItem = itemsById.get(item.id);
@@ -1383,7 +1383,7 @@ function useCollectionMutations({
                     favoritedAt: optimisticFavoritedAt,
                 }))
             );
-            let result: ArtifactFavoriteToggleResult;
+            let result: ToggleArtifactFavoriteResult;
             try {
                 result = await toggleArtifactFavorite(item.id);
             } catch (error) {
@@ -1661,9 +1661,9 @@ function useDuplicateRemoval({
                     offset,
                     offset + BATCH_UPDATE_MAX_ITEMS
                 );
-                let result: ArtifactsDeleteResult;
+                let result: TrashArtifactsResult;
                 try {
-                    result = await deleteArtifacts({ itemIds: batchIds });
+                    result = await trashArtifacts({ itemIds: batchIds });
                 } catch (error) {
                     log.error("Failed to remove duplicate bookmarks", error, {
                         batchSize: batchIds.length,
@@ -1977,7 +1977,7 @@ function getUnreachableProbeBatch(
     }
 
     return {
-        batch: candidates.slice(0, LINK_CHECK_BATCH_MAX),
+        batch: candidates.slice(0, ARTIFACT_LINK_CHECK_BATCH_MAX),
         checked: totalProbeable - candidates.length,
         totalProbeable,
     };
@@ -1990,11 +1990,11 @@ function getProbeRetryDelayMs(consecutiveFailures: number): number {
 async function probeUnreachableBatch(
     batch: ArtifactWithCollections[]
 ): Promise<{
-    result: ArtifactLinkCheckResult | null;
+    result: CheckArtifactLinkReachabilityResult | null;
     thrownError: unknown;
 }> {
     try {
-        const result = await checkArtifactLinks({
+        const result = await checkArtifactLinkReachability({
             itemIds: batch.map((item) => item.id),
         });
         return { result, thrownError: null };
@@ -2296,15 +2296,15 @@ async function saveLibraryNoteDraft({
     createKey: string;
     collectionIds?: string[];
     draft: EditorDraft;
-}): Promise<NoteMutationResult> {
+}): Promise<ArtifactNoteMutationResult> {
     try {
         return activeNoteId
-            ? await updateNote({
+            ? await updateArtifactNote({
                   contentMarkdown: draft.contentMarkdown,
                   itemId: activeNoteId,
                   expectedUpdatedAt,
               })
-            : await createNote({
+            : await createArtifactNote({
                   createKey,
                   collectionIds,
                   contentMarkdown: draft.contentMarkdown,
@@ -2324,9 +2324,9 @@ async function createLibraryBookmarkFromPastedUrl({
     url,
 }: {
     url: string;
-}): Promise<SaveLinkResult> {
+}): Promise<SaveArtifactLinkResult> {
     try {
-        return await saveLink({
+        return await saveArtifactLink({
             url,
         });
     } catch {
@@ -3990,7 +3990,7 @@ export function ItemsList({
         setAgentView(null);
     });
 
-    const duplicateItemIds = collectDuplicateArtifactIds(items);
+    const duplicateItemIds = collectDuplicateArtifactLinkIds(items);
 
     const unreachableItemIds = (() => {
         const ids = new Set<string>();
@@ -4169,7 +4169,7 @@ export function ItemsList({
                     const deletedIds = new Set(deletingItemIds);
                     deletedIdsByPendingRead.add(deletedIds);
                     try {
-                        const refreshed = await readArtifacts({
+                        const refreshed = await getArtifactsByIds({
                             includeCollectionItemStats: true,
                             itemIds,
                         });
@@ -4698,7 +4698,7 @@ export function ItemsList({
             }
 
             try {
-                const { blob, name } = buildCsvExport(
+                const { blob, name } = buildArtifactCsvExport(
                     "Section",
                     sectionTitle,
                     sectionItems
@@ -5046,7 +5046,7 @@ export function ItemsList({
                                                                 ? clearLibraryPalette
                                                                 : undefined
                                                         }
-                                                        summary={buildSummary(
+                                                        summary={buildArtifactSummary(
                                                             filteredItems
                                                         )}
                                                     />

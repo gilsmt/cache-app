@@ -7,10 +7,79 @@ import {
     HOST_DEFINITIONS,
 } from "@/lib/integrations/registry";
 import type { Prisma } from "@/prisma/client/client";
+import { ARTIFACT_LIST_ORDER } from "./record";
 
 const WWW_DOMAIN_PREFIX_PATTERN = /^www\./u;
 
-export function buildArtifactTextSearch(terms: readonly string[]) {
+const ARTIFACT_SEARCH_BATCH_SIZE = 50;
+
+// Filter rendered note text before applying the caller's page bounds.
+export async function searchArtifactIds(args: {
+    cursor?: string;
+    includeTotal?: boolean;
+    offset?: number;
+    take: number;
+    terms: readonly string[];
+    where: Prisma.ArtifactWhereInput & { userId: string };
+}) {
+    const { prisma } = await import("@/prisma");
+    const search = buildArtifactTextSearch(args.terms);
+    const where = { AND: [args.where, search.candidates] };
+    const offset = args.offset ?? 0;
+    const itemIds: string[] = [];
+    let matchedCount = 0;
+    let boundary = args.cursor
+        ? await prisma.artifact.findUnique({
+              select: { createdAt: true, id: true },
+              where: { id: args.cursor, userId: args.where.userId },
+          })
+        : null;
+    if (args.cursor && !boundary) {
+        return { itemIds, matchedCount };
+    }
+
+    while (true) {
+        const rows = await prisma.artifact.findMany({
+            orderBy: ARTIFACT_LIST_ORDER,
+            select: { contentMarkdown: true, createdAt: true, id: true },
+            take: ARTIFACT_SEARCH_BATCH_SIZE,
+            where: boundary
+                ? {
+                      ...where,
+                      OR: [
+                          { createdAt: { lt: boundary.createdAt } },
+                          {
+                              createdAt: boundary.createdAt,
+                              id: { lt: boundary.id },
+                          },
+                      ],
+                  }
+                : where,
+        });
+        for (const row of rows) {
+            if (
+                row.contentMarkdown !== null &&
+                !search.matchesNote(row.contentMarkdown)
+            ) {
+                continue;
+            }
+            if (matchedCount >= offset && itemIds.length < args.take) {
+                itemIds.push(row.id);
+            }
+            matchedCount += 1;
+            if (!args.includeTotal && itemIds.length === args.take) {
+                return { itemIds, matchedCount };
+            }
+        }
+        const last = rows.at(-1);
+        if (!last || rows.length < ARTIFACT_SEARCH_BATCH_SIZE) {
+            return { itemIds, matchedCount };
+        }
+        boundary = { createdAt: last.createdAt, id: last.id };
+    }
+}
+
+function buildArtifactTextSearch(terms: readonly string[]) {
     const noteTerms = terms.map((term) => term.toLowerCase());
     const linkConditions = terms.map((term): Prisma.ArtifactWhereInput => {
         const literal = escapeLikePattern(term);
@@ -33,7 +102,7 @@ export function buildArtifactTextSearch(terms: readonly string[]) {
     };
 }
 
-export function buildDomainCondition(
+export function buildArtifactDomainFilter(
     domainFilters: string[]
 ): Prisma.ArtifactWhereInput | null {
     if (domainFilters.length === 0) {
@@ -112,7 +181,7 @@ function buildDomainMatchPredicates(
     return predicates;
 }
 
-export function buildHostCondition(
+export function buildArtifactHostFilter(
     hosts: readonly ArtifactHost[]
 ): Prisma.ArtifactWhereInput | null {
     if (hosts.length === 0) {

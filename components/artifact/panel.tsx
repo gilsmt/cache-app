@@ -48,9 +48,9 @@ import {
     ScrollBar,
 } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
-import type { NoteMutationResult } from "@/lib/artifacts/actions";
-import { readArtifacts } from "@/lib/artifacts/actions";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import type { ArtifactNoteMutationResult } from "@/lib/artifacts/actions";
+import { getArtifactsByIds } from "@/lib/artifacts/actions";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import { useSession } from "@/lib/auth/client";
 import { ACTION_STATUS, ITEM_KIND_LINK } from "@/lib/common/constants";
 import { getOwnerDocument, getOwnerWindow } from "@/lib/common/dom";
@@ -107,7 +107,7 @@ export type EditorSaveHandler = (
     draft: EditorDraft,
     noteId: string | null,
     context: EditorSaveContext
-) => Promise<NoteMutationResult>;
+) => Promise<ArtifactNoteMutationResult>;
 
 interface SidePanelTabState {
     activeIndex: number;
@@ -326,7 +326,7 @@ async function fetchSideNote([_key, _userId, itemId]: readonly [
     string,
     string,
 ]): Promise<SidePanelNote | null> {
-    const result = await readArtifacts({ itemIds: [itemId] });
+    const result = await getArtifactsByIds({ itemIds: [itemId] });
     if (result.status !== ACTION_STATUS.SUCCESS) {
         throw new Error(result.message);
     }

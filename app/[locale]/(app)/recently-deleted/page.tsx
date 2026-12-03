@@ -8,7 +8,7 @@ import { buildPageMetadata } from "@/app/metadata";
 import { RecentlyDeletedList } from "@/components/recently-deleted/list";
 import { SidebarPanel } from "@/components/session/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { listRecentlyDeletedItems } from "@/lib/artifacts/service";
+import { listRecoverableArtifacts } from "@/lib/artifacts/trash";
 import { getSessionUserId } from "@/lib/auth/session";
 
 const RECENTLY_DELETED_SKELETON_KEYS = [
@@ -84,7 +84,7 @@ async function RecentlyDeletedPageBody() {
         return redirect("/");
     }
 
-    const items = await listRecentlyDeletedItems({ userId });
+    const items = await listRecoverableArtifacts({ userId });
 
     return (
         <div className="flex flex-col gap-8">

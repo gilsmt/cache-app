@@ -19,15 +19,15 @@ import {
 import { ErrorMessage } from "@/components/ui/error-message";
 import { Spinner } from "@/components/ui/spinner";
 import {
-    purgeAllRecentlyDeletedItems,
     purgeArtifact,
+    purgeTrashedArtifacts,
     restoreArtifact,
 } from "@/lib/artifacts/actions";
 import {
     getArtifactDisplayUrl,
     getArtifactLabel,
 } from "@/lib/artifacts/display";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import {
     ACTION_STATUS,
     ARTIFACT_TRASH_WINDOW_DAYS,
@@ -216,7 +216,7 @@ export function RecentlyDeletedList({ items }: RecentlyDeletedListProps) {
         setDeleteAllFailure(null);
         startDeleteAllTransition(async () => {
             try {
-                const response = await purgeAllRecentlyDeletedItems();
+                const response = await purgeTrashedArtifacts();
                 if (response.status === ACTION_STATUS.DELETED) {
                     setHiddenItemIds(
                         (current) =>

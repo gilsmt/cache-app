@@ -7,7 +7,8 @@ import type { McpHandlerOptions } from "mcp-handler";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import * as z from "zod";
 import { ArtifactError } from "@/lib/artifacts/error";
-import { getArtifactById, trashArtifact } from "@/lib/artifacts/service";
+import { findArtifactById } from "@/lib/artifacts/service";
+import { trashArtifact } from "@/lib/artifacts/trash";
 import { listCollections } from "@/lib/collections/service";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { isTrustedCacheWebOrigin } from "@/lib/common/security/origins";
@@ -202,7 +203,7 @@ async function handleGetArtifact(
     const { userId } = auth;
 
     try {
-        const item = await getArtifactById({
+        const item = await findArtifactById({
             itemId: args.itemId,
             userId,
         });

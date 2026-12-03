@@ -1,7 +1,7 @@
 import "server-only";
 
-import { getNotePreview } from "@/lib/artifacts/display";
-import { searchArtifactIds } from "@/lib/artifacts/service";
+import { getArtifactNoteExcerpt } from "@/lib/artifacts/display";
+import { searchArtifactIds } from "@/lib/artifacts/search";
 import { mapMembershipRelations } from "@/lib/collections/utils";
 import { getMarkdownPlainText } from "@/lib/common/markdown";
 import { splitWords } from "@/lib/common/string";
@@ -121,7 +121,7 @@ export async function listAutomationPayloadItems(args: {
                 postedAt: item.postedAt?.toISOString() ?? null,
                 host: getArtifactHost(item),
                 textPreview: text
-                    ? getNotePreview(
+                    ? getArtifactNoteExcerpt(
                           text,
                           terms,
                           AUTOMATION_TEXT_PREVIEW_LENGTH_MAX

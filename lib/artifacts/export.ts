@@ -2,9 +2,10 @@ import { MIME_TYPES } from "@/lib/common/constants";
 import { toCsv } from "@/lib/common/csv";
 import { slugify } from "@/lib/common/string";
 import { normalizeURL } from "@/lib/common/url";
-import type { ArtifactWithCollections } from "./service";
+import { getArtifactNoteTitle } from "./display";
+import type { ArtifactWithCollections } from "./record";
 
-export function buildCsvExport(
+export function buildArtifactCsvExport(
     group: "Collection" | "Section",
     label: string,
     items: readonly ArtifactWithCollections[]
@@ -29,17 +30,7 @@ export function buildCsvExport(
     };
 }
 
-export function getExportTitle(plainText: string): string {
-    for (const line of plainText.split("\n")) {
-        const trimmed = line.trim();
-        if (trimmed.length > 0) {
-            return trimmed;
-        }
-    }
-    return "";
-}
-
-export function buildMarkdownExport(
+export function buildArtifactNoteMarkdownExport(
     contentMarkdown: string,
     plainText: string
 ): { blob: Blob; name: string } {
@@ -47,6 +38,6 @@ export function buildMarkdownExport(
         blob: new Blob([contentMarkdown], {
             type: MIME_TYPES.markdown,
         }),
-        name: slugify(getExportTitle(plainText)) || "note",
+        name: slugify(getArtifactNoteTitle(plainText)) || "note",
     };
 }

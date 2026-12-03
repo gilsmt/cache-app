@@ -1,7 +1,7 @@
 import "server-only";
 
 import { ArtifactError } from "@/lib/artifacts/error";
-import { saveLink } from "@/lib/artifacts/service";
+import { saveArtifactLink } from "@/lib/artifacts/service";
 import { LibraryCollectionError } from "@/lib/collections/error";
 import {
     createCollection,
@@ -103,7 +103,7 @@ export async function clipPageFromExtension(args: {
 }): Promise<ExtensionClipResult> {
     const collectionIds = unique(args.body.collectionIds);
     try {
-        const { created, item } = await saveLink({
+        const { created, item } = await saveArtifactLink({
             caption: args.body.caption,
             updateExistingCaption: false,
             url: args.body.url,

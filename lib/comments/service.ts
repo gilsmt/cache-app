@@ -1,9 +1,9 @@
 import "server-only";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import {
     ARTIFACT_COLLECTIONS_INCLUDE,
     toArtifactWithCollections,
-} from "@/lib/artifacts/service";
+} from "@/lib/artifacts/record";
 
 import { SORT_DESC } from "@/lib/common/constants";
 import { prisma } from "@/prisma";

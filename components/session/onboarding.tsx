@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/menu";
 import { ProgressCircle } from "@/components/ui/progress-circle";
 import { useSidebarContext } from "@/components/ui/sidebar";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import { buildPublicCollectionShareUrl } from "@/lib/collections/share/url";
 import type { LibraryCollectionSummary } from "@/lib/collections/utils";
 import { addUnique } from "@/lib/common/array";

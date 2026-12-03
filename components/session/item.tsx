@@ -71,7 +71,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Ticker } from "@/components/ui/ticker";
 import { Toolbar, ToolbarButton } from "@/components/ui/toolbar";
 import { getArtifactLabel } from "@/lib/artifacts/display";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import {
     ACTION_STATUS,
     FALLBACK_URL,

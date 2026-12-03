@@ -1,9 +1,7 @@
 import "server-only";
 
-import {
-    getRecentlyDeletedItemsWhere,
-    SAVED_LINK_URL_BYTES_MAX,
-} from "@/lib/artifacts/service";
+import { ARTIFACT_LINK_URL_BYTES_MAX } from "@/lib/artifacts/link";
+import { buildRecoverableArtifactFilter } from "@/lib/artifacts/trash";
 import { chunk } from "@/lib/common/array";
 import { ITEM_KIND_LINK } from "@/lib/common/constants";
 import { tryParseUrl } from "@/lib/common/url";
@@ -35,7 +33,7 @@ export async function importArtifactLinks(args: {
         if (
             !url ||
             (url.protocol !== "http:" && url.protocol !== "https:") ||
-            Buffer.byteLength(url.href, "utf8") > SAVED_LINK_URL_BYTES_MAX
+            Buffer.byteLength(url.href, "utf8") > ARTIFACT_LINK_URL_BYTES_MAX
         ) {
             skippedCount += 1;
             continue;
@@ -74,7 +72,7 @@ export async function importArtifactLinks(args: {
                     const trashed = await tx.artifact.findMany({
                         select: { url: true },
                         where: {
-                            ...getRecentlyDeletedItemsWhere(args.userId),
+                            ...buildRecoverableArtifactFilter(args.userId),
                             url: {
                                 in: created.flatMap(({ url }) => url ?? []),
                             },

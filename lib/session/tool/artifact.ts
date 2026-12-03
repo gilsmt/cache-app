@@ -1,7 +1,7 @@
 import { tool } from "ai";
 import * as z from "zod";
 import { ArtifactError } from "@/lib/artifacts/error";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 
 const ARTIFACT_CONTENT_LENGTH_MAX = 100_000;
 
@@ -69,10 +69,10 @@ export function buildArtifactTools(args: {
                 "Read a saved bookmark or the complete Markdown and text of a note by itemId. Use search_library to find IDs. Read a note before editing it; retain its updatedAt value. IDs are tool control data and must not be shown to the user.",
             execute: (input) =>
                 runArtifactTool(async () => {
-                    const { getArtifactById } = await import(
+                    const { findArtifactById } = await import(
                         "@/lib/artifacts/service"
                     );
-                    const item = await getArtifactById({
+                    const item = await findArtifactById({
                         itemId: input.itemId,
                         userId: args.context.userId,
                     });
@@ -91,10 +91,10 @@ export function buildArtifactTools(args: {
                 "Save a new editable note, memo, summary, or learning plan to the user's library when the user requests a lasting document. Ordinary conversational answers stay in chat. Use update_note to edit an identified target. Use Markdown to preserve formatting and citation links.",
             execute: (input) =>
                 runArtifactTool(async () => {
-                    const { createNote } = await import(
+                    const { createArtifactNote } = await import(
                         "@/lib/artifacts/service"
                     );
-                    const { item } = await createNote(
+                    const { item } = await createArtifactNote(
                         args.context.userId,
                         input.contentMarkdown,
                         input.collectionIds ?? [],
@@ -114,10 +114,10 @@ export function buildArtifactTools(args: {
                 "Save an HTTP or HTTPS bookmark when the user asks to save a link. Re-saving the same URL is safe. Save authored analysis in a separate note.",
             execute: (input) =>
                 runArtifactTool(async () => {
-                    const { saveLink } = await import(
+                    const { saveArtifactLink } = await import(
                         "@/lib/artifacts/service"
                     );
-                    const { item } = await saveLink({
+                    const { item } = await saveArtifactLink({
                         ...input,
                         userId: args.context.userId,
                     });
@@ -135,10 +135,10 @@ export function buildArtifactTools(args: {
                 "Update an existing note in place when the user's request identifies that note as the target. First read the full note with get_artifact and copy its updatedAt into expectedUpdatedAt. Leave ambiguous targets unchanged. On conflict, read again and preserve intervening edits.",
             execute: (input) =>
                 runArtifactTool(async () => {
-                    const { updateNote } = await import(
+                    const { updateArtifactNote } = await import(
                         "@/lib/artifacts/service"
                     );
-                    const item = await updateNote(
+                    const item = await updateArtifactNote(
                         args.context.userId,
                         input.itemId,
                         input.contentMarkdown,

@@ -27,7 +27,6 @@ export type LibraryCollectionItemStats = Pick<
     "hosts" | "id" | "itemCount" | "updatedAt"
 >;
 
-/** Field the collections list is sorted by; "text-match" ranks by name query match. */
 export type CollectionSortField =
     | "count"
     | "created"

@@ -2,17 +2,20 @@ import "server-only";
 
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import type * as z from "zod";
-import { getNotePreview } from "@/lib/artifacts/display";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import { getArtifactNoteExcerpt } from "@/lib/artifacts/display";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import {
     ARTIFACT_COLLECTIONS_INCLUDE,
-    createNote,
-    saveLink,
-    searchArtifactIds,
+    ARTIFACT_LIST_ORDER,
     toArtifactWithCollections,
-    updateNote,
+} from "@/lib/artifacts/record";
+import { searchArtifactIds } from "@/lib/artifacts/search";
+import {
+    createArtifactNote,
+    saveArtifactLink,
+    updateArtifactNote,
 } from "@/lib/artifacts/service";
-import { BASE_URL, SORT_DESC } from "@/lib/common/constants";
+import { BASE_URL } from "@/lib/common/constants";
 import { plainTextToMarkdown } from "@/lib/common/markdown";
 import { splitWords } from "@/lib/common/string";
 
@@ -73,7 +76,7 @@ export async function listMcpArtifacts(args: ListMcpArtifactsArgs) {
     const [items, total] = await Promise.all([
         prisma.artifact.findMany({
             include: ARTIFACT_COLLECTIONS_INCLUDE,
-            orderBy: [{ createdAt: SORT_DESC }, { id: SORT_DESC }],
+            orderBy: ARTIFACT_LIST_ORDER,
             skip: search ? undefined : skip,
             take: limit,
             where: search ? { ...where, id: { in: search.itemIds } } : where,
@@ -93,14 +96,14 @@ export async function addArtifact(
     args: z.infer<typeof McpAddArtifactInputSchema> & { userId: string }
 ): Promise<ArtifactWithCollections> {
     if ("url" in args) {
-        return (await saveLink(args)).item;
+        return (await saveArtifactLink(args)).item;
     }
 
     const markdown =
         "contentMarkdown" in args
             ? args.contentMarkdown
             : plainTextToMarkdown(args.contentText);
-    const result = await createNote(
+    const result = await createArtifactNote(
         args.userId,
         markdown,
         [],
@@ -116,7 +119,7 @@ export function updateArtifact(
         "contentMarkdown" in args
             ? args.contentMarkdown
             : plainTextToMarkdown(args.contentText);
-    return updateNote(
+    return updateArtifactNote(
         args.userId,
         args.itemId,
         markdown,
@@ -260,7 +263,7 @@ export function toMcpArtifactSummary(
         notePreview:
             item.contentText === null
                 ? null
-                : getNotePreview(
+                : getArtifactNoteExcerpt(
                       item.contentText,
                       terms,
                       MCP_NOTE_PREVIEW_MAX_LENGTH

@@ -14,7 +14,7 @@ import { ItemsStateProvider } from "@/components/session/items";
 import { ItemsList } from "@/components/session/list";
 import { SidebarPanel } from "@/components/session/sidebar";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { getLibrary } from "@/lib/artifacts/service";
+import { listArtifacts } from "@/lib/artifacts/service";
 import { getSessionUserId } from "@/lib/auth/session";
 import { userHasProAccess } from "@/lib/billing/service";
 import { listCollections } from "@/lib/collections/service";
@@ -63,7 +63,7 @@ export default async function LibraryPage() {
         connectionState,
     ] = await Promise.all([
         userHasProAccess(userId).then((hasAccess) =>
-            getLibrary({ hasAccess, userId })
+            listArtifacts({ hasAccess, userId })
         ),
         listCollections({ userId }),
         loadIntegrationConnectionState({ userId }),

@@ -27,80 +27,86 @@ import { parseStandaloneUrl } from "@/lib/common/url";
 import { fetchLinkPreview } from "@/lib/preview/service";
 import { autoTagArtifactsByIds } from "@/lib/session/collections/engine";
 import { ArtifactError } from "./error";
-import { LINK_CHECK_BATCH_MAX } from "./link";
-import type { ArtifactWithCollections, LinkCheckResult } from "./service";
+import {
+    ARTIFACT_LINK_CHECK_BATCH_MAX,
+    ARTIFACT_LINK_URL_BYTES_MAX,
+} from "./link";
+import type { ArtifactLinkProbeResult } from "./link-reachability";
+import * as reachability from "./link-reachability";
+import type { ArtifactWithCollections } from "./record";
 import * as service from "./service";
+import * as trash from "./trash";
 
 const log = createLogger("artifact:actions");
 
 const PASTED_LINK_PREVIEW_TIMEOUT_MS = 5000;
-const SaveLinkInputSchema = z.object({ url: z.string().trim().min(1) });
+const SaveArtifactLinkInputSchema = z.object({ url: z.string().trim().min(1) });
 
 const TrimmedIdSchema = z.string().trim();
 const ArtifactIdSchema = TrimmedIdSchema.min(1);
 const ArtifactIdsSchema = z.array(ArtifactIdSchema).min(1);
 
-const CreateNoteInputSchema = z.object({
+const CreateArtifactNoteInputSchema = z.object({
     createKey: z.uuid(),
     collectionIds: z.array(ArtifactIdSchema).max(MAX_COLLECTIONS_PER_ITEM),
     contentMarkdown: z.string().optional(),
 });
 
-const UpdateNoteInputSchema = z.object({
+const UpdateArtifactNoteInputSchema = z.object({
     expectedUpdatedAt: z.iso.datetime(),
     contentMarkdown: z.string(),
     itemId: ArtifactIdSchema,
 });
 
 const ARTIFACT_VALIDATION_MESSAGES = {
-    itemDeleteIdRequired: "Select a saved item before trying to delete it.",
+    artifactTrashIdRequired: "Select a saved item before trying to delete it.",
     itemFavoriteIdRequired: "Select a saved item before favoriting.",
     itemPurgeIdRequired: "Select a trashed item to permanently delete.",
     itemRestoreIdRequired: "Select a trashed item to restore.",
 };
 
-const ArtifactDeleteInputSchema = z.object({
+const TrashArtifactInputSchema = z.object({
     itemId: TrimmedIdSchema.min(
         1,
-        ARTIFACT_VALIDATION_MESSAGES.itemDeleteIdRequired
+        ARTIFACT_VALIDATION_MESSAGES.artifactTrashIdRequired
     ),
 });
 
-const ArtifactFavoriteToggleInputSchema = z.object({
+const ToggleArtifactFavoriteInputSchema = z.object({
     itemId: TrimmedIdSchema.min(
         1,
         ARTIFACT_VALIDATION_MESSAGES.itemFavoriteIdRequired
     ),
 });
 
-const ArtifactRestoreInputSchema = z.object({
+const RestoreArtifactInputSchema = z.object({
     itemId: TrimmedIdSchema.min(
         1,
         ARTIFACT_VALIDATION_MESSAGES.itemRestoreIdRequired
     ),
 });
 
-const ArtifactPurgeInputSchema = z.object({
+const PurgeArtifactInputSchema = z.object({
     itemId: TrimmedIdSchema.min(
         1,
         ARTIFACT_VALIDATION_MESSAGES.itemPurgeIdRequired
     ),
 });
 
-const ArtifactsDeleteInputSchema = z.object({
+const TrashArtifactsInputSchema = z.object({
     itemIds: ArtifactIdsSchema.max(BATCH_UPDATE_MAX_ITEMS),
 });
 
-const ArtifactLinkCheckInputSchema = z.object({
-    itemIds: ArtifactIdsSchema.max(LINK_CHECK_BATCH_MAX),
+const CheckArtifactLinkReachabilityInputSchema = z.object({
+    itemIds: ArtifactIdsSchema.max(ARTIFACT_LINK_CHECK_BATCH_MAX),
 });
 
-const ReadArtifactsInputSchema = z.object({
+const GetArtifactsByIdsInputSchema = z.object({
     includeCollectionItemStats: z.boolean().optional(),
     itemIds: ArtifactIdsSchema.max(ARTIFACT_READ_BATCH_SIZE),
 });
 
-export type NoteMutationResult =
+export type ArtifactNoteMutationResult =
     | {
           collectionSummaries: LibraryCollectionSummary[];
           item: ArtifactWithCollections;
@@ -116,12 +122,12 @@ export type NoteMutationResult =
               | "CONFLICT";
       };
 
-export async function createNote(input: {
+export async function createArtifactNote(input: {
     createKey: string;
     collectionIds?: string[];
     contentMarkdown?: string;
-}): Promise<NoteMutationResult> {
-    const parsed = CreateNoteInputSchema.safeParse({
+}): Promise<ArtifactNoteMutationResult> {
+    const parsed = CreateArtifactNoteInputSchema.safeParse({
         createKey: input.createKey,
         collectionIds: input.collectionIds ?? [],
         contentMarkdown: input.contentMarkdown,
@@ -147,7 +153,7 @@ export async function createNote(input: {
     const collectionIds = unique(parsed.data.collectionIds);
 
     try {
-        const result = await service.createNote(
+        const result = await service.createArtifactNote(
             userId,
             parsed.data.contentMarkdown ?? "",
             collectionIds,
@@ -175,12 +181,12 @@ export async function createNote(input: {
     }
 }
 
-export async function updateNote(input: {
+export async function updateArtifactNote(input: {
     contentMarkdown: string;
     itemId: string;
     expectedUpdatedAt: string | null;
-}): Promise<NoteMutationResult> {
-    const parsed = UpdateNoteInputSchema.safeParse(input);
+}): Promise<ArtifactNoteMutationResult> {
+    const parsed = UpdateArtifactNoteInputSchema.safeParse(input);
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
@@ -198,7 +204,7 @@ export async function updateNote(input: {
     const { userId } = actor;
 
     try {
-        const item = await service.updateNote(
+        const item = await service.updateArtifactNote(
             userId,
             parsed.data.itemId,
             parsed.data.contentMarkdown,
@@ -226,7 +232,7 @@ export async function updateNote(input: {
     }
 }
 
-export async function readArtifacts(input: {
+export async function getArtifactsByIds(input: {
     includeCollectionItemStats?: boolean;
     itemIds: string[];
 }): Promise<
@@ -237,7 +243,7 @@ export async function readArtifacts(input: {
       }
     | { status: "INVALID" | "UNAUTHORIZED" | "ERROR"; message: string }
 > {
-    const parsed = ReadArtifactsInputSchema.safeParse(input);
+    const parsed = GetArtifactsByIdsInputSchema.safeParse(input);
     if (!parsed.success) {
         return { status: "INVALID", message: "Choose saved items to refresh." };
     }
@@ -266,7 +272,7 @@ export async function readArtifacts(input: {
     }
 }
 
-export type ArtifactDeleteResult =
+export type TrashArtifactResult =
     | {
           collectionSummaries: LibraryCollectionSummary[];
           itemId: string;
@@ -274,7 +280,7 @@ export type ArtifactDeleteResult =
       }
     | ActionError;
 
-export type ArtifactsDeleteResult =
+export type TrashArtifactsResult =
     | {
           collectionSummaries: LibraryCollectionSummary[];
           itemIds: string[];
@@ -282,7 +288,7 @@ export type ArtifactsDeleteResult =
       }
     | ActionError;
 
-export type ArtifactRestoreResult =
+export type RestoreArtifactResult =
     | {
           collectionSummaries: LibraryCollectionSummary[];
           itemId: string;
@@ -290,38 +296,38 @@ export type ArtifactRestoreResult =
       }
     | ActionError;
 
-export type ArtifactPurgeResult =
+export type PurgeArtifactResult =
     | {
           itemId: string;
           status: typeof ACTION_STATUS.DELETED;
       }
     | ActionError;
 
-export type ArtifactFavoriteToggleResult =
+export type ToggleArtifactFavoriteResult =
     | {
           item: ArtifactWithCollections;
           status: typeof ACTION_STATUS.UPDATED;
       }
     | ActionError;
 
-export type ArtifactLinkCheckResult =
+export type CheckArtifactLinkReachabilityResult =
     | {
           rateLimited: boolean;
-          results: LinkCheckResult[];
+          results: ArtifactLinkProbeResult[];
           retryAfterMs: number;
           status: typeof ACTION_STATUS.SUCCESS;
       }
     | ActionError;
 
-export async function deleteArtifact(
+export async function trashArtifact(
     itemId: string
-): Promise<ArtifactDeleteResult> {
-    const parsed = ArtifactDeleteInputSchema.safeParse({ itemId });
+): Promise<TrashArtifactResult> {
+    const parsed = TrashArtifactInputSchema.safeParse({ itemId });
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
                 parsed,
-                ARTIFACT_VALIDATION_MESSAGES.itemDeleteIdRequired
+                ARTIFACT_VALIDATION_MESSAGES.artifactTrashIdRequired
             ),
             status: ACTION_STATUS.INVALID,
         };
@@ -335,7 +341,7 @@ export async function deleteArtifact(
     }
 
     try {
-        const result = await service.trashArtifact({
+        const result = await trash.trashArtifact({
             itemId: parsed.data.itemId,
             userId: actor.userId,
         });
@@ -357,17 +363,17 @@ export async function deleteArtifact(
     }
 }
 
-export async function deleteArtifacts(input: {
+export async function trashArtifacts(input: {
     itemIds: string[];
-}): Promise<ArtifactsDeleteResult> {
-    const parsed = ArtifactsDeleteInputSchema.safeParse({
+}): Promise<TrashArtifactsResult> {
+    const parsed = TrashArtifactsInputSchema.safeParse({
         itemIds: unique(input.itemIds),
     });
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
                 parsed,
-                ARTIFACT_VALIDATION_MESSAGES.itemDeleteIdRequired
+                ARTIFACT_VALIDATION_MESSAGES.artifactTrashIdRequired
             ),
             status: ACTION_STATUS.INVALID,
         };
@@ -381,7 +387,7 @@ export async function deleteArtifacts(input: {
     }
 
     try {
-        const result = await service.trashArtifacts({
+        const result = await trash.trashArtifacts({
             itemIds: parsed.data.itemIds,
             userId: actor.userId,
         });
@@ -405,8 +411,8 @@ export async function deleteArtifacts(input: {
 
 export async function restoreArtifact(
     itemId: string
-): Promise<ArtifactRestoreResult> {
-    const parsed = ArtifactRestoreInputSchema.safeParse({ itemId });
+): Promise<RestoreArtifactResult> {
+    const parsed = RestoreArtifactInputSchema.safeParse({ itemId });
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
@@ -425,7 +431,7 @@ export async function restoreArtifact(
     }
 
     try {
-        const result = await service.restoreArtifact({
+        const result = await trash.restoreArtifact({
             itemId: parsed.data.itemId,
             userId: actor.userId,
         });
@@ -452,8 +458,8 @@ export async function restoreArtifact(
 
 export async function purgeArtifact(
     itemId: string
-): Promise<ArtifactPurgeResult> {
-    const parsed = ArtifactPurgeInputSchema.safeParse({ itemId });
+): Promise<PurgeArtifactResult> {
+    const parsed = PurgeArtifactInputSchema.safeParse({ itemId });
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
@@ -472,7 +478,7 @@ export async function purgeArtifact(
     }
 
     try {
-        const result = await service.purgeArtifact({
+        const result = await trash.purgeArtifact({
             itemId: parsed.data.itemId,
             userId: actor.userId,
         });
@@ -494,14 +500,14 @@ export async function purgeArtifact(
     }
 }
 
-export type ArtifactPurgeAllResult =
+export type PurgeTrashedArtifactsResult =
     | {
           purgedItemIds: string[];
           status: typeof ACTION_STATUS.DELETED;
       }
     | ActionError;
 
-export async function purgeAllRecentlyDeletedItems(): Promise<ArtifactPurgeAllResult> {
+export async function purgeTrashedArtifacts(): Promise<PurgeTrashedArtifactsResult> {
     const actor = await requireActionUserId(
         "Sign in again to manage saved items."
     );
@@ -510,7 +516,7 @@ export async function purgeAllRecentlyDeletedItems(): Promise<ArtifactPurgeAllRe
     }
 
     try {
-        const result = await service.purgeAllRecentlyDeletedItems({
+        const result = await trash.purgeTrashedArtifacts({
             userId: actor.userId,
         });
 
@@ -533,8 +539,8 @@ export async function purgeAllRecentlyDeletedItems(): Promise<ArtifactPurgeAllRe
 
 export async function toggleArtifactFavorite(
     itemId: string
-): Promise<ArtifactFavoriteToggleResult> {
-    const parsed = ArtifactFavoriteToggleInputSchema.safeParse({ itemId });
+): Promise<ToggleArtifactFavoriteResult> {
+    const parsed = ToggleArtifactFavoriteInputSchema.safeParse({ itemId });
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
@@ -573,10 +579,10 @@ export async function toggleArtifactFavorite(
     }
 }
 
-export async function checkArtifactLinks(input: {
+export async function checkArtifactLinkReachability(input: {
     itemIds: string[];
-}): Promise<ArtifactLinkCheckResult> {
-    const parsed = ArtifactLinkCheckInputSchema.safeParse(input);
+}): Promise<CheckArtifactLinkReachabilityResult> {
+    const parsed = CheckArtifactLinkReachabilityInputSchema.safeParse(input);
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
@@ -595,7 +601,7 @@ export async function checkArtifactLinks(input: {
     }
 
     try {
-        const outcome = await service.checkLinks({
+        const outcome = await reachability.checkArtifactLinkReachability({
             itemIds: parsed.data.itemIds,
             userId: actor.userId,
         });
@@ -615,17 +621,17 @@ export async function checkArtifactLinks(input: {
     }
 }
 
-export type SaveLinkResult =
+export type SaveArtifactLinkResult =
     | { item: ArtifactWithCollections; status: "SUCCESS" }
     | {
           message: string;
           status: "ERROR" | "INVALID" | "UNAUTHORIZED" | "TRASHED";
       };
 
-export async function saveLink(input: {
+export async function saveArtifactLink(input: {
     url: string;
-}): Promise<SaveLinkResult> {
-    const parsed = SaveLinkInputSchema.safeParse(input);
+}): Promise<SaveArtifactLinkResult> {
+    const parsed = SaveArtifactLinkInputSchema.safeParse(input);
     const url = parsed.success ? parseStandaloneUrl(parsed.data.url) : null;
     if (!url) {
         return {
@@ -634,9 +640,7 @@ export async function saveLink(input: {
         };
     }
 
-    if (
-        Buffer.byteLength(url.href, "utf8") > service.SAVED_LINK_URL_BYTES_MAX
-    ) {
+    if (Buffer.byteLength(url.href, "utf8") > ARTIFACT_LINK_URL_BYTES_MAX) {
         return { message: "This URL is too long to save.", status: "INVALID" };
     }
 
@@ -651,7 +655,7 @@ export async function saveLink(input: {
                 timeoutMs: PASTED_LINK_PREVIEW_TIMEOUT_MS,
             })
         )?.title;
-        const { item, created } = await service.saveLink({
+        const { item, created } = await service.saveArtifactLink({
             caption: title ?? undefined,
             updateExistingCaption: false,
             url: url.href,

@@ -1,16 +1,16 @@
 import { tool } from "ai";
 import * as z from "zod";
-import { getNotePreview } from "@/lib/artifacts/display";
-import {
-    buildDomainCondition,
-    buildHostCondition,
-} from "@/lib/artifacts/search";
+import { getArtifactNoteExcerpt } from "@/lib/artifacts/display";
 import {
     ARTIFACT_COLLECTIONS_INCLUDE,
+    ARTIFACT_LIST_ORDER,
+} from "@/lib/artifacts/record";
+import {
+    buildArtifactDomainFilter,
+    buildArtifactHostFilter,
     searchArtifactIds,
-} from "@/lib/artifacts/service";
+} from "@/lib/artifacts/search";
 import { mapMembershipRelations } from "@/lib/collections/utils";
-import { SORT_DESC } from "@/lib/common/constants";
 import { getMarkdownPlainText } from "@/lib/common/markdown";
 import { splitWords } from "@/lib/common/string";
 import { parseDisplayUrl } from "@/lib/common/url";
@@ -97,14 +97,14 @@ async function searchAssistantLibrary(args: {
     const terms = splitWords(args.input.query ?? "");
     const collectionIds = args.input.collectionIds ?? [];
     const searchConditions: Prisma.ArtifactWhereInput[] = [];
-    const domainCondition = buildDomainCondition(
+    const domainCondition = buildArtifactDomainFilter(
         args.input.domainFilters ?? []
     );
     if (domainCondition) {
         searchConditions.push(domainCondition);
     }
 
-    const hostCondition = buildHostCondition(args.input.hostFilters ?? []);
+    const hostCondition = buildArtifactHostFilter(args.input.hostFilters ?? []);
     if (hostCondition) {
         searchConditions.push(hostCondition);
     }
@@ -128,7 +128,7 @@ async function searchAssistantLibrary(args: {
             : null;
     const items = await prisma.artifact.findMany({
         include: ARTIFACT_COLLECTIONS_INCLUDE,
-        orderBy: [{ createdAt: SORT_DESC }, { id: SORT_DESC }],
+        orderBy: ARTIFACT_LIST_ORDER,
         skip: search ? undefined : offset,
         take: limit + 1,
         where: search ? { ...where, id: { in: search.itemIds } } : where,
@@ -157,7 +157,7 @@ async function searchAssistantLibrary(args: {
                 postedAt: item.postedAt?.toISOString() ?? null,
                 host: getArtifactHost(item),
                 textPreview: text
-                    ? getNotePreview(
+                    ? getArtifactNoteExcerpt(
                           text,
                           terms,
                           ASSISTANT_LIBRARY_TEXT_PREVIEW_LENGTH_MAX

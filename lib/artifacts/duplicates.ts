@@ -3,7 +3,7 @@ import { canonicalLinkUrl } from "@/lib/common/url";
 /**
  * Artifact IDs that share the same normalized HTTP(S) URL.
  */
-export function collectDuplicateArtifactIds(
+export function collectDuplicateArtifactLinkIds(
     items: readonly { id: string; url: string | null }[]
 ): Set<string> {
     const idsByCanonical = new Map<string, string[]>();

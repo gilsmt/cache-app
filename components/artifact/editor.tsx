@@ -118,7 +118,8 @@ import {
     MenuTrigger,
 } from "@/components/ui/menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { buildMarkdownExport, getExportTitle } from "@/lib/artifacts/export";
+import { getArtifactNoteTitle } from "@/lib/artifacts/display";
+import { buildArtifactNoteMarkdownExport } from "@/lib/artifacts/export";
 import { getOwnerDocument } from "@/lib/common/dom";
 import { saveFile } from "@/lib/common/file";
 import { createLogger } from "@/lib/common/logs/console/logger";
@@ -888,7 +889,10 @@ function EditorExportControls() {
     });
 
     const handleExportMarkdown = useStableCallback(() => {
-        const { blob, name } = buildMarkdownExport(contentMarkdown, plainText);
+        const { blob, name } = buildArtifactNoteMarkdownExport(
+            contentMarkdown,
+            plainText
+        );
         saveFile(blob, {
             description: gt("Markdown file"),
             extension: "md",
@@ -907,7 +911,7 @@ function EditorExportControls() {
         startSendToNotion(async () => {
             const result = await sendNoteToNotion({
                 contentMarkdown,
-                title: getExportTitle(plainText),
+                title: getArtifactNoteTitle(plainText),
             }).catch(() => {
                 setNotionStatus({
                     message: gt("We couldn't send this to Notion right now."),

@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import type { ArtifactFavoriteToggleResult } from "@/lib/artifacts/actions";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import type { ToggleArtifactFavoriteResult } from "@/lib/artifacts/actions";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 
 import type { ArtifactCollectionsUpdateResult } from "@/lib/collections/actions";
 import { keyBy, mergeById } from "@/lib/common/array";
@@ -20,7 +20,7 @@ export interface ItemsActionsContext {
     onFindSimilar: (item: ArtifactWithCollections) => void;
     onItemFavoriteToggle: (
         item: ArtifactWithCollections
-    ) => Promise<ArtifactFavoriteToggleResult>;
+    ) => Promise<ToggleArtifactFavoriteResult>;
     onOpenFavoriteItem: (item: ArtifactWithCollections) => void;
     onOpenInNewTab: (item: ArtifactWithCollections) => void;
     onOpenNote: (item: ArtifactWithCollections) => void;

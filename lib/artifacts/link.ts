@@ -10,7 +10,8 @@ const LINK_CHECK_SKIP_HOSTS = new Set<ArtifactHost>([
     "x",
 ]);
 
-export const LINK_CHECK_BATCH_MAX = 25;
+export const ARTIFACT_LINK_URL_BYTES_MAX = 2048;
+export const ARTIFACT_LINK_CHECK_BATCH_MAX = 25;
 
 export function canCheckArtifactLink(artifact: {
     kind: "link" | "document";

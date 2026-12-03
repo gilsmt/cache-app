@@ -156,8 +156,8 @@ import { SidebarItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { getArtifactLabel } from "@/lib/artifacts/display";
-import { buildCsvExport } from "@/lib/artifacts/export";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import { buildArtifactCsvExport } from "@/lib/artifacts/export";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import { useSession } from "@/lib/auth/client";
 import type {
     ArtifactCollectionsUpdateResult,
@@ -1129,7 +1129,7 @@ function useCollectionRowActions() {
 
             startTransition(async () => {
                 try {
-                    const { blob, name } = buildCsvExport(
+                    const { blob, name } = buildArtifactCsvExport(
                         "Collection",
                         collection.name,
                         items

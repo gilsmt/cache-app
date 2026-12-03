@@ -2,7 +2,7 @@ import { getChartColorsFromKeys } from "@/lib/common/color";
 import { parseDate } from "@/lib/common/date";
 import type { ArtifactHost } from "@/lib/integrations/registry";
 import { getHostLabel } from "@/lib/integrations/registry";
-import { collectDuplicateArtifactIds } from "./duplicates";
+import { collectDuplicateArtifactLinkIds } from "./duplicates";
 
 const RECENT_ITEM_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -13,7 +13,7 @@ interface HostSegment {
     value: number;
 }
 
-export interface Summary {
+export interface ArtifactSummary {
     addedActivity: readonly { count: number; date: string }[];
     addedInLast30DaysCount: number;
     duplicateCount: number;
@@ -31,7 +31,9 @@ interface SummaryItem {
     url: string | null;
 }
 
-export function buildSummary(items: readonly SummaryItem[]): Summary {
+export function buildArtifactSummary(
+    items: readonly SummaryItem[]
+): ArtifactSummary {
     const hostCounts = new Map<ArtifactHost, number>();
     const addedCountsByDate = new Map<string, number>();
     const nowMs = Date.now();
@@ -89,7 +91,7 @@ export function buildSummary(items: readonly SummaryItem[]): Summary {
             date,
         })),
         addedInLast30DaysCount,
-        duplicateCount: collectDuplicateArtifactIds(items).size,
+        duplicateCount: collectDuplicateArtifactLinkIds(items).size,
         favoriteCount,
         itemCount: items.length,
         hostSegments,

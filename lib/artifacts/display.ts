@@ -5,7 +5,7 @@ import {
     truncateText,
 } from "@/lib/common/string";
 import { parseDisplayUrl } from "@/lib/common/url";
-import type { ArtifactWithCollections } from "./service";
+import type { ArtifactWithCollections } from "./record";
 
 const WHITESPACE_PATTERN = /\s/u;
 
@@ -33,7 +33,7 @@ export function getArtifactLabel(
     );
 }
 
-export function getNotePreview(
+export function getArtifactNoteExcerpt(
     text: string,
     terms: readonly string[],
     maxLength: number
@@ -83,4 +83,14 @@ function sourceIndex(text: string, foldedIndex: number): number {
         source += character.length;
     }
     return source;
+}
+
+export function getArtifactNoteTitle(plainText: string): string {
+    for (const line of plainText.split("\n")) {
+        const trimmed = line.trim();
+        if (trimmed.length > 0) {
+            return trimmed;
+        }
+    }
+    return "";
 }

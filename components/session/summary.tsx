@@ -32,7 +32,7 @@ import {
     PopoverPopup,
     PopoverTrigger,
 } from "@/components/ui/popover";
-import type { Summary as ArtifactSummary } from "@/lib/artifacts/summary";
+import type { ArtifactSummary } from "@/lib/artifacts/summary";
 import { formatSharePercent } from "@/lib/common/number";
 
 const ACTIVITY_COLOR_SCALE = [

@@ -2,7 +2,7 @@ import type { ListItem, PhrasingContent, Root } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkStringify from "remark-stringify";
 import { unified } from "unified";
-import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import { FALLBACK_URL, ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
 import {
     normalizeAndTruncateText,

@@ -1,8 +1,9 @@
+import { ARTIFACT_LIST_ORDER } from "@/lib/artifacts/record";
 import {
-    buildDomainCondition,
-    buildHostCondition,
+    buildArtifactDomainFilter,
+    buildArtifactHostFilter,
+    searchArtifactIds,
 } from "@/lib/artifacts/search";
-import { SORT_DESC } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { splitWords } from "@/lib/common/string";
 import type { Prisma } from "@/prisma/client/client";
@@ -74,14 +75,13 @@ async function findAgentViewItemIds(
     const take = AGENT_VIEW_PAGE_ITEM_LIMIT + 1;
     const terms = splitWords(query.text ?? "");
     if (terms.length > 0) {
-        const { searchArtifactIds } = await import("@/lib/artifacts/service");
         const result = await searchArtifactIds({ offset, take, terms, where });
         return result.itemIds;
     }
 
     const { prisma } = await import("@/prisma");
     const rows = await prisma.artifact.findMany({
-        orderBy: [{ createdAt: SORT_DESC }, { id: SORT_DESC }],
+        orderBy: ARTIFACT_LIST_ORDER,
         select: { id: true },
         skip: offset,
         take,
@@ -122,12 +122,14 @@ function compileAgentViewQueryToWhere(
         conditions.push({ memberships: { none: {} } });
     }
 
-    const hostCondition = buildHostCondition(query.hostFilters ?? []);
+    const hostCondition = buildArtifactHostFilter(query.hostFilters ?? []);
     if (hostCondition) {
         conditions.push(hostCondition);
     }
 
-    const domainCondition = buildDomainCondition(query.domainFilters ?? []);
+    const domainCondition = buildArtifactDomainFilter(
+        query.domainFilters ?? []
+    );
     if (domainCondition) {
         conditions.push(domainCondition);
     }
