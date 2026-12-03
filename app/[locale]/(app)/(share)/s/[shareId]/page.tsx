@@ -46,15 +46,15 @@ function getSharedItemTitle(
     return caption && caption.length > 0 ? caption : normalizeURL(item.url);
 }
 
-function getSharedItemHref(item: {
+function getSharedItemUrl(item: {
     kind: string;
     url: string | null;
 }): string | null {
     if (item.kind === ITEM_KIND_DOCUMENT) {
         return null;
     }
-    const href = normalizeURL(item.url);
-    return href === FALLBACK_URL ? null : href;
+    const url = normalizeURL(item.url);
+    return url === FALLBACK_URL ? null : url;
 }
 
 export async function generateMetadata(
@@ -126,18 +126,18 @@ async function CollectionShareBody(props: CollectionSharePageProps) {
 
     const untitledNoteLabel = gt("Untitled note");
     const items: PublicShareGridItem[] = collection.items.map((item) => {
-        const href = getSharedItemHref(item);
+        const url = getSharedItemUrl(item);
 
         return {
-            href,
             id: item.id,
             kind: item.kind,
             noteExcerpt:
                 item.kind === "document"
                     ? normalizeAndTruncateText(item.contentText, 320)
                     : null,
-            previewImageUrl: href ? buildPreviewUrl(href) : null,
+            previewImageUrl: url ? buildPreviewUrl(url) : null,
             title: getSharedItemTitle(item, untitledNoteLabel),
+            url,
         };
     });
 

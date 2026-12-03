@@ -29,12 +29,12 @@ const SHARE_SKELETON_PLACEHOLDERS = [
 type ShareSkeletonPlaceholder = (typeof SHARE_SKELETON_PLACEHOLDERS)[number];
 
 export interface PublicShareGridItem {
-    href: string | null;
     id: string;
     kind: "link" | "document";
     noteExcerpt: string | null;
     previewImageUrl: string | null;
     title: string;
+    url: string | null;
 }
 
 export function PublicShareGrid({
@@ -139,10 +139,10 @@ function PublicShareGridCard({
 
     return (
         <div className="group before:bg-muted/50 relative flex shrink-0 flex-col ease-out before:absolute before:-inset-x-2 before:-top-2 before:bottom-0 before:-z-10 before:rounded-xl before:opacity-0 before:transition-transform before:ease-out hover:before:opacity-100 active:before:scale-x-[0.99] active:before:scale-y-[0.98] active:before:opacity-80!">
-            {data.href ? (
+            {data.url ? (
                 <a
                     className="focus-visible:border-ring focus-visible:ring-ring flex flex-col focus-visible:ring-2 focus-visible:outline-none"
-                    href={data.href}
+                    href={data.url}
                     rel="noopener noreferrer nofollow"
                     target="_blank"
                 >
