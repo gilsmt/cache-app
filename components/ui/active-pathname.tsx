@@ -14,28 +14,28 @@ export function isPathnameActive(
     match: "exact" | "prefix"
 ): boolean {
     const separatorIndex = href.search(HREF_SUFFIX_RE);
-    const bareHref =
+    const targetPathname =
         separatorIndex === -1 ? href : href.slice(0, separatorIndex);
 
-    if (bareHref === "") {
+    if (targetPathname === "") {
         // A query- or hash-only value (`#section`) does not address a route.
         return false;
     }
 
     const normalizedPathname = normalizePathname(pathname);
-    const normalizedHref = normalizePathname(bareHref);
+    const normalizedTargetPathname = normalizePathname(targetPathname);
 
     if (match === "prefix") {
-        if (normalizedHref === "/") {
+        if (normalizedTargetPathname === "/") {
             return normalizedPathname === "/";
         }
         return (
-            normalizedPathname === normalizedHref ||
-            normalizedPathname.startsWith(`${normalizedHref}/`)
+            normalizedPathname === normalizedTargetPathname ||
+            normalizedPathname.startsWith(`${normalizedTargetPathname}/`)
         );
     }
 
-    return normalizedPathname === normalizedHref;
+    return normalizedPathname === normalizedTargetPathname;
 }
 
 interface ActivePathnameProps extends useRender.ComponentProps<"div"> {

@@ -993,8 +993,8 @@ function useItemHoverHotkeys({
             if (!item || item.kind === ITEM_KIND_DOCUMENT) {
                 return;
             }
-            const href = normalizeURL(item.url);
-            if (toValidUrl(href) === FALLBACK_URL) {
+            const normalizedUrl = normalizeURL(item.url);
+            if (toValidUrl(normalizedUrl) === FALLBACK_URL) {
                 return;
             }
             event.preventDefault();
