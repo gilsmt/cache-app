@@ -60,6 +60,7 @@
         "@modelcontextprotocol/server": "2.4.0",
         "@opencoredev/email-sdk": "3.1.0",
         "@openrouter/ai-sdk-provider": "3.1.0",
+        "@paralleldrive/cuid2": "3.3.0",
         "@pierre/words": "0.3.0",
         "@prisma/adapter-pg": "7.10.1",
         "@prisma/client": "7.10.1",

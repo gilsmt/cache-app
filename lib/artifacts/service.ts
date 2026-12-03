@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { createId } from "@paralleldrive/cuid2";
 import {
     connectNewItemCollections,
     findCollectionSummariesOwnedByIds,
@@ -865,7 +865,7 @@ export function saveLink(args: {
     const caption =
         args.caption === undefined ? undefined : args.caption.trim() || null;
     return prisma.$transaction(async (tx) => {
-        const newArtifactId = randomUUID();
+        const newArtifactId = createId();
         // PostgreSQL reserves the live URL and holds its row lock across
         // trash checks and membership writes, including concurrent first saves.
         const reserved = await tx.$queryRaw<Array<{ id: string }>>`
