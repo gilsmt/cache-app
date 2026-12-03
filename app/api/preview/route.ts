@@ -21,7 +21,7 @@ import { fetchWithTimeout } from "@/lib/common/timeout";
 import { parseStandaloneUrl, tryParseUrl } from "@/lib/common/url";
 import { resolveProviderAccountAccessToken } from "@/lib/integrations/account";
 import { isCobaltHost } from "@/lib/integrations/cobalt/utils";
-import { GOOGLE_PHOTOS_PICKER_SCOPE } from "@/lib/integrations/google-photos/shared";
+import { GOOGLE_PHOTOS_PICKER_SCOPE } from "@/lib/integrations/sources/google-photos/shared";
 import type { Dimensions } from "@/lib/preview/dimensions";
 import { parseImageDimensions } from "@/lib/preview/dimensions";
 import type { PreviewMetadata } from "@/lib/preview/metadata";

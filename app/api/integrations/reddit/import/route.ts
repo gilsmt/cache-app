@@ -1,6 +1,6 @@
 import type { IntegrationApiError } from "@/lib/integrations/error";
 import { runOAuthImport } from "@/lib/integrations/oauth";
-import { importRedditSavedItems } from "@/lib/integrations/reddit/service";
+import { importRedditSavedItems } from "@/lib/integrations/sources/reddit/service";
 
 function messageForRedditApiError(error: IntegrationApiError): string {
     if (error.data.status === 401) {

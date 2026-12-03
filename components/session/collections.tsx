@@ -214,8 +214,8 @@ import {
     normalizeWhitespace,
 } from "@/lib/common/string";
 import { isHttpUrl, normalizeURL, openExternalUrl } from "@/lib/common/url";
-import { sendCollectionToNotion } from "@/lib/integrations/notion/actions";
 import { getHostLabel } from "@/lib/integrations/registry";
+import { sendCollectionToNotion } from "@/lib/integrations/sources/notion/actions";
 import { preloadImageAspect } from "@/lib/preview/dimensions";
 import { getImagePreviewUrl, getVideoPreviewUrl } from "@/lib/preview/url";
 import { getCollectionDescription } from "@/lib/session/summaries/actions";

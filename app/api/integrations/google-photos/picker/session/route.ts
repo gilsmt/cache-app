@@ -7,12 +7,12 @@ import { IntegrationApiError } from "@/lib/integrations/error";
 import {
     createPickerSession,
     getPickerSession,
-} from "@/lib/integrations/google-photos/api";
-import { mapPickerSessionToViewModel } from "@/lib/integrations/google-photos/service";
+} from "@/lib/integrations/sources/google-photos/api";
+import { mapPickerSessionToViewModel } from "@/lib/integrations/sources/google-photos/service";
 import {
     GOOGLE_PHOTOS_PERMISSION_MESSAGE,
     GOOGLE_PHOTOS_PICKER_SCOPE,
-} from "@/lib/integrations/google-photos/shared";
+} from "@/lib/integrations/sources/google-photos/shared";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 

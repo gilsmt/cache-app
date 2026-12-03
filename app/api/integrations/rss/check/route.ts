@@ -1,6 +1,6 @@
 import { requireRouteUserId } from "@/lib/auth/session";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { refreshFeedsForUser } from "@/lib/integrations/rss/service";
+import { refreshFeedsForUser } from "@/lib/integrations/sources/rss/service";
 
 const log = createLogger("api:integrations:rss:check");
 

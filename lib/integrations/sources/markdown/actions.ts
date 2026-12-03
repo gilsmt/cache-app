@@ -10,9 +10,9 @@ import { createLogger } from "@/lib/common/logs/console/logger";
 import {
     MAX_MARKDOWN_FILES_PER_BATCH,
     MAX_MARKDOWN_SERVER_BATCH_SIZE_BYTES,
-} from "@/lib/integrations/markdown/quotas";
-import type { MarkdownImportResult } from "@/lib/integrations/markdown/service";
-import { importMarkdownFiles } from "@/lib/integrations/markdown/service";
+} from "@/lib/integrations/sources/markdown/quotas";
+import type { MarkdownImportResult } from "@/lib/integrations/sources/markdown/service";
+import { importMarkdownFiles } from "@/lib/integrations/sources/markdown/service";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
 const log = createLogger("integrations:markdown:actions");

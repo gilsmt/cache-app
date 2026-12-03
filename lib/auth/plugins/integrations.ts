@@ -2,8 +2,8 @@ import type { GenericOAuthConfig } from "better-auth/plugins";
 import * as z from "zod";
 import { serverEnv } from "@/env/server";
 import { APP_NAME } from "@/lib/common/constants";
-import { NOTION_API_VERSION } from "@/lib/integrations/notion/api";
-import { REDDIT_USER_AGENT } from "@/lib/integrations/reddit/api";
+import { NOTION_API_VERSION } from "@/lib/integrations/sources/notion/api";
+import { REDDIT_USER_AGENT } from "@/lib/integrations/sources/reddit/api";
 import { buildIntegrationOAuthConfig } from "./oauth";
 
 /**

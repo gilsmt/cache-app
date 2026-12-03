@@ -5,7 +5,7 @@ import {
 import {
     importTiktokSaved,
     tiktokSavedBodySchema,
-} from "@/lib/integrations/tiktok/service";
+} from "@/lib/integrations/sources/tiktok/service";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
 export const OPTIONS = extensionIngestPreflight;

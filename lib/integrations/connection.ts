@@ -1,10 +1,10 @@
 import "server-only";
 
 import { prisma } from "@/prisma";
-import { GOOGLE_PHOTOS_PICKER_SCOPE } from "./google-photos/shared";
 import { accountHasOAuthScope } from "./provider";
 import type { IntegrationConnectionContext } from "./registry";
 import { listIntegrationAccountProviderIds } from "./registry";
+import { GOOGLE_PHOTOS_PICKER_SCOPE } from "./sources/google-photos/shared";
 
 interface IntegrationConnectionState extends IntegrationConnectionContext {
     hasImportedArtifacts: boolean;

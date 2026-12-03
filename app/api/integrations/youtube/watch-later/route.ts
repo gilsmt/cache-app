@@ -5,7 +5,7 @@ import {
 import {
     importYoutubeWatchLaterSnapshot,
     youtubeWatchLaterBodySchema,
-} from "@/lib/integrations/youtube/service";
+} from "@/lib/integrations/sources/youtube/service";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
 export const OPTIONS = extensionIngestPreflight;

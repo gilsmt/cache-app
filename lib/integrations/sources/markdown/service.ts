@@ -13,7 +13,7 @@ import { normalizeCollectionName } from "@/lib/common/string";
 import {
     MARKDOWN_FILE_SIZE_SKIP_MESSAGE,
     MAX_MARKDOWN_FILE_SIZE_BYTES,
-} from "@/lib/integrations/markdown/quotas";
+} from "@/lib/integrations/sources/markdown/quotas";
 import { prisma } from "@/prisma";
 import type { Prisma } from "@/prisma/client/client";
 

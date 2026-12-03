@@ -16,7 +16,7 @@ import {
 import {
     sendCollectionToNotion as sendCollectionToNotionService,
     sendNoteToNotion as sendNoteToNotionService,
-} from "@/lib/integrations/notion/service";
+} from "@/lib/integrations/sources/notion/service";
 
 const log = createLogger("integrations:notion:actions");
 

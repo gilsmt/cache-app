@@ -124,7 +124,7 @@ import { saveFile } from "@/lib/common/file";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getMarkdownTextMetrics } from "@/lib/common/markdown";
 import { openExternalUrl, parseStandaloneUrl } from "@/lib/common/url";
-import { sendNoteToNotion } from "@/lib/integrations/notion/actions";
+import { sendNoteToNotion } from "@/lib/integrations/sources/notion/actions";
 
 const EDITOR_NAMESPACE = "cache-library-note";
 const EDITOR_READING_WORDS_PER_MINUTE = 250;

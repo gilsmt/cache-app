@@ -9,7 +9,6 @@ import {
     IntegrationApiError,
     IntegrationConnectionError,
 } from "@/lib/integrations/error";
-import { executeGooglePhotosPickerFlow } from "@/lib/integrations/google-photos/client";
 import type {
     CopyPromptBehavior,
     ExtensionOpenBehavior,
@@ -18,7 +17,8 @@ import type {
     RouteSyncBehavior,
 } from "@/lib/integrations/registry";
 import { SYNC_NOTICE_MESSAGES } from "@/lib/integrations/registry";
-import { GOOGLE_PHOTOS_PICKER_SCOPE } from "./google-photos/shared";
+import { executeGooglePhotosPickerFlow } from "@/lib/integrations/sources/google-photos/client";
+import { GOOGLE_PHOTOS_PICKER_SCOPE } from "./sources/google-photos/shared";
 
 const CONNECTION_FLOW_ERROR_MESSAGE = "Failed to start the connection";
 

@@ -1,6 +1,6 @@
 import type { IntegrationApiError } from "@/lib/integrations/error";
 import { runOAuthImport } from "@/lib/integrations/oauth";
-import { importPinterestBoards } from "@/lib/integrations/pinterest/service";
+import { importPinterestBoards } from "@/lib/integrations/sources/pinterest/service";
 
 function messageForPinterestApiError(error: IntegrationApiError): string {
     if (error.data.status === 401) {

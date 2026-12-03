@@ -1,6 +1,6 @@
 import type { IntegrationApiError } from "@/lib/integrations/error";
 import { runOAuthImport } from "@/lib/integrations/oauth";
-import { importXBookmarks } from "@/lib/integrations/x/service";
+import { importXBookmarks } from "@/lib/integrations/sources/x/service";
 
 function messageForXApiError(error: IntegrationApiError): string {
     if (error.data.status === 401) {

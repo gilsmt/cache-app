@@ -22,15 +22,15 @@ import { ErrorMessage } from "@/components/ui/error-message";
 import type { FILE_EXTENSION } from "@/lib/common/file";
 import { fileOpen } from "@/lib/common/file";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import type { MarkdownImportBatchData } from "@/lib/integrations/markdown/actions";
-import { importMarkdownBatch } from "@/lib/integrations/markdown/actions";
+import type { MarkdownImportBatchData } from "@/lib/integrations/sources/markdown/actions";
+import { importMarkdownBatch } from "@/lib/integrations/sources/markdown/actions";
 import {
     MARKDOWN_FILE_SIZE_SKIP_MESSAGE,
     MAX_MARKDOWN_CLIENT_BATCH_SIZE_BYTES,
     MAX_MARKDOWN_FILE_SIZE_BYTES,
     MAX_MARKDOWN_FILES_PER_BATCH,
-} from "@/lib/integrations/markdown/quotas";
-import type { MarkdownImportResult } from "@/lib/integrations/markdown/service";
+} from "@/lib/integrations/sources/markdown/quotas";
+import type { MarkdownImportResult } from "@/lib/integrations/sources/markdown/service";
 
 const MARKDOWN_FILE_EXTENSIONS: FILE_EXTENSION[] = ["md", "markdown"];
 

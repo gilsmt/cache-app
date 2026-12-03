@@ -6,12 +6,12 @@ import {
     deletePickerSession,
     getPickerSession,
     listPickedMediaItems,
-} from "@/lib/integrations/google-photos/api";
+} from "@/lib/integrations/sources/google-photos/api";
 import {
     collectGooglePhotosImportCandidates,
     importGooglePhotosCandidates,
-} from "@/lib/integrations/google-photos/service";
-import { GOOGLE_PHOTOS_PERMISSION_MESSAGE } from "@/lib/integrations/google-photos/shared";
+} from "@/lib/integrations/sources/google-photos/service";
+import { GOOGLE_PHOTOS_PERMISSION_MESSAGE } from "@/lib/integrations/sources/google-photos/shared";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
 const bodySchema = z.object({

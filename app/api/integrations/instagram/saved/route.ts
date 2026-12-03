@@ -5,7 +5,7 @@ import {
 import {
     importInstagramSaved,
     instagramSavedBodySchema,
-} from "@/lib/integrations/instagram/service";
+} from "@/lib/integrations/sources/instagram/service";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
 export const OPTIONS = extensionIngestPreflight;

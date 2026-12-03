@@ -1,12 +1,12 @@
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {
-    chromeBookmarkSyncBodySchema,
-    importChromeBookmarks,
-} from "@/lib/integrations/chrome/service";
-import {
     extensionIngestPreflight,
     parseExtensionIngestRequest,
 } from "@/lib/integrations/extension/ingest/adapter";
+import {
+    chromeBookmarkSyncBodySchema,
+    importChromeBookmarks,
+} from "@/lib/integrations/sources/chrome/service";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
 const log = createLogger("api:sync:chrome-bookmarks");
