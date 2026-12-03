@@ -5,7 +5,7 @@ import { createLogger } from "@/lib/common/logs/console/logger";
 import { normalizeWhitespace, truncateText } from "@/lib/common/string";
 import { prisma } from "@/prisma";
 import type { Prisma } from "@/prisma/client/client";
-import { AutomationRunStatus, ChatMessageRole } from "@/prisma/client/enums";
+import { AutomationRunStatus, ChatEventRole } from "@/prisma/client/enums";
 import type { ThreadAttachment } from "./attachments";
 import { ThreadAttachmentsSchema } from "./attachments";
 import {
@@ -29,7 +29,7 @@ const THREAD_LIST_SELECT = {
         select: { automation: { select: { title: true } } },
     },
     id: true,
-    messages: {
+    events: {
         orderBy: { sequence: "asc" },
         select: { content: true, role: true },
         take: 1,
@@ -84,7 +84,7 @@ export interface ThreadMessageItem {
     content: string;
     createdAt: Date;
     id: string;
-    role: ChatMessageRole;
+    role: ChatEventRole;
 }
 
 export interface ThreadRunContext {
@@ -161,7 +161,7 @@ function toThreadListItem(thread: ThreadListRecord): ThreadListItem {
 }
 
 function getThreadListPreview(thread: ThreadListRecord): ThreadListPreview {
-    const firstMessage = thread.messages[0];
+    const firstMessage = thread.events[0];
     if (thread.automationRun) {
         return {
             automationTitle: thread.automationRun.automation.title,
@@ -170,7 +170,7 @@ function getThreadListPreview(thread: ThreadListRecord): ThreadListPreview {
         };
     }
 
-    if (firstMessage?.role === ChatMessageRole.user) {
+    if (firstMessage?.role === ChatEventRole.user) {
         return {
             kind: "prompt",
             text: getThreadListPreviewText(firstMessage.content),
@@ -238,7 +238,7 @@ export async function getThread(args: {
         select: {
             ...THREAD_RUN_CONTEXT_SELECT,
             createdAt: true,
-            messages: {
+            events: {
                 orderBy: { sequence: "asc" },
                 select: {
                     attachments: true,
@@ -265,7 +265,7 @@ export async function getThread(args: {
     return {
         ...toThreadFollowupContext(thread),
         createdAt: thread.createdAt,
-        messages: thread.messages.map(parseThreadMessage),
+        messages: thread.events.map(parseThreadMessage),
         title: thread.title,
         updatedAt: thread.updatedAt,
     };
@@ -376,10 +376,10 @@ export async function createThreadForAutomationRun(args: {
     return await args.tx.chat.upsert({
         create: {
             automationRunId: run.id,
-            messages: {
+            events: {
                 create: {
                     content: openingMessage,
-                    role: ChatMessageRole.assistant,
+                    role: ChatEventRole.assistant,
                 },
             },
             title: run.automation.title,
@@ -430,10 +430,10 @@ export async function createStandaloneThread(args: {
 
     const thread = await prisma.chat.create({
         data: {
-            messages: {
+            events: {
                 create: [
-                    { content: prompt, role: ChatMessageRole.user },
-                    { content: markdown, role: ChatMessageRole.assistant },
+                    { content: prompt, role: ChatEventRole.user },
+                    { content: markdown, role: ChatEventRole.assistant },
                 ],
             },
             title: buildThreadTitle(prompt),
@@ -454,10 +454,10 @@ function buildThreadTitle(prompt: string): string {
 }
 
 async function findThreadForMessage(
-    client: Pick<Prisma.TransactionClient, "chatMessage">,
+    client: Pick<Prisma.TransactionClient, "chatEvent">,
     args: { messageId: string; userId: string }
 ) {
-    const existingMessage = await client.chatMessage.findFirst({
+    const existingMessage = await client.chatEvent.findFirst({
         select: {
             chat: {
                 select: { id: true, pendingMessageId: true },
@@ -573,7 +573,7 @@ export async function startThreadTurn(
             });
         }
 
-        const history = await tx.chatMessage.findMany({
+        const history = await tx.chatEvent.findMany({
             orderBy: { sequence: "asc" },
             select: {
                 attachments: true,
@@ -590,12 +590,12 @@ export async function startThreadTurn(
         const orphaned =
             previousPendingId &&
             previousPendingId !== args.message.id &&
-            trailing?.role === ChatMessageRole.user &&
+            trailing?.role === ChatEventRole.user &&
             trailing.id === previousPendingId
                 ? trailing
                 : null;
         if (orphaned) {
-            await tx.chatMessage.deleteMany({
+            await tx.chatEvent.deleteMany({
                 where: { chatId: thread.id, id: orphaned.id },
             });
         }
@@ -608,7 +608,7 @@ export async function startThreadTurn(
         );
         if (retriedIndex !== -1) {
             const retried = saved[retriedIndex];
-            if (retried.role !== ChatMessageRole.user) {
+            if (retried.role !== ChatEventRole.user) {
                 throw new ThreadError({
                     code: "invalid_input",
                     message: "This message has already been answered.",
@@ -639,7 +639,7 @@ export async function startThreadTurn(
             }
             if (retriedIndex !== saved.length - 1) {
                 const assistantMessage = saved[retriedIndex + 1];
-                if (assistantMessage?.role !== ChatMessageRole.assistant) {
+                if (assistantMessage?.role !== ChatEventRole.assistant) {
                     throw new ThreadError({
                         code: "invalid_input",
                         message: "This message has already been answered.",
@@ -670,13 +670,13 @@ export async function startThreadTurn(
             };
         }
 
-        await tx.chatMessage.create({
+        await tx.chatEvent.create({
             data: {
                 attachments: args.message.attachments,
                 chatId: thread.id,
                 content: args.message.content,
                 id: args.message.id,
-                role: ChatMessageRole.user,
+                role: ChatEventRole.user,
             },
         });
 
@@ -688,7 +688,7 @@ export async function startThreadTurn(
                     content: args.message.content,
                     createdAt: now,
                     id: args.message.id,
-                    role: ChatMessageRole.user,
+                    role: ChatEventRole.user,
                 },
             ],
             status: "started",
@@ -723,12 +723,12 @@ export async function completeThreadTurn(args: {
             return false;
         }
 
-        await tx.chatMessage.create({
+        await tx.chatEvent.create({
             data: {
                 chatId: args.threadId,
                 content: args.assistantMessage.content,
                 id: args.assistantMessage.id,
-                role: ChatMessageRole.assistant,
+                role: ChatEventRole.assistant,
             },
         });
         return true;
@@ -751,7 +751,7 @@ export async function releaseThreadTurn(args: {
             },
         });
         if (released.count === 1 && args.deleteMessage) {
-            await tx.chatMessage.deleteMany({
+            await tx.chatEvent.deleteMany({
                 where: { chatId: args.threadId, id: args.userMessageId },
             });
         }
@@ -780,9 +780,7 @@ export function toUIMessages(messages: ThreadMessageItem[]): UIMessage[] {
             metadata: { createdAt: message.createdAt.toISOString() },
             parts,
             role:
-                message.role === ChatMessageRole.assistant
-                    ? "assistant"
-                    : "user",
+                message.role === ChatEventRole.assistant ? "assistant" : "user",
         };
     });
 }

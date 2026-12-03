@@ -43,7 +43,7 @@ import {
 } from "@/lib/session/threads/service";
 import { estimateThreadRequestTokens } from "@/lib/session/threads/usage";
 import { buildThreadAgentTools } from "@/lib/session/tool/thread";
-import { ChatMessageRole } from "@/prisma/client/enums";
+import { ChatEventRole } from "@/prisma/client/enums";
 
 const log = createLogger("api:threads");
 
@@ -686,7 +686,7 @@ async function claimThreadTurn(args: {
  * even after the link to its run is cleared.
  */
 function getTrustedHistory(history: ThreadMessageItem[]): ThreadMessageItem[] {
-    if (history[0]?.role !== ChatMessageRole.assistant) {
+    if (history[0]?.role !== ChatEventRole.assistant) {
         return history;
     }
 
