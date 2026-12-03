@@ -3,10 +3,8 @@
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import {
-    type DeviceSession,
-    useDeviceSessions,
-} from "@/components/hooks/queries/use-device-sessions";
+import type { DeviceSession } from "@/components/hooks/queries/use-device-sessions";
+import { useDeviceSessions } from "@/components/hooks/queries/use-device-sessions";
 import { authClient, useSession } from "@/lib/auth/client";
 import type { Session } from "@/lib/auth/session";
 import { createLogger } from "@/lib/common/logs/console/logger";

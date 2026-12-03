@@ -1,11 +1,11 @@
 import * as z from "zod";
+import type { SupportedLocale } from "@/lib/common/constants";
 import {
     BASE_URL,
     CACHE_EXTENSION_DOWNLOAD_URL,
     GITHUB_URL,
     MIME_TYPES,
     SUPPORTED_LOCALES,
-    type SupportedLocale,
 } from "@/lib/common/constants";
 
 const LOCALE_SCHEMA = z.enum(SUPPORTED_LOCALES);

@@ -1,9 +1,9 @@
 import * as z from "zod";
+import type { DesktopPlatform } from "@/lib/desktop/constants";
 import {
     DESKTOP_ASSETS,
     DESKTOP_GITHUB_REPO,
     DESKTOP_PLATFORMS,
-    type DesktopPlatform,
 } from "@/lib/desktop/constants";
 
 export const GithubReleaseSchema = z.object({

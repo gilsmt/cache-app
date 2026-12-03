@@ -7,7 +7,8 @@ import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
 import { useGT, useMessages } from "gt-next";
-import Link, { type LinkProps, useLocalizeHref } from "gt-next/link";
+import type { LinkProps } from "gt-next/link";
+import Link, { useLocalizeHref } from "gt-next/link";
 import { ChevronRight, PanelLeft, PanelLeftOpen } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
@@ -17,7 +18,7 @@ import {
     isPathnameActive,
 } from "@/components/ui/active-pathname";
 import { Button } from "@/components/ui/button";
-import { Kbd, KbdCombo } from "@/components/ui/kbd";
+import { Kbd, KbdCombo, useSystemControlKey } from "@/components/ui/kbd";
 import {
     Menu,
     MenuLinkItem,
@@ -30,7 +31,6 @@ import {
     getOwnerWindow,
     isTextEntryTarget,
 } from "@/lib/common/dom";
-import { getSystemControlKey } from "@/lib/common/keyboard";
 import { normalizePathname } from "@/lib/common/url";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
@@ -59,8 +59,13 @@ export function useSidebarContext() {
     return context;
 }
 
-function getTriggerTitle(gt: ReturnType<typeof useGT>, open: boolean): string {
-    const shortcut = `${getSystemControlKey()}B`;
+function useTriggerTitle(open: boolean): string {
+    const gt = useGT();
+    const controlKey = useSystemControlKey();
+    if (!controlKey) {
+        return open ? gt("Close sidebar") : gt("Open sidebar");
+    }
+    const shortcut = `${controlKey}B`;
     return open
         ? gt("Close sidebar ({shortcut})", { shortcut })
         : gt("Open sidebar ({shortcut})", { shortcut });
@@ -284,7 +289,7 @@ export function Sidebar({ className, side = "left", ...props }: SidebarProps) {
             {...props}
             aria-label="Sidebar"
             className={cn(
-                "peer group/sidebar relative inset-y-0 flex min-h-full w-full shrink-0 flex-col gap-8 overscroll-contain px-8 py-7 transition-[left,right,width,padding] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] data-[side=left]:left-0 data-[side=right]:right-0 motion-reduce:transition-none lg:w-[400px] lg:max-w-[400px] lg:justify-between lg:data-[state=collapsed]:w-16 lg:data-[state=collapsed]:px-3 lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:transition-[opacity,display] lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:transition-discrete lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:duration-150 lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:ease-out lg:data-[state=collapsed]:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:hidden lg:data-[state=collapsed]:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:opacity-0 motion-reduce:lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:transition-none lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:starting:opacity-0 lg:[&_[data-sidebar-label]]:min-w-0 lg:[&_[data-sidebar-label]]:overflow-hidden lg:[&_[data-sidebar-label]]:text-nowrap lg:data-[state=collapsed]:[&_[data-sidebar=item]]:justify-center lg:data-[state=collapsed]:[&_[data-sidebar=item]]:px-0",
+                "peer group/sidebar relative inset-y-0 flex min-h-full w-full shrink-0 flex-col gap-8 overscroll-contain px-8 py-7 transition-[left,right,width,padding] duration-100 ease-[cubic-bezier(0.32,0.72,0,1)] data-[side=left]:left-0 data-[side=right]:right-0 motion-reduce:transition-none lg:w-[400px] lg:max-w-[400px] lg:justify-between lg:data-[state=collapsed]:w-16 lg:data-[state=collapsed]:px-3 lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:transition-[opacity,display] lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:transition-discrete lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:duration-100 lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:ease-out lg:data-[state=collapsed]:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:hidden lg:data-[state=collapsed]:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:opacity-0 motion-reduce:lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:transition-none lg:[&_[data-sidebar-collapsible],&_[data-sidebar-label]]:starting:opacity-0 lg:[&_[data-sidebar-label]]:min-w-0 lg:[&_[data-sidebar-label]]:overflow-hidden lg:[&_[data-sidebar-label]]:text-nowrap lg:data-[state=collapsed]:[&_[data-sidebar=item]]:justify-center lg:data-[state=collapsed]:[&_[data-sidebar=item]]:px-0",
                 className
             )}
             data-side={side}
@@ -316,8 +321,8 @@ export function SidebarTrigger({
     onClick,
     ...props
 }: React.ComponentProps<typeof Button>) {
-    const gt = useGT();
     const { isOpen, toggleSidebar } = useSidebarContext();
+    const title = useTriggerTitle(isOpen);
 
     const handleClick = useStableCallback(
         (event: BaseUIEvent<React.MouseEvent<HTMLButtonElement>>) => {
@@ -341,7 +346,7 @@ export function SidebarTrigger({
             data-slot="sidebar-trigger"
             onClick={handleClick}
             size="icon-sm"
-            title={getTriggerTitle(gt, isOpen)}
+            title={title}
             variant="ghost"
         >
             {isOpen ? (
@@ -436,8 +441,8 @@ export function SidebarRail({
     className,
     ...props
 }: React.ComponentProps<"button">) {
-    const gt = useGT();
     const { toggleSidebar, isOpen } = useSidebarContext();
+    const title = useTriggerTitle(isOpen);
 
     return (
         <button
@@ -452,7 +457,7 @@ export function SidebarRail({
             data-slot="sidebar-rail"
             onClick={toggleSidebar}
             tabIndex={-1}
-            title={getTriggerTitle(gt, isOpen)}
+            title={title}
         />
     );
 }

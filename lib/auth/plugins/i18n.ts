@@ -1,5 +1,7 @@
-import { type BuiltInLocales, localization } from "better-auth-localization";
-import { DEFAULT_LOCALE, type SupportedLocale } from "@/lib/common/constants";
+import type { BuiltInLocales } from "better-auth-localization";
+import { localization } from "better-auth-localization";
+import type { SupportedLocale } from "@/lib/common/constants";
+import { DEFAULT_LOCALE } from "@/lib/common/constants";
 
 const LOCALE_COOKIE_KEY = "generaltranslation.locale";
 const FALLBACK_LOCALE = "default" satisfies BuiltInLocales;

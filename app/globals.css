@@ -396,3 +396,8 @@ html.no-transitions *::after {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
 }
+
+:root[data-keyboard-platform="apple"] .kbd-other,
+:root:not([data-keyboard-platform="apple"]) .kbd-apple {
+    display: none;
+}

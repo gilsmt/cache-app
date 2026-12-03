@@ -29,6 +29,10 @@ interface UseAutosaveOptions {
     delay?: number;
     enabled?: boolean;
     onSave: (content: string) => Promise<AutosaveResult> | AutosaveResult;
+    pendingChanges?: {
+        check: () => boolean;
+        isPending: boolean;
+    };
     savedContent: string;
 }
 
@@ -49,6 +53,7 @@ export function useAutosave({
     onSave: onSaveProp,
     delay = 1500,
     enabled = true,
+    pendingChanges,
 }: UseAutosaveOptions): UseAutosaveReturn {
     const [status, setSaveStatus] = useState<AutosaveStatus>("idle");
     const debounceTimeout = useTimeout();
@@ -67,11 +72,18 @@ export function useAutosave({
     const isMountedRef = useRef(false);
     const savingStartMsRef = useRef(0);
 
-    const isDirty = content !== savedContent;
+    const hasPendingChanges = useStableCallback(
+        () => pendingChanges?.check() ?? false
+    );
+    const isPending = pendingChanges?.isPending ?? false;
+    const isDirty = content !== savedContent || isPending;
     const isDirtyRef = useValueAsRef(isDirty);
 
     const checkShouldPreventUnload = useStableCallback(
-        () => activeSaveRef.current !== null || isDirtyRef.current
+        () =>
+            activeSaveRef.current !== null ||
+            isDirtyRef.current ||
+            hasPendingChanges()
     );
     usePreventWindowUnload(checkShouldPreventUnload);
 
@@ -111,10 +123,6 @@ export function useAutosave({
         contentChangeVersionRef.current += 1;
     }, [content]);
 
-    const saveRef = useRef<(shouldFlushQueued?: boolean) => Promise<boolean>>(
-        () => Promise.resolve(true)
-    );
-
     const save = useStableCallback(
         (shouldFlushQueued = false): Promise<boolean> => {
             if (!enabledRef.current) {
@@ -137,12 +145,15 @@ export function useAutosave({
                         return false;
                     }
 
-                    return saveRef.current(true);
+                    return save(true);
                 });
             }
 
             const contentToSave = contentRef.current;
-            if (contentToSave === savedContentRef.current) {
+            if (
+                contentToSave === savedContentRef.current &&
+                !hasPendingChanges()
+            ) {
                 return Promise.resolve(true);
             }
 
@@ -169,14 +180,16 @@ export function useAutosave({
 
                 activeSaveRef.current = null;
                 const isCurrentContentSaved =
-                    contentRef.current === savedContentRef.current;
+                    contentRef.current === savedContentRef.current &&
+                    !hasPendingChanges();
                 scheduleSettledStatus(
                     didSave || isCurrentContentSaved ? "saved" : "error"
                 );
 
                 if (
                     enabledRef.current &&
-                    contentRef.current !== savedContentRef.current
+                    (contentRef.current !== savedContentRef.current ||
+                        hasPendingChanges())
                 ) {
                     const hasNewerChanges =
                         contentChangeVersionRef.current !== contentVersion;
@@ -185,7 +198,7 @@ export function useAutosave({
                     }
 
                     if (shouldFlushQueued) {
-                        return saveRef.current(true);
+                        return save(true);
                     }
 
                     const elapsedSinceChangeMs =
@@ -196,7 +209,7 @@ export function useAutosave({
                     );
 
                     debounceTimeout.start(remainingCooldownMs, () => {
-                        saveRef.current().catch((error: unknown) => {
+                        save().catch((error: unknown) => {
                             log.error("Queued autosave failed", error);
                         });
                     });
@@ -209,15 +222,26 @@ export function useAutosave({
             return savePromise;
         }
     );
-    saveRef.current = save;
 
     useEffect(() => {
-        if (!enabled || content === savedContent || activeSaveRef.current) {
+        if (
+            !enabled ||
+            (content === savedContent && !isPending) ||
+            activeSaveRef.current
+        ) {
             return;
         }
         debounceTimeout.start(delayRef.current, save);
         return debounceTimeout.clear;
-    }, [content, savedContent, enabled, save, debounceTimeout, delayRef]);
+    }, [
+        content,
+        savedContent,
+        enabled,
+        save,
+        debounceTimeout,
+        delayRef,
+        isPending,
+    ]);
 
     useEffect(
         () => () => {
@@ -225,14 +249,15 @@ export function useAutosave({
             if (
                 enabledRef.current &&
                 (activeSaveRef.current !== null ||
-                    contentRef.current !== savedContentRef.current)
+                    contentRef.current !== savedContentRef.current ||
+                    hasPendingChanges())
             ) {
                 save(true).catch((error: unknown) => {
                     log.error("Unmount autosave failed", error);
                 });
             }
         },
-        [contentRef, enabledRef, save, savedContentRef]
+        [contentRef, enabledRef, save, savedContentRef, hasPendingChanges]
     );
 
     const saveImmediately = useStableCallback(async () => {

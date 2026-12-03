@@ -39,7 +39,7 @@ export function ToolbarButton({
         <ToolbarPrimitive.Button
             {...props}
             className={cn(
-                "hover:bg-accent focus-visible:ring-ring inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none select-none focus-visible:ring-2 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                "hover:bg-accent focus-visible:ring-ring inline-flex size-7 shrink-0 cursor-default items-center justify-center rounded-md outline-none select-none focus-visible:ring-2 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                 className
             )}
         />

@@ -1,13 +1,27 @@
 "use client";
 
+import { platform } from "@base-ui/utils/platform";
 import { cn } from "cn";
 import type * as React from "react";
 import { useClientOnly } from "@/components/ui/client-only";
-import {
-    getSystemAltKey,
-    getSystemControlKey,
-    getSystemShiftKey,
-} from "@/lib/common/keyboard";
+
+const CONTROL_KEY: ModifierLabelProps = { apple: "⌘", other: "Ctrl" };
+const ALT_KEY: ModifierLabelProps = { apple: "⌥", other: "Alt" };
+const SHIFT_KEY: ModifierLabelProps = { apple: "⇧", other: "Shift" };
+
+export function useSystemControlKey() {
+    return useClientOnly(
+        platform.os.apple ? CONTROL_KEY.apple : CONTROL_KEY.other
+    );
+}
+
+export function useSystemAltKey() {
+    return useClientOnly(platform.os.apple ? ALT_KEY.apple : ALT_KEY.other);
+}
+
+export function useSystemShiftKey() {
+    return useClientOnly(platform.os.apple ? SHIFT_KEY.apple : SHIFT_KEY.other);
+}
 
 function splitComboKeys(combo: string) {
     const parts = combo.split("+");
@@ -41,6 +55,32 @@ export function KbdGroup({ className, ...props }: React.ComponentProps<"kbd">) {
     );
 }
 
+export function CmdKbd() {
+    return <ModifierLabel {...CONTROL_KEY} />;
+}
+
+export function AltKbd() {
+    return <ModifierLabel {...ALT_KEY} />;
+}
+
+export function ShiftKbd() {
+    return <ModifierLabel {...SHIFT_KEY} />;
+}
+
+function ComboKeyPart({ part }: { part: string }) {
+    const lowerPart = part.toLowerCase();
+    if (lowerPart === "mod") {
+        return <CmdKbd />;
+    }
+    if (lowerPart === "alt") {
+        return <AltKbd />;
+    }
+    if (lowerPart === "shift") {
+        return <ShiftKbd />;
+    }
+    return part;
+}
+
 /**
  * Renders a hotkey combo string (e.g. `"mod+shift+h"`) as key symbols,
  * resolving `mod`, `alt`, and `shift` to their platform symbols.
@@ -57,28 +97,16 @@ export function KbdCombo({ keys }: { keys: string }) {
     );
 }
 
-export function CmdKbd() {
-    return useClientOnly(getSystemControlKey());
+interface ModifierLabelProps {
+    apple: string;
+    other: string;
 }
 
-export function AltKbd() {
-    return useClientOnly(getSystemAltKey());
-}
-
-export function ShiftKbd() {
-    return useClientOnly(getSystemShiftKey());
-}
-
-function ComboKeyPart({ part }: { part: string }) {
-    const lowerPart = part.toLowerCase();
-    if (lowerPart === "mod") {
-        return <CmdKbd />;
-    }
-    if (lowerPart === "alt") {
-        return <AltKbd />;
-    }
-    if (lowerPart === "shift") {
-        return <ShiftKbd />;
-    }
-    return part;
+function ModifierLabel({ apple, other }: ModifierLabelProps) {
+    return (
+        <>
+            <span className="kbd-apple">{apple}</span>
+            <span className="kbd-other">{other}</span>
+        </>
+    );
 }

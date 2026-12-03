@@ -17,6 +17,7 @@ import { ConsoleBanner } from "@/components/ui/console-banner";
 import { ShortcutsProvider } from "@/components/ui/shortcuts";
 import { ThemeRuntime } from "@/components/ui/theme";
 import { APP_NAME, BASE_URL } from "@/lib/common/constants";
+import { KEYBOARD_PLATFORM_SCRIPT } from "@/lib/common/keyboard";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/common/theme";
 import { INTEGRATION_DEFINITIONS } from "@/lib/integrations/registry";
 
@@ -135,6 +136,7 @@ export default async function LocaleLayout(props: React.PropsWithChildren) {
             suppressHydrationWarning
         >
             <head>
+                <script>{KEYBOARD_PLATFORM_SCRIPT}</script>
                 <script
                     // biome-ignore lint/security/noDangerouslySetInnerHtml: theme FOUC guard; runs before paint
                     dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }}

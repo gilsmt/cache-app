@@ -1,8 +1,8 @@
 "use client";
 
+import type { BlossomCarouselHandle } from "@blossom-carousel/react";
 import {
     BlossomCarousel,
-    type BlossomCarouselHandle,
     BlossomNext,
     BlossomPrev,
     useBlossomNavigation,
@@ -208,18 +208,19 @@ function CarouselAutoplay({ autoPlayMs }: CarouselAutoPlayProps) {
     const { containerRef: carouselRef, id } = useCarouselContext();
     const { activeIndex, count } = useBlossomNavigation(id);
     const prefersReducedMotion = useReducedMotion();
+    const nextSlideIndex =
+        prefersReducedMotion || activeIndex < 0 || count <= 1
+            ? null
+            : (activeIndex + 1) % count;
 
     React.useEffect(() => {
-        if (prefersReducedMotion || activeIndex < 0 || count <= 1) {
+        if (nextSlideIndex === null) {
             return;
         }
         return runAfter(autoPlayMs, () => {
-            scrollToSlide(
-                carouselRef.current?.element ?? null,
-                (activeIndex + 1) % count
-            );
+            scrollToSlide(carouselRef.current?.element ?? null, nextSlideIndex);
         });
-    }, [activeIndex, autoPlayMs, carouselRef, count, prefersReducedMotion]);
+    }, [autoPlayMs, carouselRef, nextSlideIndex]);
 
     return null;
 }

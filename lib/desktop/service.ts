@@ -2,9 +2,9 @@ import "server-only";
 
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { fetchWithTimeout } from "@/lib/common/timeout";
+import type { DesktopReleaseDownloads } from "@/lib/desktop/releases";
 import {
     buildDesktopReleaseDownloads,
-    type DesktopReleaseDownloads,
     GithubReleaseSchema,
     getDesktopLatestReleaseApiUrl,
 } from "@/lib/desktop/releases";

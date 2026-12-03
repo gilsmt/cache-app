@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import type * as React from "react";
-import { cva, type VariantProps } from "@/components/ui/cva";
+import type { VariantProps } from "@/components/ui/cva";
+import { cva } from "@/components/ui/cva";
 
 const alertVariants = cva({
     base: "text-foreground relative grid w-full items-center gap-x-2 gap-y-0.5 rounded-xl px-3.5 py-2.5 text-xs text-pretty has-data-[slot=alert-action]:grid-cols-[1fr_auto] has-[>svg]:grid-cols-[calc(var(--spacing)*5)_1fr] has-[>svg]:has-data-[slot=alert-action]:grid-cols-[calc(var(--spacing)*5)_1fr_auto] [&>svg]:size-5",

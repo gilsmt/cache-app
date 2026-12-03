@@ -26,12 +26,12 @@ import {
     SquircleDashed,
     Star,
 } from "lucide-react";
+import type { Variants } from "motion/react";
 import {
     AnimatePresence,
     motion,
     useAnimationControls,
     useReducedMotion,
-    type Variants,
 } from "motion/react";
 import Image from "next/image";
 import * as React from "react";

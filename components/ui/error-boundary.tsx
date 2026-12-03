@@ -3,7 +3,8 @@
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { T } from "gt-next";
-import { catchError, type ErrorInfo } from "next/error";
+import type { ErrorInfo } from "next/error";
+import { catchError } from "next/error";
 import { useOffline } from "next/offline";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";

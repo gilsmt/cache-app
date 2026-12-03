@@ -1,9 +1,9 @@
+import type { RuntimeName } from "@/lib/common/environment";
 import {
     hasWindow,
     isDevelopment,
     isProduction,
     isTest,
-    type RuntimeName,
     runtime,
 } from "@/lib/common/environment";
 import { formatLogValue } from "@/lib/common/logs/format";

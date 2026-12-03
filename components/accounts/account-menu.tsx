@@ -29,10 +29,8 @@ import {
     useSubscriptionUpgradeAction,
 } from "@/components/billing/subscription";
 import { useDesktopDownloads } from "@/components/hooks/queries/use-desktop-downloads";
-import {
-    type AccountMenuError,
-    useAccountSwitcher,
-} from "@/components/hooks/use-account-switcher";
+import type { AccountMenuError } from "@/components/hooks/use-account-switcher";
+import { useAccountSwitcher } from "@/components/hooks/use-account-switcher";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ErrorMessage } from "@/components/ui/error-message";
@@ -64,8 +62,8 @@ import {
 import { getInitials } from "@/lib/common/string";
 import { DESKTOP_ASSETS } from "@/lib/desktop/constants";
 import { detectDesktopPlatform } from "@/lib/desktop/platform";
+import type { DesktopDownload } from "@/lib/desktop/releases";
 import {
-    type DesktopDownload,
     getDesktopReleasesPageUrl,
     getStaticDesktopDownloads,
 } from "@/lib/desktop/releases";

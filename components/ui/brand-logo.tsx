@@ -3,7 +3,8 @@
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
 import { T } from "gt-next";
-import Link, { type LinkProps } from "gt-next/link";
+import type { LinkProps } from "gt-next/link";
+import Link from "gt-next/link";
 import { DownloadIcon } from "lucide-react";
 import type { StaticImageData } from "next/image";
 import Image from "next/image";

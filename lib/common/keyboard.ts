@@ -6,6 +6,9 @@ export const getSystemAltKey = () => (platform.os.apple ? "⌥" : "Alt");
 
 export const getSystemShiftKey = () => (platform.os.apple ? "⇧" : "Shift");
 
+export const KEYBOARD_PLATFORM_SCRIPT =
+    'if (/^(mac|ios$|ip)/i.test(navigator.platform)) document.documentElement.dataset.keyboardPlatform = "apple";';
+
 const IME_KEY_CODE = 229;
 
 export interface KeyEventTarget {

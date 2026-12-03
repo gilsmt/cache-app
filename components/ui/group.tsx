@@ -4,7 +4,8 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cn } from "cn";
 import type * as React from "react";
-import { cva, type VariantProps } from "@/components/ui/cva";
+import type { VariantProps } from "@/components/ui/cva";
+import { cva } from "@/components/ui/cva";
 import { Separator } from "@/components/ui/separator";
 
 const groupVariants = cva({

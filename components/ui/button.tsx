@@ -3,7 +3,8 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cn } from "cn";
 import * as React from "react";
-import { cva, type VariantProps } from "@/components/ui/cva";
+import type { VariantProps } from "@/components/ui/cva";
+import { cva } from "@/components/ui/cva";
 import { Spinner } from "@/components/ui/spinner";
 
 export const buttonVariants = cva({

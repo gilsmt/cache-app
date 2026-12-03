@@ -5,7 +5,8 @@ import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import * as React from "react";
 import { CheckmarkIcon } from "@/components/ui/icons";
-import { Input, type InputSize } from "@/components/ui/input";
+import type { InputSize } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface ComboboxContext {

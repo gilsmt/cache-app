@@ -1,3 +1,4 @@
+import { escapeUTF8 } from "entities";
 import { BASE_URL } from "@/lib/common/constants";
 
 const revalidate = 3600;
@@ -10,15 +11,6 @@ interface Release {
     prerelease: boolean;
     published_at: string;
     tag_name: string;
-}
-
-function escapeXml(str: string) {
-    return str
-        .replace(/&/gu, "&amp;")
-        .replace(/</gu, "&lt;")
-        .replace(/>/gu, "&gt;")
-        .replace(/"/gu, "&quot;")
-        .replace(/'/gu, "&apos;");
 }
 
 export async function GET() {
@@ -37,13 +29,14 @@ export async function GET() {
             if (release.prerelease) {
                 continue;
             }
+            const releaseUrl = escapeUTF8(release.html_url);
             itemEntries.push(`
         <item>
-          <title>${escapeXml(release.name || release.tag_name)}</title>
-          <link>${release.html_url}</link>
-          <guid isPermaLink="true">${release.html_url}</guid>
+          <title>${escapeUTF8(release.name || release.tag_name)}</title>
+          <link>${releaseUrl}</link>
+          <guid isPermaLink="true">${releaseUrl}</guid>
           <pubDate>${new Date(release.published_at).toUTCString()}</pubDate>
-          <description>${escapeXml(release.body || "")}</description>
+          <description>${escapeUTF8(release.body || "")}</description>
         </item>
       `);
         }
@@ -53,7 +46,7 @@ export async function GET() {
       <rss version="2.0">
         <channel>
           <title>Cache App Changelog</title>
-          <link>${BASE_URL}/changelog</link>
+          <link>${escapeUTF8(`${BASE_URL}/changelog`)}</link>
           <description>Latest changes, fixes and updates in Cache App.</description>
           <language>en-us</language>
           ${items}

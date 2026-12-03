@@ -4,7 +4,8 @@ import undici, { Agent } from "undici";
 import { abortAfterAny } from "@/lib/common/abort";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { tryParseUrl } from "@/lib/common/url";
-import { type ResolvedHost, resolveHostAddresses } from "./dns";
+import type { ResolvedHost } from "./dns";
+import { resolveHostAddresses } from "./dns";
 import { unwrapIpv6Brackets } from "./hostname";
 import { isBlockedHostname, isIpLiteral, parseHttpUrl } from "./ssrf";
 

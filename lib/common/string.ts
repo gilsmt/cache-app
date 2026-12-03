@@ -2,11 +2,12 @@ import * as z from "zod";
 
 const TRAILING_NUMBER_RE = /(\d+)$/u;
 const WHITESPACE_PATTERN = /\s+/gu;
+const WORD_PATTERN = /\S+/gu;
 const SLUG_DISALLOWED_PATTERN = /[^\p{L}\p{N}\p{M}]+/gu;
 const SLUG_EDGE_HYPHEN_PATTERN = /^-+|-+$/gu;
 const SLUG_DEFAULT_MAX_LENGTH = 64;
 
-const GRAPHEME_SEGMENTER =
+export const GRAPHEME_SEGMENTER =
     typeof Intl.Segmenter === "undefined"
         ? null
         : new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -116,14 +117,12 @@ export function getTextMatchScore(
     candidateName: string,
     query: string
 ): number {
-    const normalizedQuery = query.trim().normalize("NFC").toLowerCase();
+    const normalizedQuery = normalizeWhitespace(query).toLowerCase();
     if (normalizedQuery.length === 0) {
         return 0;
     }
-    const normalizedCandidate = candidateName
-        .trim()
-        .normalize("NFC")
-        .toLowerCase();
+    const normalizedCandidate =
+        normalizeWhitespace(candidateName).toLowerCase();
     if (normalizedCandidate === normalizedQuery) {
         return 3;
     }
@@ -147,9 +146,13 @@ export function normalizeCollectionName(baseName: string): {
     };
 }
 
+export function splitWords(text: string): string[] {
+    return text.match(WORD_PATTERN) ?? [];
+}
+
 export function getInitials(baseName: string | null, email: string): string {
     const source = baseName?.trim() || email.trim();
-    const parts = source.split(WHITESPACE_PATTERN).filter(Boolean);
+    const parts = splitWords(source);
     const [firstPart = "", secondPart = ""] = parts;
 
     if (parts.length >= 2) {
@@ -236,7 +239,7 @@ export function truncateText(
         return value;
     }
     if (ellipsis.length >= budget) {
-        return ellipsis.slice(0, budget);
+        return graphemePrefix(ellipsis, budget);
     }
     return `${graphemePrefix(value, budget - ellipsis.length).trimEnd()}${ellipsis}`;
 }
@@ -269,3 +272,10 @@ export const NAME_COLLATOR = new Intl.Collator(undefined, {
     numeric: true,
     sensitivity: "base",
 });
+
+export function normalizeAndTruncateText(
+    text: string | null | undefined,
+    maxLength = 180
+): string {
+    return truncateText(normalizeWhitespace(text ?? ""), maxLength);
+}

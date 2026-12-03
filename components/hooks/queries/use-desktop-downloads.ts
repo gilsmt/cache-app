@@ -2,10 +2,8 @@ import useSWR from "swr";
 import { ACTION_STATUS } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getDesktopDownloads } from "@/lib/desktop/actions";
-import {
-    type DesktopDownload,
-    getStaticDesktopDownloads,
-} from "@/lib/desktop/releases";
+import type { DesktopDownload } from "@/lib/desktop/releases";
+import { getStaticDesktopDownloads } from "@/lib/desktop/releases";
 
 const DESKTOP_DOWNLOADS_SWR_KEY = ["desktop-downloads"] as const;
 

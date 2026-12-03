@@ -1,4 +1,5 @@
-import pRetry, { type Options } from "p-retry";
+import type { Options } from "p-retry";
+import pRetry from "p-retry";
 import { abortReason, isAbortError } from "@/lib/common/abort";
 import { HttpError } from "@/lib/common/http";
 import { isNetworkError } from "@/lib/common/network";
