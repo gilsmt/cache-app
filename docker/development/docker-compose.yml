@@ -18,6 +18,7 @@ services:
             - ../../.env
         environment:
             - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:postgres@db:5432/cache}
+            - DIRECT_DATABASE_URL=${DIRECT_DATABASE_URL:-${DATABASE_URL:-postgresql://postgres:postgres@db:5432/cache}}
             - REDIS_URL=${REDIS_URL:-redis://redis:6379}
             # On Docker Desktop (macOS/Windows) bind-mount file events are
             # unreliable; polling makes hot reload work consistently.
@@ -27,7 +28,7 @@ services:
                 condition: service_healthy
             redis:
                 condition: service_healthy
-        command: [ "sh", "-c", "bunx prisma migrate deploy && bun run dev" ]
+        command: [ "sh", "-c", "bun run db-deploy && bun run dev" ]
 
     db:
         image: postgres:16-alpine

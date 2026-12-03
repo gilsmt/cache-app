@@ -8,7 +8,7 @@ Collect, organize, and rediscover everything you've saved across platforms.
 
 > Cache v1.0.0 is now in release candidate testing. The full release is coming soon.
 
-## Why Cache
+## Why
 
 Bookmarking is broken. When you hit "save" on a tweet, a video, or a post, you are making a deliberate decision that _this is worth remembering_. But that intent is immediately lost. It vanishes into a list you never revisit, scattered across a dozen platforms with no connection to your actual workflow or goals.
 
@@ -18,7 +18,7 @@ Cache exists because that signal is too valuable to waste. It treats the act of 
 
 <a href="https://deepwiki.com/gilsmt/cache-app" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Ask-DeepWiki-E6E6E6?labelColor=C3C3C3&color=E6E6E6" alt="Ask DeepWiki"></a>
 
-## What [Cache](https://www.cachd.app) does for you
+## What the [Cache App](https://www.cachd.app) does for you
 
 - Integrate Cache into your day-to-day by bringing bookmarks from browsers, Instagram, TikTok, YouTube, X, GitHub, Pinterest, and more into one place. Unlike other tools that cap saves, Cache has no limit.
 - Smart Collections uses AI to rank saved items by relevance and adapt to your preferences over time.
@@ -44,7 +44,7 @@ The Cache App is still evolving, and its features and workflows will continue to
 
 You can self-host the Cache App for total control over your data and design. Cache has zero telemetry by default.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fgilsmt%2Fcache-app&env=DATABASE_URL,BETTER_AUTH_SECRET,GEMINI_API_KEY,AI_GATEWAY_API_KEY)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fgilsmt%2Fcache-app&env=DATABASE_URL,DIRECT_DATABASE_URL,BETTER_AUTH_SECRET,GEMINI_API_KEY,AI_GATEWAY_API_KEY)
 
 ### Prerequisites
 
@@ -62,12 +62,12 @@ To use an [AI Gateway Virtual Model](https://vercel.com/docs/ai-gateway/models-a
 git clone https://github.com/gilsmt/cache-app.git
 cd cache-app
 
+# Set up the environment
+cp .env.example .env
+# Set DATABASE_URL, DIRECT_DATABASE_URL, and the API keys in .env
+
 # Install dependencies
 bun install
-
-# Set up environment
-cp .env.example .env
-# Edit .env with your database URL and API keys
 
 # Set up the database
 bun run db-deploy

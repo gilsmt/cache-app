@@ -13,7 +13,7 @@ Study and plan before implementing. Identify recurring patterns and design influ
 
 Trace how parts connect, such as data flow between functions, stage dependencies, or what module owns what.
 
-Read the full implementation of what you change and its direct callers/callees, not just the signatures, and not the whole repo. Do not rely on search snippets for broad changes.
+Read the full implementation of what you change and its direct callers/callees, not just the signatures, and not the whole repo. Do not rely on search snippets for broad changes. Prefer retrieval-led reasoning over pre-training-led reasoning
 
 It is not about formatting or syntax. Linters handle that. It is about how to think, how to make decisions, and what to value when building software.
 
@@ -49,17 +49,13 @@ Minimize risk by anticipating what’s most likely to fail (platforms, language 
 
 When a function has several validation branches or supporting details, make the main function read as the happy path and move supporting details into small helpers below it. Keep helpers close to the code they support, below the main export when that improves readability.
 
-Anchor design decisions on the user's primary task or focus, to make sure the user can complete those tasks easily, not overwhelmed by unrelated UI clutter or user flows. Our UI should help users complete their tasks, not hinder them.
+Inline single-use values when the expression is obvious in place. Keep a name when it encodes units, domain meaning, or a non-obvious intermediate — even if used once.
+
+Great names capture what a thing actually is or does. Append qualifiers to names. Units, bounds, and modifiers come at the end. This groups related variables together and makes scanning easier. The adequate variables should also follow a regular prefix convention, such as `is`, `has`, `can`, `should`, `allow`...
 
 Constants are module-level and UPPER_SNAKE_CASE: Physics constants, selectors, and thresholds are declared at the top of the file, never inside the component.
 
-Inline single-use values when the expression is obvious in place. Keep a name when it encodes units, domain meaning, or a non-obvious intermediate — even if used once.
-
 Before adding a new utility, check if a similar one exists in the `lib/common` directory or nearby module scope as utils. Keep the utility at the smallest scope that uses it: file-private, then `lib/{module}/utils.ts` for domain logic. Promote to `lib/common` only when two or more unrelated modules share the same reason to change under a domain-free name with no domain imports.
-
-## Naming conventions
-
-Great names capture what a thing actually is or does. Append qualifiers to names. Units, bounds, and modifiers come at the end. This groups related variables together and makes scanning easier. The adequate variables should also follow a regular prefix convention, such as `is`, `has`, `can`, `should` or `allow`.
 
 ## React
 
@@ -72,6 +68,14 @@ Avoid duplicating logic where necessary: If two components can share logic (such
 Before building any new UI element, search for an existing one to reuse. The same goes for patterns, not just components: before building a new scene or view, read 2–3 comparable ones and model yours on those that follow these rules or best practices.
 
 "Loading", "empty", and "error" are three different views. Never show an empty state during the loading state. Loading indicators (skeletons, spinners) and empty states are mutually exclusive — guard empty state checks with `isLoading` or similar so the loading UI renders first, and the empty state only appears once loading completes with zero results.
+
+Compute derived values during render. Use the derived values in hook callbacks and dependency lists so changes to their source data only trigger work when they change the values the hook actually uses. Wrong `useEffect(() => fn(options.value), [options])`. Right `const value = options.value; useEffect(() => fn(value), [value])`.
+
+Anchor design decisions on the user's primary task or focus, to make sure the user can complete those tasks easily, not overwhelmed by unrelated UI clutter or user flows. Our UI should help users complete their tasks, not hinder them.
+
+Most state writes should be optimistic, atomic, and idempotent. Wrong: `updateUser({ name, email })`. Right: `updateUserName(nameStr)` + `updateUserEmail(emailStr)`.
+
+When dealing with sensitive actions, always require additional user confirmation, such as a confirmation dialog or a two-factor authentication code in order to avoid unintended mistakes.
 
 Make sure every component file follows the same definition order: one shared module block (steps 2–5) at the top, then the exported components in original order (each with its props interfaces above), then the private sub-components at the bottom.
 
@@ -113,7 +117,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Server actions / Service module pattern
+## Server actions / Service module pattern (I/O)
 
 We organize and co-locate Next.js Server Actions as thin adapters in `lib/{module}/actions.ts` files that handle input/output validation, auth/session and privilege checks, error normalization, caching/revalidation and rate limiting. These actions call pure service functions which contain all business logic and database/external-API calls. Services never depend on the framework; they operate on validated data and return domain objects/typed results, and can be used independently either for other modules, as side effects, or pure server components.
 
@@ -135,7 +139,7 @@ Use these in services and actions to propagate domain failures with structured m
 
 ## Git safety
 
-Never discard or hide user work with a git command. `git restore`, `git checkout --`, `git reset`, `git clean`, and/or `git stash` (including `drop` and `clear`) destroy or hide staged and worktree changes. Stashed work leaves the normal status and diff flow and gets forgotten. Ask for confirmation each time when you need to do git mutations, even if the user has confirmed in earlier conversations.
+Never discard or hide work with a git command. `git restore`, `git checkout --`, `git reset`, `git clean`, and/or `git stash` (including `drop` and `clear`) destroy or hide staged and worktree changes. Ask for confirmation each time when you need to do git mutations, even if the user has confirmed in earlier conversations.
 
 Before any git write, inspect `git status --short`, `git diff`, and `git diff --cached` for the named paths. Touch only those paths. Keep edits in the worktree. Do not change the index (`--staged`) unless the user explicitly asks. Do not modify or revert changes you didn't author.
 

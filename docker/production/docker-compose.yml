@@ -12,6 +12,7 @@ services:
         # which lets a self-hoster point at an external DB/Redis via .env.
         environment:
             - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:postgres@db:5432/cache}
+            - DIRECT_DATABASE_URL=${DIRECT_DATABASE_URL:-${DATABASE_URL:-postgresql://postgres:postgres@db:5432/cache}}
             - REDIS_URL=${REDIS_URL:-redis://redis:6379}
         depends_on:
             db:

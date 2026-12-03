@@ -35,7 +35,7 @@ Source changes on the host reload inside the container. `node_modules` and `.nex
 
 - `Dockerfile` — Production multi-stage build (`next build --output standalone`)
 - `Dockerfile.dev` — Development image
-- `start.sh` — Runs `prisma migrate deploy` then the standalone server
+- `start.sh` runs Prisma migrations before starting the standalone server.
 - `build.sh` — Build the image without compose
 - `production/docker-compose.yml` — App + Postgres + Redis
 - `development/docker-compose.yml` — Dev setup with bind mount + polling
