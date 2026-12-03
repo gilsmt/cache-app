@@ -4,8 +4,9 @@ import { hasWindow } from "@/lib/common/environment";
 
 const URL_WHITESPACE_RE = /\s/u;
 const URL_ONLY_PROTOCOLS = new Set(["http:", "https:"]);
-const HTTP_PROTOCOL_PREFIX_RE = /^https?:\/\//iu;
-const PROTOCOL_PREFIX_RE = /^[a-zA-Z]+:\/\//u;
+const SCHEME_PREFIX_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):/u;
+const HOST_PORT_PREFIX_RE =
+    /^(?:localhost|[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+)\.?:\d+(?:[/?#]|$)/iu;
 
 /**
  * Returns a URL object, or null when the URL parser rejects the value.
@@ -56,13 +57,12 @@ const toUrl = (link: string): URL | null => {
         return tryParseUrl(`${origin}${trimmed}`);
     }
 
-    if (HTTP_PROTOCOL_PREFIX_RE.test(trimmed)) {
+    const schemeName = SCHEME_PREFIX_RE.exec(trimmed)?.[1]?.toLowerCase();
+    if (schemeName === "http" || schemeName === "https") {
         return tryParseUrl(normalizeURL(trimmed));
     }
-
-    if (trimmed.includes("://")) {
-        const replaced = trimmed.replace(PROTOCOL_PREFIX_RE, "");
-        return tryParseUrl(normalizeURL(replaced));
+    if (schemeName !== undefined && !HOST_PORT_PREFIX_RE.test(trimmed)) {
+        return null;
     }
 
     return tryParseUrl(normalizeURL(`https://${trimmed}`));

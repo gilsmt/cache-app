@@ -70,6 +70,28 @@ describe("url helpers use the non-throwing parser", () => {
         ).toBe("https://example.com/Article?tag=News");
     });
 
+    test("parseStandaloneUrl rejects non-http schemes that omit //", () => {
+        expect(parseStandaloneUrl("mailto:user@example.com")).toBeNull();
+        expect(parseStandaloneUrl("magnet:?xt=urn:btih:0123456789")).toBeNull();
+        expect(parseStandaloneUrl("tel:12345")).toBeNull();
+        expect(parseStandaloneUrl("C:/Users/test/file.txt")).toBeNull();
+    });
+
+    test("parseStandaloneUrl keeps scheme-less host:port input", () => {
+        expect(parseStandaloneUrl("example.com:8080/article")?.href).toBe(
+            "https://example.com:8080/article"
+        );
+        expect(parseStandaloneUrl("localhost:3000")?.href).toBe(
+            "https://localhost:3000/"
+        );
+    });
+
+    test("parseStandaloneUrl accepts scheme-less URLs containing another scheme", () => {
+        expect(
+            parseStandaloneUrl("google.com/search?q=https://example.com")?.href
+        ).toBe("https://google.com/search?q=https://example.com");
+    });
+
     test("canonicalLinkUrl drops tracking params and fragments by default", () => {
         expect(
             canonicalLinkUrl(
