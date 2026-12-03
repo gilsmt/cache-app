@@ -13,11 +13,15 @@ import { dayjs } from "@/lib/common/dayjs";
 import { toValidUrl } from "@/lib/common/url";
 import { getHostIcon } from "@/lib/integrations/resolver";
 
-const CommentsListContext = React.createContext<ItemCommentWithItem[] | null>(
+interface CommentsListContext {
+    comments: ItemCommentWithItem[];
+}
+
+const CommentsListContext = React.createContext<CommentsListContext | null>(
     null
 );
 
-function useCommentsListContext(): ItemCommentWithItem[] {
+function useCommentsListContext(): CommentsListContext {
     const context = React.use(CommentsListContext);
     if (!context) {
         throw new Error(
@@ -32,8 +36,10 @@ interface CommentsListProps {
 }
 
 export function CommentsList({ comments }: CommentsListProps) {
+    const contextValue: CommentsListContext = { comments };
+
     return (
-        <CommentsListContext value={comments}>
+        <CommentsListContext value={contextValue}>
             <CommentsListEmpty />
             <CommentsListContent>
                 {(comment) => (
@@ -49,7 +55,7 @@ interface CommentsListContentProps {
 }
 
 function CommentsListContent({ children }: CommentsListContentProps) {
-    const comments = useCommentsListContext();
+    const { comments } = useCommentsListContext();
 
     if (comments.length === 0) {
         return null;
@@ -63,7 +69,7 @@ function CommentsListContent({ children }: CommentsListContentProps) {
 }
 
 function CommentsListEmpty() {
-    const comments = useCommentsListContext();
+    const { comments } = useCommentsListContext();
 
     if (comments.length > 0) {
         return null;

@@ -36,9 +36,9 @@ import { parseDate } from "@/lib/common/date";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getHostIcon } from "@/lib/integrations/resolver";
 
-const DAY_IN_MS = 24 * 60 * 60 * 1000;
-
 const log = createLogger("recently-deleted");
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 const RECENTLY_DELETED_EXPIRES_SOON_DAYS = 7;
 
@@ -265,7 +265,7 @@ export function RecentlyDeletedList({ items }: RecentlyDeletedListProps) {
         }
     );
 
-    const contextValue = {
+    const contextValue: RecentlyDeletedListContext = {
         isActionPending,
         items: visibleItems,
         onRequestAction: handleRequestAction,

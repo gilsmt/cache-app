@@ -274,7 +274,7 @@ export function AutomationsList({
     collections,
     suggestions,
 }: AutomationsListProps) {
-    const contextValue = {
+    const contextValue: AutomationsListContext = {
         automations,
         collections,
         suggestions,
@@ -399,9 +399,7 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
     const [isDeleteOpen, setIsDeleteOpen] = React.useState(false);
     const [isEditOpen, setIsEditOpen] = React.useState(false);
     const [isPaywallOpen, setIsPaywallOpen] = React.useState(false);
-    const [actionErrorMessage, setActionErrorMessage] = React.useState<
-        string | null
-    >(null);
+    const [error, setError] = React.useState<string | null>(null);
 
     const isActive = automation.status === "active";
     const canResume = !isActive && isCompleteSchedule(automation);
@@ -420,11 +418,11 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
         action: () => Promise<AutomationMutationResult>,
         onSuccess?: () => void
     ) {
-        setActionErrorMessage(null);
+        setError(null);
         startTransition(async () => {
             const result = await action();
             if (result.status !== "SUCCESS") {
-                setActionErrorMessage(result.message);
+                setError(result.message);
                 return;
             }
             onSuccess?.();
@@ -480,13 +478,13 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
     });
 
     const handleDelete = useStableCallback(() => {
-        setActionErrorMessage(null);
+        setError(null);
         setIsDeleteOpen(true);
     });
 
     const handleDeleteOpenChange = useStableCallback((open: boolean) => {
         if (!open) {
-            setActionErrorMessage(null);
+            setError(null);
             if (isPending) {
                 return;
             }
@@ -547,9 +545,7 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
                         ) : null}
                     </div>
                 ) : null}
-                <ErrorMessage className="mt-1 leading-5">
-                    {actionErrorMessage}
-                </ErrorMessage>
+                <ErrorMessage className="mt-1 leading-5">{error}</ErrorMessage>
             </div>
             <AutomationComposerDialog
                 automation={toComposerAutomation(automation)}
@@ -560,7 +556,7 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
             />
             <AutomationsListItemDeleteDialog
                 automationTitle={automation.title}
-                errorMessage={actionErrorMessage}
+                errorMessage={error}
                 isPending={isPending}
                 onConfirm={handleConfirmDelete}
                 onOpenChange={handleDeleteOpenChange}
@@ -663,14 +659,15 @@ function AutomationsListItemMenu({
     );
 }
 
-interface AutomationsListSuggestedItemProps {
+interface AutomationsListSuggestionsItemProps {
     template: AutomationTemplate;
 }
 
 function AutomationsListSuggestionsItem({
     template,
-}: AutomationsListSuggestedItemProps) {
+}: AutomationsListSuggestionsItemProps) {
     const { collections } = useAutomationsListContext();
+
     const Icon = getAutomationTemplateIcon(template.templateKey);
 
     return (

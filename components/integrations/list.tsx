@@ -106,6 +106,10 @@ interface UseIntegrationActionsResult {
     actions: IntegrationActionViewModel[];
 }
 
+interface IntegrationsListContext {
+    connectedIntegrations: ReadonlySet<IntegrationId>;
+}
+
 const log = createLogger("library:integrations");
 
 const { actions: integrationsListActions, useStore: useIntegrationsListStore } =
@@ -118,8 +122,17 @@ const { actions: integrationsListActions, useStore: useIntegrationsListStore } =
         }),
     });
 
-export function openIntegrationsList() {
-    integrationsListActions.setIsIntegrationsListOpen(true);
+const IntegrationsListContext =
+    React.createContext<IntegrationsListContext | null>(null);
+
+function useIntegrationsListContext(): IntegrationsListContext {
+    const context = React.use(IntegrationsListContext);
+    if (!context) {
+        throw new Error(
+            "IntegrationsList compound components must be used within Integrations."
+        );
+    }
+    return context;
 }
 
 function useIntegrationActions({
@@ -310,33 +323,38 @@ async function executeIntegrationAction(args: {
     }
 }
 
+export function openIntegrationsList() {
+    integrationsListActions.setIsIntegrationsListOpen(true);
+}
+
 interface IntegrationsProps {
     connectedIntegrations: ReadonlySet<IntegrationId>;
 }
 
 export function Integrations({ connectedIntegrations }: IntegrationsProps) {
+    const contextValue: IntegrationsListContext = { connectedIntegrations };
+
     return (
-        <IntegrationsList data-sidebar-collapsible="">
-            <IntegrationsListTrigger>
-                <T>Integrations</T>
-            </IntegrationsListTrigger>
-            <IntegrationsListPanel>
-                <IntegrationsListContent>
-                    {INTEGRATION_DEFINITIONS.map((integration) => (
-                        <IntegrationsListItem
-                            integration={integration}
-                            isConnected={connectedIntegrations.has(
-                                integration.id
-                            )}
-                            key={integration.id}
-                        />
-                    ))}
-                </IntegrationsListContent>
-                <IntegrationsListDisclaimer />
-            </IntegrationsListPanel>
-            <RssManageDialog />
-            <MarkdownImportDialog />
-        </IntegrationsList>
+        <IntegrationsListContext value={contextValue}>
+            <IntegrationsList data-sidebar-collapsible="">
+                <IntegrationsListTrigger>
+                    <T>Integrations</T>
+                </IntegrationsListTrigger>
+                <IntegrationsListPanel>
+                    <IntegrationsListContent>
+                        {(integration) => (
+                            <IntegrationsListItem
+                                integration={integration}
+                                key={integration.id}
+                            />
+                        )}
+                    </IntegrationsListContent>
+                    <IntegrationsListDisclaimer />
+                </IntegrationsListPanel>
+                <RssManageDialog />
+                <MarkdownImportDialog />
+            </IntegrationsList>
+        </IntegrationsListContext>
     );
 }
 
@@ -441,16 +459,27 @@ function IntegrationsListPanel({
     return <CollapsiblePanel {...props} />;
 }
 
+interface IntegrationsListContentProps
+    extends Omit<
+        React.ComponentProps<typeof CollapsibleListVertical>,
+        "children"
+    > {
+    children: (integration: Integration, index: number) => React.ReactNode;
+}
+
 function IntegrationsListContent({
+    children,
     ...props
-}: React.ComponentProps<typeof CollapsibleListVertical>) {
+}: IntegrationsListContentProps) {
     return (
         <CollapsibleListVertical
             {...props}
             collapsedPreview={<IntegrationsListOverflowPreview />}
             maxVisible={INTEGRATIONS_LIST_MAX_VISIBLE}
             triggerProps={{ className: "ml-1.25" }}
-        />
+        >
+            {INTEGRATION_DEFINITIONS.map(children)}
+        </CollapsibleListVertical>
     );
 }
 
@@ -488,16 +517,16 @@ function IntegrationsListOverflowPreview() {
 interface IntegrationsListItemProps
     extends React.ComponentProps<typeof PreviewCardTrigger> {
     integration: Integration;
-    isConnected: boolean;
 }
 
 function IntegrationsListItem({
     integration,
-    isConnected,
     ...props
 }: IntegrationsListItemProps) {
+    const { connectedIntegrations } = useIntegrationsListContext();
     const m = useMessages();
     const isExtensionInstalled = useIsExtensionInstalled();
+    const isConnected = connectedIntegrations.has(integration.id);
     const { actionStatus, actions } = useIntegrationActions({
         integration,
         isConnected,
