@@ -112,7 +112,7 @@ model User {
 /// organizational unit and the public sharing boundary when `shareId` and
 /// `sharedAt` are set.
 model Collection {
-    id     String @id @default(cuid())
+    id     String @id @default(cuid(2))
     userId String
     user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -139,7 +139,7 @@ model Collection {
 
 /// Saved content with a stable identity independent of its producer.
 model Artifact {
-    id     String @id @default(cuid())
+    id     String @id @default(cuid(2))
     userId String
     user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -179,7 +179,7 @@ model CollectionMembership {
 }
 
 model Comment {
-    id     String @id @default(cuid())
+    id     String @id @default(cuid(2))
     userId String
     user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -198,7 +198,7 @@ model Comment {
 /// user adds a catalog template or creates a custom automation; paused rows may
 /// be unscheduled until the user explicitly enables them.
 model Automation {
-    id     String @id @default(cuid())
+    id     String @id @default(cuid(2))
     userId String
     user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -238,7 +238,7 @@ model Automation {
 /// write-once. Output can contain synthesized user content and is deleted
 /// with the owning automation.
 model AutomationRun {
-    id                     String                 @id @default(cuid())
+    id                     String                 @id @default(cuid(2))
     automationId           String
     automation             Automation             @relation(fields: [automationId], references: [id], onDelete: Cascade)
     userId                 String
@@ -279,7 +279,7 @@ model AutomationRun {
 /// an automation run; the optional run link carries the run output and its
 /// library payload into follow-ups. At most one chat exists per run.
 model Chat {
-    id     String @id @default(cuid())
+    id     String @id @default(cuid(2))
     userId String
     user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -300,7 +300,7 @@ model Chat {
 }
 
 model ChatEvent {
-    id          String          @id @default(cuid())
+    id          String          @id @default(cuid(2))
     chatId      String
     chat        Chat            @relation(fields: [chatId], references: [id], onDelete: Cascade)
     role        ChatEventRole
@@ -316,7 +316,7 @@ model ChatEvent {
 }
 
 model RssFeed {
-    id            String    @id @default(cuid())
+    id            String    @id @default(cuid(2))
     userId        String
     user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
     feedUrl       String
