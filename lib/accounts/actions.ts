@@ -7,6 +7,7 @@ import { createLogger } from "@/lib/common/logs/console/logger";
 import { asRecord } from "@/lib/common/object";
 
 const log = createLogger("accounts:actions");
+
 const DELETE_ACCOUNT_ERROR_MESSAGE =
     "We couldn't delete your account. Please try again.";
 

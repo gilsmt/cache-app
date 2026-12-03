@@ -77,10 +77,10 @@ export const auth = betterAuth({
          */
         deleteUser: {
             beforeDelete: async (user) => {
-                const { cancelUserNonterminalSubscriptions } = await import(
+                const { prepareBillingForAccountDeletion } = await import(
                     "@/lib/billing/service"
                 );
-                await cancelUserNonterminalSubscriptions(user.id);
+                await prepareBillingForAccountDeletion(user.id);
             },
             enabled: true,
         },

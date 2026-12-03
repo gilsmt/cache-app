@@ -125,6 +125,7 @@ model User {
     /// Stripe customer id maintained by the @better-auth/stripe plugin.
     /// Entitlement checks read `Subscription` by `referenceId`, not this field.
     stripeCustomerId        String?
+    billingDeletionAttempts Int                    @default(0)
     /// Bearer token used by browser extensions to ingest into this user's library
     /// without exposing session cookies.
     extensionIngestToken    String?                @unique

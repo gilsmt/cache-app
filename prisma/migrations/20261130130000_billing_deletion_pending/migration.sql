@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "billingDeletionAttempts" INTEGER NOT NULL DEFAULT 0;

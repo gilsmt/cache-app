@@ -2,9 +2,7 @@ import "server-only";
 
 import { serverEnv } from "@/env/server";
 import { withStripe } from "@/lib/billing/client";
-import { BillingError } from "@/lib/billing/error";
 import type { PriceType } from "@/lib/billing/types";
-import { createLogger } from "@/lib/common/logs/console/logger";
 import { prisma } from "@/prisma";
 import type { Prisma } from "@/prisma/client/client";
 import {
@@ -12,8 +10,6 @@ import {
     isActiveSubscriptionStatus,
     TERMINAL_SUBSCRIPTION_STATUSES,
 } from "./subscription-status";
-
-const log = createLogger("billing:service");
 
 export async function getUserActiveSubscriptionStatus(
     userId: string,
@@ -67,90 +63,114 @@ export async function getUserPlanType(userId: string): Promise<PriceType> {
     return subscription.billingInterval === "year" ? "yearly" : "monthly";
 }
 
-/**
- * Hard-cancels every non-terminal Stripe subscription owned by the user.
- *
- * Used by the account-deletion flow to stop billing immediately. A user with no
- * non-terminal subscription is a no-op. Any query or cancellation failure
- * rejects so account deletion cannot leave a Stripe subscription behind.
- */
-export async function cancelUserNonterminalSubscriptions(
+export async function canStartCheckout(userId: string): Promise<boolean> {
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { billingDeletionAttempts: true },
+    });
+    return user?.billingDeletionAttempts === 0;
+}
+
+export async function prepareBillingForAccountDeletion(
     userId: string
 ): Promise<void> {
     if (serverEnv.SELF_HOSTED) {
         return;
     }
 
-    const subscriptions = await prisma.subscription.findMany({
-        select: { stripeSubscriptionId: true },
-        where: {
-            OR: [
-                { status: null },
-                {
-                    status: {
-                        notIn: [...TERMINAL_SUBSCRIPTION_STATUSES],
-                    },
-                },
-            ],
-            referenceId: userId,
-            stripeSubscriptionId: { not: null },
+    const user = await prisma.user.update({
+        data: { billingDeletionAttempts: { increment: 1 } },
+        where: { id: userId },
+        select: { stripeCustomerId: true },
+    });
+    try {
+        await closeUserBilling(userId, user.stripeCustomerId);
+    } catch (error) {
+        await prisma.user.updateMany({
+            where: { id: userId },
+            data: { billingDeletionAttempts: { decrement: 1 } },
+        });
+        throw error;
+    }
+}
+
+async function closeUserBilling(userId: string, customerId: string | null) {
+    const records = await prisma.subscription.findMany({
+        where: { referenceId: userId },
+        select: {
+            stripeCustomerId: true,
+            stripeSubscriptionId: true,
+            status: true,
         },
     });
-
-    const stripeSubscriptionIds: string[] = [];
-    for (const subscription of subscriptions) {
-        if (subscription.stripeSubscriptionId !== null) {
-            stripeSubscriptionIds.push(subscription.stripeSubscriptionId);
+    const customers = new Set<string>();
+    const subscriptions = new Set<string>();
+    if (customerId) {
+        customers.add(customerId);
+    }
+    for (const record of records) {
+        if (record.stripeCustomerId) {
+            customers.add(record.stripeCustomerId);
+        }
+        if (
+            record.stripeSubscriptionId &&
+            !TERMINAL_SUBSCRIPTION_STATUSES.some(
+                (status) => status === record.status
+            )
+        ) {
+            subscriptions.add(record.stripeSubscriptionId);
         }
     }
-
-    if (stripeSubscriptionIds.length === 0) {
+    if (customers.size === 0 && subscriptions.size === 0) {
         return;
     }
-
     await withStripe(async (stripe) => {
-        const cancellationResults = await Promise.all(
-            stripeSubscriptionIds.map(async (stripeSubscriptionId) => {
-                try {
-                    await stripe.subscriptions.cancel(stripeSubscriptionId);
-                    return { status: "fulfilled" };
-                } catch (error) {
-                    return { error, status: "rejected", stripeSubscriptionId };
+        for (const customer of customers) {
+            for await (const session of stripe.checkout.sessions.list({
+                customer,
+                status: "open",
+                limit: 100,
+            })) {
+                if (
+                    session.mode === "subscription" &&
+                    session.client_reference_id === userId
+                ) {
+                    try {
+                        await stripe.checkout.sessions.expire(session.id);
+                    } catch (error) {
+                        const current = await stripe.checkout.sessions.retrieve(
+                            session.id
+                        );
+                        if (current.status === "open") {
+                            throw error;
+                        }
+                    }
                 }
-            })
-        );
-        const failedCancellations = cancellationResults.filter(
-            (result) => result.status === "rejected"
-        );
-
-        for (const { error, stripeSubscriptionId } of failedCancellations) {
-            log.error(
-                "Failed to cancel subscription during account deletion",
-                error,
-                {
-                    operation: "cancelUserNonterminalSubscriptions",
-                    stripeSubscriptionId,
-                    userId,
-                }
-            );
-        }
-
-        if (failedCancellations.length === 0) {
-            return;
-        }
-
-        throw new BillingError(
-            {
-                message:
-                    "Unable to cancel Stripe subscriptions before account deletion.",
-                operation: "billing::cancelUserNonterminalSubscriptions",
-            },
-            {
-                cause: new AggregateError(
-                    failedCancellations.map(({ error }) => error),
-                    "One or more Stripe subscription cancellations failed."
-                ),
             }
-        );
+            for await (const subscription of stripe.subscriptions.list({
+                customer,
+                status: "all",
+                limit: 100,
+            })) {
+                if (
+                    subscription.metadata.referenceId === userId &&
+                    !TERMINAL_SUBSCRIPTION_STATUSES.some(
+                        (status) => status === subscription.status
+                    )
+                ) {
+                    subscriptions.add(subscription.id);
+                }
+            }
+        }
+        for (const id of subscriptions) {
+            const subscription = await stripe.subscriptions.retrieve(id);
+            if (
+                !TERMINAL_SUBSCRIPTION_STATUSES.some(
+                    (status) => status === subscription.status
+                )
+            ) {
+                await stripe.subscriptions.cancel(id);
+            }
+        }
     });
 }
