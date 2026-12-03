@@ -140,7 +140,7 @@ function extractPreviewMetadataWithParser(
     // "" marks an image_src link seen without href; null means none seen.
     // Either way the first image_src link in document order wins, matching
     // cheerio's `.attr("href")` on the first match.
-    let imageSrcLinkHref: string | null = null;
+    let imageSrcLinkUrl: string | null = null;
     const imgUrls: string[] = [];
     const seenImgSrc = new Set<string>();
 
@@ -162,9 +162,9 @@ function extractPreviewMetadataWithParser(
     let nameOgVideoHeight: string | undefined;
     const imageDimensions: ImageDimensionMeta = {};
 
-    const faviconIconHrefs: string[] = [];
-    const faviconShortcutIconHrefs: string[] = [];
-    const faviconAppleTouchIconHrefs: string[] = [];
+    const faviconIconUrls: string[] = [];
+    const faviconShortcutIconUrls: string[] = [];
+    const faviconAppleTouchIconUrls: string[] = [];
 
     const titleTextPieces: string[] = [];
     const openTags: string[] = [];
@@ -234,21 +234,21 @@ function extractPreviewMetadataWithParser(
     const handleLinkTag = (attrs: Record<string, string>) => {
         const rel =
             typeof attrs.rel === "string" ? attrs.rel.toLowerCase() : "";
-        if (rel === "image_src" && imageSrcLinkHref === null) {
-            imageSrcLinkHref = attrs.href
+        if (rel === "image_src" && imageSrcLinkUrl === null) {
+            imageSrcLinkUrl = attrs.href
                 ? (resolveUrl(attrs.href, base, { decodeEntities: true }) ?? "")
                 : "";
         }
-        const href = attrs.href
+        const resolvedUrl = attrs.href
             ? resolveUrl(attrs.href, base, { decodeEntities: true })
             : null;
-        if (href !== null) {
+        if (resolvedUrl !== null) {
             if (rel === "icon") {
-                faviconIconHrefs.push(href);
+                faviconIconUrls.push(resolvedUrl);
             } else if (rel === "shortcut icon") {
-                faviconShortcutIconHrefs.push(href);
+                faviconShortcutIconUrls.push(resolvedUrl);
             } else if (rel === "apple-touch-icon") {
-                faviconAppleTouchIconHrefs.push(href);
+                faviconAppleTouchIconUrls.push(resolvedUrl);
             }
         }
     };
@@ -337,8 +337,8 @@ function extractPreviewMetadataWithParser(
     } else if (!hasPropertyOgImageTag && nameOgImages.length > 0) {
         images = nameOgImages;
         imagesFromOpenGraph = true;
-    } else if (imageSrcLinkHref) {
-        images = [imageSrcLinkHref];
+    } else if (imageSrcLinkUrl) {
+        images = [imageSrcLinkUrl];
     } else {
         images = imgUrls;
     }
@@ -376,17 +376,17 @@ function extractPreviewMetadataWithParser(
     // Mirror link-preview-js getFavicons(): rel groups are collected in
     // selector order (icon, shortcut icon, apple-touch-icon), each in document
     // order, defaulting to the host-root favicon when nothing matched.
-    const faviconHrefs = [
-        ...faviconIconHrefs,
-        ...faviconShortcutIconHrefs,
-        ...faviconAppleTouchIconHrefs,
+    const faviconUrls = [
+        ...faviconIconUrls,
+        ...faviconShortcutIconUrls,
+        ...faviconAppleTouchIconUrls,
     ];
-    if (faviconHrefs.length === 0) {
+    if (faviconUrls.length === 0) {
         const fallback = resolveUrl("/favicon.ico", base, {
             decodeEntities: false,
         });
         if (fallback) {
-            faviconHrefs.push(fallback);
+            faviconUrls.push(fallback);
         }
     }
 
@@ -402,7 +402,7 @@ function extractPreviewMetadataWithParser(
 
     return {
         description,
-        favicons: faviconHrefs,
+        favicons: faviconUrls,
         imageHeight,
         images,
         imageWidth,

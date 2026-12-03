@@ -5,6 +5,7 @@ import { isCobaltHost } from "@/lib/integrations/cobalt/utils";
 const PREVIEW_ENDPOINT = "/api/preview";
 
 export type PreviewDelivery = "proxy" | "redirect";
+
 export type PreviewType = "image" | "video";
 
 export function buildPreviewUrl(
@@ -25,16 +26,18 @@ export function getImagePreviewUrl(
     url: string | null,
     delivery: PreviewDelivery = "redirect"
 ): string | null {
-    const href = url === null ? FALLBACK_URL : toValidUrl(url);
-    return href === FALLBACK_URL ? null : buildPreviewUrl(href, { delivery });
+    const targetUrl = url === null ? FALLBACK_URL : toValidUrl(url);
+    return targetUrl === FALLBACK_URL
+        ? null
+        : buildPreviewUrl(targetUrl, { delivery });
 }
 
 export function getVideoPreviewUrl(url: string | null): string | null {
-    const href = url === null ? FALLBACK_URL : toValidUrl(url);
-    if (href === FALLBACK_URL || !isCobaltHost(href)) {
+    const targetUrl = url === null ? FALLBACK_URL : toValidUrl(url);
+    if (targetUrl === FALLBACK_URL || !isCobaltHost(targetUrl)) {
         return null;
     }
-    return buildPreviewUrl(href, { type: "video" });
+    return buildPreviewUrl(targetUrl, { type: "video" });
 }
 
 export function getPreviewMetadataUrl(src: string): string | null {

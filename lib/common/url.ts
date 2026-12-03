@@ -14,12 +14,12 @@ const HOST_PORT_PREFIX_RE =
  * input. Falls back to the URL constructor on older runtimes.
  */
 export function tryParseUrl(value: string, base?: string | URL): URL | null {
-    const baseHref = typeof base === "string" ? base : base?.href;
+    const baseUrl = typeof base === "string" ? base : base?.href;
     try {
         if (typeof URL !== "undefined" && typeof URL.parse === "function") {
-            return URL.parse(value, baseHref);
+            return URL.parse(value, baseUrl);
         }
-        return new URL(value, baseHref);
+        return new URL(value, baseUrl);
     } catch {
         return null;
     }
