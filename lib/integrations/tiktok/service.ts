@@ -5,15 +5,8 @@ import {
     importSavedItems,
     savedItemBaseSchema,
 } from "@/lib/integrations/items";
-import { LibraryItemSource } from "@/prisma/client/enums";
 
-export const tiktokSavedItemSchema = savedItemBaseSchema
-    .extend({
-        id: z.string().optional(),
-    })
-    .refine((row) => !!row.id, {
-        message: "Each item needs an id",
-    });
+export const tiktokSavedItemSchema = savedItemBaseSchema;
 
 export const tiktokSavedBodySchema = z.object({
     items: z.array(tiktokSavedItemSchema),
@@ -25,9 +18,13 @@ export function importTiktokSaved(args: {
     userId: string;
 }) {
     return importSavedItems({
-        externalId: (item) => item.id,
-        items: args.items,
-        source: LibraryItemSource.tiktok,
+        items: args.items.map((item) => ({
+            ...item,
+            sourceMetadata: {
+                ...item.sourceMetadata,
+                integrationImported: true,
+            },
+        })),
         userId: args.userId,
     });
 }

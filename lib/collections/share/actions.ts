@@ -2,24 +2,21 @@
 
 import * as z from "zod";
 import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
-import {
-    type ActionError,
-    COLLECTION_VALIDATION_MESSAGES,
-    type LibraryCollectionTag,
-    STATUS_MAP_NOT_FOUND,
-} from "@/lib/collections/utils";
+import type { LibraryCollectionTag } from "@/lib/collections/utils";
+import { COLLECTION_VALIDATION_MESSAGES } from "@/lib/collections/utils";
+import type { ActionError } from "@/lib/common/action";
 import {
     getValidationErrorMessage,
     handleActionError,
+    STATUS_MAP_NOT_FOUND,
 } from "@/lib/common/action";
 import { ACTION_STATUS } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { invalidateShareMetadataCache } from "./cache";
 import { CollectionShareError } from "./error";
+import type { SharedLibraryCollectionTag } from "./service";
 import {
     disablePublicCollectionShare,
     enablePublicCollectionShare,
-    type SharedLibraryCollectionTag,
 } from "./service";
 import { buildPublicCollectionShareUrl } from "./url";
 
@@ -87,8 +84,6 @@ export async function shareCollectionPublicly(input: {
             userId: actor.userId,
         });
 
-        invalidateShareMetadataCache(collection.shareId);
-
         return {
             collection,
             shareUrl: buildPublicCollectionShareUrl(collection.shareId),
@@ -130,15 +125,10 @@ export async function disableCollectionShare(input: {
     }
 
     try {
-        const { collection, revokedShareId } =
-            await disablePublicCollectionShare({
-                collectionId: parsed.data.collectionId,
-                userId: actor.userId,
-            });
-
-        if (revokedShareId) {
-            invalidateShareMetadataCache(revokedShareId);
-        }
+        const collection = await disablePublicCollectionShare({
+            collectionId: parsed.data.collectionId,
+            userId: actor.userId,
+        });
 
         return {
             collection,

@@ -8,41 +8,10 @@ generator client {
     previewFeatures = ["partialIndexes"]
 }
 
-/// External system or first-party surface where a library item originated.
-/// Values are part of the import contract, so prefer adding new values over
-/// repurposing existing ones when an integration changes shape.
-enum LibraryItemSource {
-    cache_note
-    chrome_bookmarks
-    extension_clip
-    github_starred_repositories
-    google_photos
-    instagram
-    markdown_import
-    other
-    pinterest
-    reddit_saved
-    rss_feed
-    tiktok
-    x_bookmarks
-    youtube_watch_later
-}
-
-/// User-facing item category. Folders are persisted because some sources, such
-/// as Chrome bookmarks, have hierarchy that must survive round-trip sync.
-enum LibraryItemKind {
-    bookmark
-    folder
-    note
-}
-
-/// Last known HTTP reachability for a bookmark URL. Null means never checked.
-/// Transient failures and auth walls are `ambiguous`, not `unreachable`.
-enum LibraryItemLinkReachability {
-    reachable
-    unreachable
-    ambiguous
-    skipped
+/// Saved content type.
+enum ArtifactKind {
+    link
+    document
 }
 
 /// Manual or AI-assisted ranking for how central a collection is to the user.
@@ -115,39 +84,30 @@ enum ChatMessageRole {
 /// Managed by better-auth core, with Cache-specific user preferences added.
 /// Do not rename auth-owned fields; better-auth reads them by convention.
 model User {
-    id                      String                 @id
+    id                      String          @id
     name                    String
-    email                   String                 @unique
-    emailVerified           Boolean                @default(false)
+    email                   String          @unique
+    emailVerified           Boolean         @default(false)
     image                   String?
-    createdAt               DateTime               @default(now())
-    updatedAt               DateTime               @updatedAt
+    createdAt               DateTime        @default(now())
+    updatedAt               DateTime        @updatedAt
     /// Stripe customer id maintained by the @better-auth/stripe plugin.
-    /// Entitlement checks read `Subscription` by `referenceId`, not this field.
     stripeCustomerId        String?
-    billingDeletionAttempts Int                    @default(0)
-    /// Bearer token used by browser extensions to ingest into this user's library
-    /// without exposing session cookies.
-    extensionIngestToken    String?                @unique
-    /// MCP tokens minted before this instant are revoked; null means no
-    /// revocation has been performed. `rotateMcpTokens` moves it to now so a
-    /// leaked MCP grant can be cut without rotating `BETTER_AUTH_SECRET`.
+    billingDeletionAttempts Int             @default(0)
+    /// Bearer token used by the browser extension for ingest
+    extensionIngestToken    String?         @unique
+    /// Tokens minted before this instant are revoked. Null means no revocation.
     mcpTokenMinIssuedAt     DateTime?
-    /// Library preference: whether smart collections auto-tagging is on. Smart
-    /// collections runs only on the per-save event path; there is no scheduled
-    /// catch-up batch. Defaults to off so a brand-new user must opt in before
-    /// the classifier starts writing collection assignments.
-    smartCollectionsEnabled Boolean                @default(false)
+    smartCollectionsEnabled Boolean         @default(false)
     sessions                Session[]
     accounts                Account[]
-    libraryItems            LibraryItem[]
+    artifacts               Artifact[]
     collections             Collection[]
     automations             Automation[]
     automationRuns          AutomationRun[]
     chats                   Chat[]
     comments                Comment[]
-
-    rssFeeds RssFeed[]
+    rssFeeds                RssFeed[]
 
     @@map("user")
 }
@@ -156,114 +116,85 @@ model User {
 /// organizational unit and the public sharing boundary when `shareId` and
 /// `sharedAt` are set.
 model Collection {
-    id             String                 @id @default(cuid())
-    userId         String
-    user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-    name           String
-    /// Lowercased normalized name used for per-user uniqueness. Store it
-    /// separately from `name` so display casing remains user-authored.
-    nameKey        String
-    description    String?
-    priority       CollectionPriority     @default(none)
+    id     String @id @default(cuid())
+    userId String
+    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    name        String
+    /// Normalized name used for per-user uniqueness
+    nameKey     String
+    description String?
+    priority    CollectionPriority @default(none)
     /// Stable public identifier. A collection is considered public only when both
     /// `shareId` and `sharedAt` are set; clearing both revokes sharing.
-    shareId        String?                @unique
-    sharedAt       DateTime?
-    items          LibraryItem[]
-    automations    Automation[]
-    createdAt      DateTime               @default(now())
-    updatedAt      DateTime               @updatedAt
+    shareId     String?                @unique
+    sharedAt    DateTime?
+    memberships CollectionMembership[]
+    automations Automation[]
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
 
     @@unique([userId, nameKey])
+    @@unique([userId, id])
     @@index([userId, name])
     @@map("collection")
 }
 
-/// Application-owned saved content. The compound source identity is the durable
-/// dedupe key; collection membership and comments hang off this record.
-model LibraryItem {
-    id               String                       @id @default(cuid())
-    userId           String
-    user             User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
-    source           LibraryItemSource
-    kind             LibraryItemKind              @default(bookmark)
-    /// Source-native item id. For first-party notes this is generated by Cache;
-    /// for integrations it must remain whatever the upstream source uses.
-    externalId       String
-    /// Historical source ids that should resolve to this item. Chrome bookmark ids
-    /// can churn across syncs, so aliases prevent duplicate rows after moves.
-    sourceAliasIds   String[]                     @default([])
-    /// Import namespace within a source. Browser integrations use this to keep
-    /// separate profiles from colliding on the same upstream ids.
-    browserProfileId String                       @default("default")
-    /// Source-native parent id for hierarchical sources. It is intentionally not a
-    /// self-relation because parent rows can disappear or arrive out of order.
-    parentExternalId String?
-    sourceDeviceId   String?
-    sourceDeviceName String?
-    url              String
-    /// Non-note item caption or label. Notes store authored content only in the
-    /// note fields so rendered text does not diverge from editor state.
-    caption          String?
-    /// Sanitized HTML projection of the note payload. Paired with
-    /// `noteContentText` by a DB CHECK constraint; all writes must go through
-    /// `normalizeNotePayload` in `lib/notes/service.ts`.
-    noteContentHtml  String?
-    /// Editor-native document state when available. `noteContentHtml` and
-    /// `noteContentText` are denormalized render/search projections of the
-    /// current note payload. `noteContentText` is derived from `noteContentHtml`
-    /// by `extractNoteText(sanitizeNoteHtml(...))`; the functional dependency is
-    /// not representable as a CHECK constraint, so the single write path is the
-    /// source of truth and the DB only enforces the structural pair invariant.
-    noteContentState Json?
-    noteContentText  String?
-    /// Integration-specific metadata used for synthesis, display, and debugging.
-    /// Services must tolerate missing keys because upstream APIs evolve.
-    sourceMetadata   Json?
-    /// Content publication time from the source when available.
-    postedAt         DateTime?
-    /// Time Cache last fetched or refreshed source metadata.
-    scrapedAt        DateTime?
-    /// Time the user moved this item to Recently deleted. Null while the item
-    /// is in the active library. Tombstones are hard-deleted 30 days later (see
-    /// `lib/collections/service.ts:purgeExpiredLibraryItems`).
-    deletedAt        DateTime?
-    collections      Collection[]
-    comment          Comment?
-    /// When the user marked this item as a favorite. Null means not favorited.
-    favoritedAt      DateTime?
-    /// Last time Smart Collections added memberships to this item. Null means
-    /// never auto-tagged. UI uses recency of this stamp for a temporary
-    /// intelligence indicator; it is not cleared when the user edits memberships.
-    smartCollectedAt DateTime?
-    /// Last link-health classification from Cache's reachability probe.
-    linkReachability LibraryItemLinkReachability?
-    /// When `linkReachability` was last written. Null means never checked.
-    linkCheckedAt    DateTime?
-    createdAt        DateTime                     @default(now())
-    updatedAt        DateTime                     @updatedAt
+/// Saved content with a stable identity independent of its producer.
+model Artifact {
+    id     String @id @default(cuid())
+    userId String
+    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-    @@unique([userId, source, browserProfileId, externalId])
-    @@index([userId, scrapedAt, updatedAt])
-    /// Recently-deleted listing and lazy purge both filter by `(userId, deletedAt)`;
-    /// keep both live and trashed reads index-served.
+    kind            ArtifactKind
+    caption         String?
+    url             String?
+    contentMarkdown String?
+    sourceMetadata  Json? /// Integration-specific metadata used for synthesis, display, and debugging.
+
+    memberships      CollectionMembership[]
+    comments         Comment[]
+    createdAt        DateTime               @default(now())
+    updatedAt        DateTime               @updatedAt
+    deletedAt        DateTime?
+    favoritedAt      DateTime?
+    postedAt         DateTime?
+    smartCollectedAt DateTime?
+
+    @@unique([userId, url], map: "artifact_saved_url_key", where: raw("(\"deletedAt\" IS NULL AND octet_length(url) <= 2048)"))
+    @@unique([userId, id])
+    @@index([userId, createdAt, id])
     @@index([userId, deletedAt])
     @@map("library_item")
 }
 
-/// User-authored single comment attached to an item. One row per item; clearing
-/// the comment deletes the row.
+model CollectionMembership {
+    artifactId   String
+    collectionId String
+    userId       String
+    /// A cascade between Prisma queries can leave either related row absent from the result.
+    artifact     Artifact?   @relation(fields: [userId, artifactId], references: [userId, id], onDelete: Cascade)
+    collection   Collection? @relation(fields: [userId, collectionId], references: [userId, id], onDelete: Cascade)
+
+    @@id([artifactId, collectionId])
+    @@index([collectionId])
+    @@map("collection_membership")
+}
+
 model Comment {
-    id            String      @id @default(cuid())
-    userId        String
-    user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-    libraryItemId String      @unique
-    libraryItem   LibraryItem @relation(fields: [libraryItemId], references: [id], onDelete: Cascade)
-    contentText   String
-    createdAt     DateTime    @default(now())
-    updatedAt     DateTime    @updatedAt
+    id     String @id @default(cuid())
+    userId String
+    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    artifactId  String
+    artifact    Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+    contentText String
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
 
     @@index([userId, updatedAt])
+    @@index([artifactId, createdAt, id])
     @@map("comment")
 }
 
@@ -271,9 +202,10 @@ model Comment {
 /// user adds a catalog template or creates a custom automation; paused rows may
 /// be unscheduled until the user explicitly enables them.
 model Automation {
-    id                     String                 @id @default(cuid())
-    userId                 String
-    user                   User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+    id     String @id @default(cuid())
+    userId String
+    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
     /// Catalog template this automation was created from; null for custom
     /// automations. The unique constraint allows many nulls per user.
     templateKey            AutomationTemplateKey?
@@ -351,21 +283,22 @@ model AutomationRun {
 /// an automation run; the optional run link carries the run output and its
 /// library payload into follow-ups. At most one chat exists per run.
 model Chat {
-    id              String         @id @default(cuid())
-    userId          String
-    user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-    title           String
-    archivedAt      DateTime?
-    automationRunId String?        @unique
-    automationRun   AutomationRun? @relation(fields: [automationRunId], references: [id], onDelete: SetNull)
+    id     String @id @default(cuid())
+    userId String
+    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    title            String
+    archivedAt       DateTime?
+    automationRunId  String?        @unique
+    automationRun    AutomationRun? @relation(fields: [automationRunId], references: [id], onDelete: SetNull)
     /// User message whose assistant reply is still being generated. One
     /// in-flight turn at a time keeps the stored sequence aligned with request
     /// order. The expiry releases the claim when a process dies mid-stream.
     pendingMessageId String?
     pendingExpiresAt DateTime?
     messages         ChatMessage[]
-    createdAt       DateTime       @default(now())
-    updatedAt       DateTime       @updatedAt
+    createdAt        DateTime       @default(now())
+    updatedAt        DateTime       @updatedAt
 
     @@index([userId, archivedAt, updatedAt])
     @@map("chat")
@@ -466,9 +399,7 @@ model Subscription {
     @@map("subscription")
 }
 
-/// A feed the user follows. Entries from this feed are imported as
-/// LibraryItem rows with source = rss_feed and externalId = the entry guid,
-/// falling back to link when guid is missing.
+/// A feed the user follows.
 model RssFeed {
     id            String    @id @default(cuid())
     userId        String

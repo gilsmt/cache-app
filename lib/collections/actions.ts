@@ -2,24 +2,31 @@
 
 import * as z from "zod";
 import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
-import { invalidateShareMetadataCache } from "@/lib/collections/share/cache";
+import type {
+    LibraryCollectionSummary,
+    LibraryCollectionTag,
+} from "@/lib/collections/utils";
 import {
-    type ActionError,
-    type ActionErrorWithDuplicate,
-    type ActionErrorWithoutNotFound,
     COLLECTION_VALIDATION_MESSAGES,
     collectionNameSchema,
-    type LibraryCollectionSummary,
-    type LibraryCollectionTag,
     STATUS_MAP_DUPLICATE_OR_NOT_FOUND,
-    STATUS_MAP_NOT_FOUND,
 } from "@/lib/collections/utils";
+import type {
+    ActionError,
+    ActionErrorWithDuplicate,
+} from "@/lib/common/action";
 import {
     getValidationErrorMessage,
     handleActionError,
+    STATUS_MAP_NOT_FOUND,
 } from "@/lib/common/action";
 import { unique } from "@/lib/common/array";
-import { ACTION_STATUS, DESCRIPTION_MAX_LENGTH } from "@/lib/common/constants";
+import {
+    ACTION_STATUS,
+    BATCH_UPDATE_MAX_ITEMS,
+    DESCRIPTION_MAX_LENGTH,
+    MAX_COLLECTIONS_PER_ITEM,
+} from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import type { CollectionPriority } from "@/prisma/client/enums";
 import { LibraryCollectionError } from "./error";
@@ -28,8 +35,12 @@ import * as service from "./service";
 const log = createLogger("library:actions");
 
 const COLLECTION_CREATE_FROM_ITEMS_MAX_ITEMS = 9999;
-const SIDE_TAB_FAVICON_MAX_URL_LENGTH = 4096;
-const SIDE_TAB_FAVICON_MAX_URLS = 12;
+const MAX_COLLECTIONS_PER_BATCH = 100;
+
+const UniqueIdsSchema = z.array(z.string().trim().min(1)).transform(unique);
+const SharedCollectionIdsSchema = UniqueIdsSchema.pipe(
+    z.array(z.string()).max(MAX_COLLECTIONS_PER_BATCH)
+);
 
 const CollectionCreateInputSchema = z.object({
     assignToItemId: z.string().trim().min(1).optional(),
@@ -39,13 +50,15 @@ const CollectionCreateInputSchema = z.object({
 
 const CollectionCreateFromItemsInputSchema = z.object({
     description: z.string().trim().max(DESCRIPTION_MAX_LENGTH).optional(),
-    itemIds: z
-        .array(z.string().trim().min(1))
-        .min(1)
-        .max(
-            COLLECTION_CREATE_FROM_ITEMS_MAX_ITEMS,
-            `Collections can hold up to ${COLLECTION_CREATE_FROM_ITEMS_MAX_ITEMS} items at a time. Refine the results and try again.`
-        ),
+    itemIds: UniqueIdsSchema.pipe(
+        z
+            .array(z.string())
+            .min(1)
+            .max(
+                COLLECTION_CREATE_FROM_ITEMS_MAX_ITEMS,
+                `Collections can hold up to ${COLLECTION_CREATE_FROM_ITEMS_MAX_ITEMS} items at a time. Refine the results and try again.`
+            )
+    ),
     name: collectionNameSchema,
 });
 
@@ -85,11 +98,19 @@ const CollectionRenameInputSchema = z.object({
     name: collectionNameSchema,
 });
 
-const SideTabFaviconsInputSchema = z.object({
-    urls: z
-        .array(z.string().min(1).max(SIDE_TAB_FAVICON_MAX_URL_LENGTH))
-        .min(1)
-        .max(SIDE_TAB_FAVICON_MAX_URLS),
+const ArtifactCollectionsUpdateInputSchema = z.object({
+    collectionIds: UniqueIdsSchema.pipe(
+        z.array(z.string()).max(MAX_COLLECTIONS_PER_ITEM)
+    ),
+    itemId: z.string().trim().min(1),
+});
+
+const ArtifactsCollectionsUpdateInputSchema = z.object({
+    itemIds: UniqueIdsSchema.pipe(
+        z.array(z.string()).min(1).max(BATCH_UPDATE_MAX_ITEMS)
+    ),
+    nextSharedCollectionIds: SharedCollectionIdsSchema,
+    previousSharedCollectionIds: SharedCollectionIdsSchema,
 });
 
 export type CollectionCreateResult =
@@ -137,39 +158,25 @@ export type CollectionRenameResult =
       }
     | ActionErrorWithDuplicate;
 
-export type SideTabFaviconsResult =
+export type ArtifactCollectionsUpdateResult =
     | {
-          faviconUrls: Array<string | null>;
-          status: typeof ACTION_STATUS.SUCCESS;
+          collectionSummaries: LibraryCollectionSummary[];
+          collections: LibraryCollectionTag[];
+          itemId: string;
+          status: typeof ACTION_STATUS.UPDATED;
       }
-    | ActionErrorWithoutNotFound;
+    | ActionError;
 
-export async function getSideTabFavicons(input: {
-    urls: string[];
-}): Promise<SideTabFaviconsResult> {
-    const parsed = SideTabFaviconsInputSchema.safeParse(input);
-    if (!parsed.success) {
-        return {
-            message: getValidationErrorMessage(
-                parsed,
-                "We couldn't load the site icons."
-            ),
-            status: ACTION_STATUS.INVALID,
-        };
-    }
-
-    const actor = await requireActionUserId("Sign in again to preview links.");
-    if (isUnauthenticated(actor)) {
-        return actor;
-    }
-
-    const { fetchLinkFavicons } = await import("@/lib/common/link-preview");
-
-    return {
-        faviconUrls: await fetchLinkFavicons(parsed.data.urls),
-        status: ACTION_STATUS.SUCCESS,
-    };
-}
+export type ArtifactsCollectionsUpdateResult =
+    | {
+          collectionSummaries: LibraryCollectionSummary[];
+          itemCollections: Array<{
+              collections: LibraryCollectionTag[];
+              itemId: string;
+          }>;
+          status: typeof ACTION_STATUS.UPDATED;
+      }
+    | ActionError;
 
 export async function createCollection(input: {
     assignToItemId?: string;
@@ -222,10 +229,7 @@ export async function createCollectionFromItems(input: {
     itemIds: string[];
     name: string;
 }): Promise<CollectionCreateFromItemsResult> {
-    const parsed = CollectionCreateFromItemsInputSchema.safeParse({
-        ...input,
-        itemIds: unique(input.itemIds),
-    });
+    const parsed = CollectionCreateFromItemsInputSchema.safeParse(input);
 
     if (!parsed.success) {
         return {
@@ -381,10 +385,6 @@ export async function renameCollection(input: {
             userId: actor.userId,
         });
 
-        if (collection.shareId) {
-            invalidateShareMetadataCache(collection.shareId);
-        }
-
         return {
             collection,
             status: ACTION_STATUS.UPDATED,
@@ -524,50 +524,89 @@ export async function setSmartCollectionsPreference(input: {
     }
 }
 
-const MediaDownloadInputSchema = z.object({
-    url: z
-        .string()
-        .trim()
-        .min(1, COLLECTION_VALIDATION_MESSAGES.downloadUrlRequired),
-});
+export async function updateArtifactsCollections(input: {
+    itemIds: string[];
+    nextSharedCollectionIds: string[];
+    previousSharedCollectionIds: string[];
+}): Promise<ArtifactsCollectionsUpdateResult> {
+    const parsed = ArtifactsCollectionsUpdateInputSchema.safeParse(input);
 
-export type MediaDownloadResult =
-    | {
-          downloadUrl: string;
-          status: typeof ACTION_STATUS.SUCCESS;
-      }
-    | ActionErrorWithoutNotFound;
-
-export async function downloadMedia(url: string): Promise<MediaDownloadResult> {
-    const parsed = MediaDownloadInputSchema.safeParse({ url });
     if (!parsed.success) {
         return {
-            message: getValidationErrorMessage(
-                parsed,
-                COLLECTION_VALIDATION_MESSAGES.downloadUrlRequired
-            ),
+            message:
+                COLLECTION_VALIDATION_MESSAGES.itemCollectionsBatchedIdRequired,
             status: ACTION_STATUS.INVALID,
         };
     }
 
-    const actor = await requireActionUserId("Sign in again to download media.");
+    const actor = await requireActionUserId(
+        "Sign in again to manage collections."
+    );
     if (isUnauthenticated(actor)) {
         return actor;
     }
 
     try {
-        const downloadUrl = await service.downloadMedia(parsed.data.url);
+        const result = await service.updateArtifactsCollections({
+            itemIds: parsed.data.itemIds,
+            nextSharedCollectionIds: parsed.data.nextSharedCollectionIds,
+            previousSharedCollectionIds:
+                parsed.data.previousSharedCollectionIds,
+            userId: actor.userId,
+        });
+
         return {
-            downloadUrl,
-            status: ACTION_STATUS.SUCCESS,
+            ...result,
+            status: ACTION_STATUS.UPDATED,
         };
     } catch (error) {
         return handleActionError({
-            codeToStatus: {},
+            codeToStatus: STATUS_MAP_NOT_FOUND,
             error,
             errorFactory: LibraryCollectionError,
-            fallbackMessage:
-                "We hit an unexpected error while preparing your download.",
+            fallbackMessage: "We couldn't update collections for those items.",
+            log,
+        });
+    }
+}
+
+export async function updateArtifactCollections(input: {
+    collectionIds: string[];
+    itemId: string;
+}): Promise<ArtifactCollectionsUpdateResult> {
+    const parsed = ArtifactCollectionsUpdateInputSchema.safeParse(input);
+
+    if (!parsed.success) {
+        return {
+            message: COLLECTION_VALIDATION_MESSAGES.itemCollectionsIdRequired,
+            status: ACTION_STATUS.INVALID,
+        };
+    }
+
+    const actor = await requireActionUserId(
+        "Sign in again to manage collections."
+    );
+    if (isUnauthenticated(actor)) {
+        return actor;
+    }
+
+    try {
+        const result = await service.updateArtifactCollections({
+            collectionIds: parsed.data.collectionIds,
+            itemId: parsed.data.itemId,
+            userId: actor.userId,
+        });
+
+        return {
+            ...result,
+            status: ACTION_STATUS.UPDATED,
+        };
+    } catch (error) {
+        return handleActionError({
+            codeToStatus: STATUS_MAP_NOT_FOUND,
+            error,
+            errorFactory: LibraryCollectionError,
+            fallbackMessage: "We couldn't update collections for this item.",
             log,
         });
     }

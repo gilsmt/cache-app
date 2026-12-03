@@ -6,7 +6,7 @@ import { parseDate } from "@/lib/common/date";
 import { readResponseJson } from "@/lib/common/http";
 import { fetchWithTimeout } from "@/lib/common/timeout";
 import { IntegrationApiError } from "@/lib/integrations/error";
-import type { Prisma } from "@/prisma/client/client";
+import type { ArtifactImportInput } from "@/lib/integrations/import";
 
 const X_API_BASE_URL = "https://api.x.com/2";
 const X_API_TIMEOUT_MS = 30_000;
@@ -33,14 +33,6 @@ interface XUserItem {
 interface XIncludesLookup {
     readonly mediaByKey: Map<string, XMediaItem>;
     readonly userById: Map<string, XUserItem>;
-}
-
-export interface XImportableBookmark {
-    readonly caption: string | null;
-    readonly externalId: string;
-    readonly postedAt: Date | null;
-    readonly sourceMetadata: Prisma.InputJsonObject;
-    readonly url: string;
 }
 
 export interface XAuthenticatedUser {
@@ -240,7 +232,7 @@ function parseBookmarksPage(payload: unknown): XApiListResponse {
 function parseBookmark(
     candidate: unknown,
     includesLookup: XIncludesLookup
-): XImportableBookmark | null {
+): ArtifactImportInput | null {
     const parsed = XTweetSchema.safeParse(candidate);
     if (!parsed.success) {
         return null;
@@ -268,7 +260,6 @@ function parseBookmark(
 
     return {
         caption,
-        externalId: record.id,
         postedAt: parseDate(record.created_at),
         sourceMetadata: {
             x: {
@@ -317,13 +308,13 @@ export async function listXBookmarks(
     accessToken: string,
     userId: string
 ): Promise<{
-    bookmarks: XImportableBookmark[];
+    bookmarks: ArtifactImportInput[];
     /** True only when the natural end of the feed was reached; a page-cap stop leaves the fetched set partial. */
     complete: boolean;
     /** True when the page cap stopped pagination before the feed ended. */
     truncated: boolean;
 }> {
-    const items: XImportableBookmark[] = [];
+    const items: ArtifactImportInput[] = [];
     let nextToken: string | null = null;
 
     for (let page = 0; page < MAX_BOOKMARK_PAGES; page += 1) {

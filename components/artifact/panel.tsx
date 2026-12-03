@@ -6,7 +6,6 @@ import { useRefWithInit } from "@base-ui/utils/useRefWithInit";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
 import { T, useGT } from "gt-next";
-import type { SerializedEditorState } from "lexical";
 import {
     CheckIcon,
     Copy,
@@ -18,17 +17,12 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import type * as React from "react";
-import {
-    createContext,
-    type ReactNode,
-    use,
-    useEffect,
-    useRef,
-    useState,
-} from "react";
+import type { ReactNode } from "react";
+import { createContext, use, useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { createStore } from "stan-js";
 import { storage } from "stan-js/storage";
+import useSWR from "swr";
 import { TextMorph } from "torph/react";
 import * as z from "zod";
 import { Oembed } from "@/components/artifact/oembed";
@@ -37,6 +31,7 @@ import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useLastVisited } from "@/components/hooks/use-last-visited";
 import { useItemsStateContext } from "@/components/session/items";
 import { Button } from "@/components/ui/button";
+import { useSystemControlKey } from "@/components/ui/kbd";
 import {
     Menu,
     MenuGroup,
@@ -53,24 +48,24 @@ import {
     ScrollBar,
 } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
+import type { NoteMutationResult } from "@/lib/artifacts/actions";
+import { readArtifacts } from "@/lib/artifacts/actions";
+import type { ArtifactWithCollections } from "@/lib/artifacts/service";
 import { useSession } from "@/lib/auth/client";
-import {
-    type LibraryItemWithCollections,
-    truncateLabel,
-} from "@/lib/collections/utils";
-import { ITEM_KIND_BOOKMARK } from "@/lib/common/constants";
+import { ACTION_STATUS, ITEM_KIND_LINK } from "@/lib/common/constants";
 import { getOwnerDocument, getOwnerWindow } from "@/lib/common/dom";
-import { getSystemControlKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { clamp } from "@/lib/common/number";
 import { isStorageQuotaExceededError } from "@/lib/common/storage";
+import { truncateText } from "@/lib/common/string";
 import { parseDisplayUrl } from "@/lib/common/url";
-import { normalizeHtml } from "@/lib/notes/utils";
+import { buildPreviewUrl } from "@/lib/preview/url";
 
 const ACTIVE_INDEX_STORAGE_KEY = "cache:side:active-index";
 const ITEMS_STORAGE_KEY = "cache:side:items";
 const OPEN_STORAGE_KEY = "cache:side:open";
 const SIDE_RECENT_ITEMS_LIMIT = 3;
+const SIDE_TAB_TITLE_LENGTH_MAX = 22;
 
 interface SidePanelUrlInput {
     title?: string | null;
@@ -78,10 +73,10 @@ interface SidePanelUrlInput {
 }
 
 export interface SidePanelNote {
+    contentMarkdown?: string | null;
     id: string;
-    noteContentHtml: string | null;
-    noteContentState: unknown;
-    noteContentText: string | null;
+    title: string | null;
+    updatedAt: string | null;
 }
 
 interface SidePanelUrlEntry {
@@ -100,14 +95,19 @@ interface SidePanelNoteEntry {
 type SidePanelEntry = SidePanelNoteEntry | SidePanelUrlEntry;
 
 export interface EditorDraft {
-    contentHtml: string;
-    contentState: SerializedEditorState | null;
+    contentMarkdown: string;
+}
+
+export interface EditorSaveContext {
+    createKey: string;
+    expectedUpdatedAt: string | null;
 }
 
 export type EditorSaveHandler = (
     draft: EditorDraft,
-    noteId: string | null
-) => Promise<LibraryItemWithCollections | null>;
+    noteId: string | null,
+    context: EditorSaveContext
+) => Promise<NoteMutationResult>;
 
 interface SidePanelTabState {
     activeIndex: number;
@@ -137,14 +137,18 @@ const STORED_SIDE_ENTRY_SCHEMA = z.union([
     z.object({ title: z.string().nullable().catch(null), url: z.string() }),
     z.object({
         id: z.string(),
-        note: z.object({
-            id: z.string(),
-            noteContentHtml: z.string().nullable().catch(null),
-            // `z.unknown()` accepts a missing key, so the default keeps the
-            // restored note identical to one that was serialized from null.
-            noteContentState: z.unknown().default(null),
-            noteContentText: z.string().nullable().catch(null),
-        }),
+        note: z
+            .object({
+                id: z.string(),
+                updatedAt: z.iso.datetime().nullable().catch(null),
+                contentMarkdown: z.string().nullable().optional(),
+                contentText: z.string().nullable().catch(null),
+                title: z.string().nullable().catch(null),
+            })
+            .transform(({ contentText, title, ...note }) => ({
+                ...note,
+                title: title ?? getNoteTabTitle(contentText),
+            })),
         type: z.literal("note"),
     }),
 ]);
@@ -157,6 +161,18 @@ function useSidePanelContext(): SidePanelContext {
         throw new Error("Side components must be used inside <SidePanel>.");
     }
     return context;
+}
+
+function useSidePanelTriggerTitle(isOpen: boolean) {
+    const gt = useGT();
+    const controlKey = useSystemControlKey();
+    if (!controlKey) {
+        return isOpen ? gt("Close preview") : gt("Open preview");
+    }
+    const shortcut = `${controlKey}J / ${controlKey}I`;
+    return isOpen
+        ? gt("Close preview ({shortcut})", { shortcut })
+        : gt("Open preview ({shortcut})", { shortcut });
 }
 
 const LazyEditor = dynamic(
@@ -262,8 +278,9 @@ function areSideNotesEqual(
     }
     return (
         left.id === right.id &&
-        normalizeHtml(left.noteContentHtml) ===
-            normalizeHtml(right.noteContentHtml)
+        left.title === right.title &&
+        left.updatedAt === right.updatedAt &&
+        left.contentMarkdown === right.contentMarkdown
     );
 }
 
@@ -283,30 +300,38 @@ function clampActiveIndex(index: number, itemsLength: number): number {
     return clamp(index, 0, itemsLength - 1);
 }
 
-function getSideEntryTitle(entry: SidePanelEntry): string | null {
-    if (entry.type === "url") {
-        return entry.title;
-    }
+function getNoteTabTitle(contentText: string | null): string | null {
+    const firstLine = contentText?.trimStart().split("\n", 1)[0]?.trim();
 
-    const firstLine = entry.note?.noteContentText
-        ?.split("\n")
-        .map((line) => line.trim())
-        .find((line) => line.length > 0);
-
-    return firstLine ?? null;
+    return firstLine
+        ? truncateText(firstLine, SIDE_TAB_TITLE_LENGTH_MAX)
+        : null;
 }
 
 function getSideTabId(entry: SidePanelEntry): string {
     return `side-tab-${entry.type}-${encodeURIComponent(entry.id)}`;
 }
 
-function toSideNote(note: LibraryItemWithCollections): SidePanelNote {
+function toSideNote(note: ArtifactWithCollections): SidePanelNote {
     return {
         id: note.id,
-        noteContentHtml: note.noteContentHtml,
-        noteContentState: note.noteContentState,
-        noteContentText: note.noteContentText,
+        updatedAt: note.updatedAt.toISOString(),
+        contentMarkdown: note.contentMarkdown,
+        title: getNoteTabTitle(note.contentText),
     };
+}
+
+async function fetchSideNote([_key, _userId, itemId]: readonly [
+    string,
+    string,
+    string,
+]): Promise<SidePanelNote | null> {
+    const result = await readArtifacts({ itemIds: [itemId] });
+    if (result.status !== ACTION_STATUS.SUCCESS) {
+        throw new Error(result.message);
+    }
+    const note = result.items[0];
+    return note?.kind === "document" ? toSideNote(note) : null;
 }
 
 function getSideStorageKeys(userId: string): SidePanelStorageKeys {
@@ -480,25 +505,28 @@ const {
     })
 );
 
-function useRecentSideItems(): LibraryItemWithCollections[] {
+function useRecentSideItems(): Array<
+    ArtifactWithCollections & { kind: "link" }
+> {
     const { items } = useItemsStateContext();
     const { lastVisitedItemIds } = useLastVisited();
-    const itemsById = new Map(items.map((item) => [item.id, item]));
 
-    const recentItems: LibraryItemWithCollections[] = [];
+    const itemsById = new Map(items.map((item) => [item.id, item]));
+    const recentItems: Array<ArtifactWithCollections & { kind: "link" }> = [];
+
     for (const itemId of lastVisitedItemIds) {
         if (recentItems.length === SIDE_RECENT_ITEMS_LIMIT) {
             break;
         }
         const item = itemsById.get(itemId);
-        if (item?.kind === ITEM_KIND_BOOKMARK) {
+        if (item?.kind === ITEM_KIND_LINK) {
             recentItems.push(item);
         }
     }
     return recentItems;
 }
 
-function useRecentItemView(item: LibraryItemWithCollections) {
+function useRecentItemView(item: ArtifactWithCollections & { kind: "link" }) {
     const caption = item.caption?.trim() || null;
     const title = caption ?? item.url;
     const label = caption ?? parseDisplayUrl(item.url);
@@ -511,6 +539,87 @@ function useRecentItemView(item: LibraryItemWithCollections) {
     });
 
     return { handleOpen, label, title };
+}
+
+function useSidePanelNote(item: SidePanelNoteEntry, isActive: boolean) {
+    const { items: libraryItems } = useItemsStateContext();
+    const { data: session } = useSession();
+    const [hasBeenActivated, setHasBeenActivated] = useState(isActive);
+
+    const noteItem = item.note;
+    const needsMarkdown =
+        noteItem !== null && noteItem.contentMarkdown === undefined;
+    const note = parseSideNote(libraryItems, noteItem, needsMarkdown);
+    const userId = session?.user.id;
+    const shouldFetchNote =
+        (isActive || hasBeenActivated) &&
+        needsMarkdown &&
+        !note &&
+        !!userId &&
+        !!noteItem.id;
+
+    const {
+        data: fetchedNote,
+        error,
+        mutate,
+    } = useSWR(
+        shouldFetchNote ? (["side-note", userId, noteItem.id] as const) : null,
+        fetchSideNote
+    );
+
+    const hydratedNote = note ?? fetchedNote;
+    const noteToHydrate = needsMarkdown ? (hydratedNote ?? null) : null;
+    const hydrationTarget = noteToHydrate ? item : null;
+
+    useEffect(() => {
+        if (
+            hydrationTarget &&
+            noteToHydrate &&
+            getSideStoreState().items.includes(hydrationTarget)
+        ) {
+            sideStoreActions.updateNoteEntry(hydrationTarget.id, noteToHydrate);
+        }
+    }, [hydrationTarget, noteToHydrate]);
+
+    const retry = useStableCallback(() => {
+        mutate().catch((loadError: unknown) => {
+            log.warn("Failed to reload note tab.", loadError);
+        });
+    });
+
+    if (isActive && !hasBeenActivated) {
+        setHasBeenActivated(true);
+    }
+
+    return {
+        hasBeenActivated,
+        hydratedNote,
+        needsRestore: needsMarkdown && !hydratedNote,
+        isMissing: fetchedNote === null,
+        error,
+        retry,
+    };
+}
+
+function parseSideNote(
+    libraryItems: ArtifactWithCollections[],
+    storedNote: SidePanelNote | null,
+    needsMarkdown: boolean
+): SidePanelNote | null {
+    if (!storedNote) {
+        return null;
+    }
+    const currentNote = libraryItems.find(
+        (entry) => entry.id === storedNote.id
+    );
+    if (currentNote?.kind !== "document") {
+        return null;
+    }
+    return needsMarkdown ||
+        !storedNote.updatedAt ||
+        currentNote.updatedAt.getTime() >= Date.parse(storedNote.updatedAt)
+        ? toSideNote(currentNote)
+        : null;
 }
 
 function useSideTab(): void {
@@ -653,7 +762,7 @@ function useSideTab(): void {
     }, [isPending, userId]);
 }
 
-export function openSideNote(note: LibraryItemWithCollections | null) {
+export function openSideNote(note: ArtifactWithCollections | null) {
     const sideNote = note ? toSideNote(note) : null;
     sideStoreActions.openWithEntry({
         id: sideNote?.id ?? `new-note:${crypto.randomUUID()}`,
@@ -741,6 +850,7 @@ export function SidePanelContent() {
     const safeActiveIndex = clampActiveIndex(activeIndex, items.length);
     const activeEntry = items[safeActiveIndex] ?? null;
     const tabValue = isOpen && activeEntry ? getSideTabId(activeEntry) : null;
+    const focusTabId = activeEntry?.type === "url" ? tabValue : null;
 
     const asideRef = useRef<HTMLElement | null>(null);
     const invokerRef = useRef<HTMLElement | null>(null);
@@ -813,9 +923,9 @@ export function SidePanelContent() {
             // Editor tabs move focus into the editor on activation. Only move
             // focus here for URL tabs so Escape on the aside stays reachable
             // and mobile screen readers enter the fixed panel.
-            if (activeEntry?.type === "url") {
+            if (focusTabId !== null) {
                 const tab = doc.querySelector<HTMLElement>(
-                    `#${CSS.escape(getSideTabId(activeEntry))}`
+                    `#${CSS.escape(focusTabId)}`
                 );
                 if (tab) {
                     tab.focus({ preventScroll: true });
@@ -845,7 +955,7 @@ export function SidePanelContent() {
                 )?.focus({ preventScroll: true });
             }
         }
-    }, [isOpen, activeEntry]);
+    }, [isOpen, focusTabId]);
 
     return (
         <aside
@@ -885,14 +995,8 @@ export function SidePanelContent() {
 }
 
 export function SidePanelTrigger() {
-    const gt = useGT();
     const { isOpen, setIsOpen } = useSideStore();
-
-    const controlKey = getSystemControlKey();
-    const shortcut = `${controlKey}J / ${controlKey}I`;
-    const triggerTitle = isOpen
-        ? gt("Close preview ({shortcut})", { shortcut })
-        : gt("Open preview ({shortcut})", { shortcut });
+    const triggerTitle = useSidePanelTriggerTitle(isOpen);
 
     const handleClick = useStableCallback(() => {
         setIsOpen((prev) => !prev);
@@ -942,9 +1046,7 @@ function SidePanelTabBar({ userId }: SidePanelTabBarProps) {
             <div className="flex max-w-full min-w-0 flex-nowrap items-center gap-1">
                 <SidePanelTabsList
                     items={items}
-                    trailingAction={
-                        activeEntry ? <SidePanelTabNewMenu /> : null
-                    }
+                    trailing={activeEntry ? <SidePanelTabNewMenu /> : null}
                 >
                     {(item, index) => (
                         <SidePanelTabsListItem
@@ -1024,17 +1126,25 @@ function SidePanelNotePanel({ isActive, item }: SidePanelNotePanelProps) {
         onUrlPaste,
         registerNoteClose,
     } = useSidePanelContext();
-    const [hasBeenActivated, setHasBeenActivated] = useState(isActive);
 
-    if (isActive && !hasBeenActivated) {
-        setHasBeenActivated(true);
-    }
+    const {
+        hasBeenActivated,
+        hydratedNote,
+        isMissing,
+        error: loadError,
+        needsRestore,
+        retry: retryLoadNote,
+    } = useSidePanelNote(item, isActive);
 
     const handleSaveNote = useStableCallback(
-        async (draft: EditorDraft, noteId: string | null) => {
-            const savedNote = await onSaveNote(draft, noteId);
-            if (savedNote) {
-                const nextNote = toSideNote(savedNote);
+        async (
+            draft: EditorDraft,
+            noteId: string | null,
+            context: EditorSaveContext
+        ) => {
+            const savedNote = await onSaveNote(draft, noteId, context);
+            if (savedNote.status === "SUCCESS") {
+                const nextNote = toSideNote(savedNote.item);
                 if (!areSideNotesEqual(item.note, nextNote)) {
                     sideStoreActions.updateNoteEntry(item.id, nextNote);
                 }
@@ -1043,30 +1153,48 @@ function SidePanelNotePanel({ isActive, item }: SidePanelNotePanelProps) {
         }
     );
 
+    const isRestoring = hasBeenActivated && needsRestore;
+    const isUnavailable = loadError !== undefined || isMissing;
+
     return (
         <Tabs.Panel
             className="relative flex min-h-0 min-w-0 flex-1 flex-col"
             keepMounted
             value={getSideTabId(item)}
         >
-            {hasBeenActivated ? (
+            {isRestoring && !isUnavailable && <EditorLoading />}
+            {isRestoring && isUnavailable ? (
+                <div className="flex items-center gap-2 p-4 text-sm">
+                    <T>Note unavailable</T>
+                    {!!loadError && (
+                        <Button
+                            onClick={retryLoadNote}
+                            size="xs"
+                            variant="outline"
+                        >
+                            <T>Retry</T>
+                        </Button>
+                    )}
+                </div>
+            ) : null}
+            {hasBeenActivated && !isRestoring && (
                 <LazyEditor
                     closeNoteTab={closeNoteTab}
                     isActive={isActive}
-                    note={item.note}
+                    note={hydratedNote ?? item.note}
                     onClosePreview={onClosePreview}
                     onSaveNote={handleSaveNote}
                     onUrlPaste={onUrlPaste}
                     registerNoteClose={registerNoteClose}
                     tabId={item.id}
                 />
-            ) : null}
+            )}
         </Tabs.Panel>
     );
 }
 
 function SidePanelEmpty() {
-    const recentItems = useRecentSideItems();
+    const items = useRecentSideItems();
 
     return (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -1079,13 +1207,13 @@ function SidePanelEmpty() {
                     />
                 </Placeholder>
             </div>
-            {recentItems.length > 0 ? (
+            {items.length > 0 ? (
                 <section className="shrink-0 border-t p-4">
                     <h2 className="text-foreground text-sm font-medium">
                         <T>Recents</T>
                     </h2>
                     <ul className="mt-2 flex list-none flex-col gap-1">
-                        {recentItems.map((item) => (
+                        {items.map((item) => (
                             <SidePanelRecentItem item={item} key={item.id} />
                         ))}
                     </ul>
@@ -1096,7 +1224,7 @@ function SidePanelEmpty() {
 }
 
 interface SidePanelRecentItemProps {
-    item: LibraryItemWithCollections;
+    item: ArtifactWithCollections & { kind: "link" };
 }
 
 function SidePanelRecentItem({ item }: SidePanelRecentItemProps) {
@@ -1123,13 +1251,13 @@ function SidePanelRecentItem({ item }: SidePanelRecentItemProps) {
 interface SidePanelTabsListProps {
     children: (item: SidePanelEntry, index: number) => ReactNode;
     items: SidePanelEntry[];
-    trailingAction: ReactNode;
+    trailing: ReactNode;
 }
 
 function SidePanelTabsList({
     children,
     items,
-    trailingAction,
+    trailing,
 }: SidePanelTabsListProps) {
     return (
         <div className="flex min-w-0 flex-1 items-center gap-1">
@@ -1143,7 +1271,7 @@ function SidePanelTabsList({
                 </Tabs.List>
                 <ScrollBar orientation="horizontal" />
             </ScrollAreaRoot>
-            {trailingAction}
+            {trailing}
         </div>
     );
 }
@@ -1162,10 +1290,11 @@ function SidePanelTabsListItem({
     const gt = useGT();
     const { requestCloseTab } = useSidePanelContext();
 
-    const entryTitle = getSideEntryTitle(item);
+    const entryTitle =
+        item.type === "note" ? (item.note?.title ?? null) : item.title;
     let title: string;
     if (entryTitle !== null) {
-        title = truncateLabel(entryTitle);
+        title = truncateText(entryTitle, SIDE_TAB_TITLE_LENGTH_MAX);
     } else if (item.type === "note") {
         title = item.note ? gt("Untitled") : gt("New");
     } else {
@@ -1260,7 +1389,7 @@ function SidePanelTabFavicon({ faviconSrc }: SidePanelTabFaviconProps) {
                     height={14}
                     loading="lazy"
                     onError={handleError}
-                    src={`/api/preview?url=${encodeURIComponent(faviconSrc)}`}
+                    src={buildPreviewUrl(faviconSrc)}
                     width={14}
                 />
             ) : (
@@ -1353,7 +1482,7 @@ function SidePanelTabNewMenu() {
 }
 
 interface SidePanelNewMenuItemProps {
-    item: LibraryItemWithCollections;
+    item: ArtifactWithCollections & { kind: "link" };
 }
 
 function SidePanelNewMenuItem({ item }: SidePanelNewMenuItemProps) {

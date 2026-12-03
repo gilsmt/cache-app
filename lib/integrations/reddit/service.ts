@@ -1,8 +1,7 @@
 import "server-only";
 
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { upsertLibraryItemImports } from "@/lib/integrations/import";
-import { LibraryItemSource } from "@/prisma/client/enums";
+import { importArtifactLinks } from "@/lib/integrations/import";
 import { getRedditAuthenticatedUser, listRedditSavedItems } from "./api";
 
 const log = createLogger("integrations:reddit");
@@ -28,18 +27,14 @@ export async function importRedditSavedItems(args: {
             accessToken,
             redditUser.username
         );
-        const importedAt = new Date();
 
-        const result = await upsertLibraryItemImports({
+        const result = await importArtifactLinks({
             items: saved.map((item) => ({
                 caption: item.caption,
-                externalId: item.externalId,
                 postedAt: item.postedAt,
-                scrapedAt: importedAt,
                 sourceMetadata: item.sourceMetadata,
                 url: item.url,
             })),
-            source: LibraryItemSource.reddit_saved,
             userId,
         });
 
@@ -47,13 +42,12 @@ export async function importRedditSavedItems(args: {
             redditUsername: redditUser.username,
             skippedCount: result.skippedCount,
             truncated,
-            unchangedCount: result.unchangedCount,
-            upsertedCount: result.upsertedCount,
+            importedCount: result.importedCount,
             userId,
         });
 
         return {
-            importedCount: result.upsertedCount,
+            importedCount: result.importedCount,
             redditUsername: redditUser.username,
             skippedCount: result.skippedCount,
             smartCollectionItemIds: result.smartCollectionItemIds,

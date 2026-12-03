@@ -1,40 +1,38 @@
 "use client";
 
 import * as React from "react";
-import type {
-    LibraryItemCollectionsUpdateResult,
-    LibraryItemFavoriteToggleResult,
-} from "@/lib/collections/items";
-import type { LibraryItemWithCollections } from "@/lib/collections/utils";
+import type { ArtifactFavoriteToggleResult } from "@/lib/artifacts/actions";
+import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+
+import type { ArtifactCollectionsUpdateResult } from "@/lib/collections/actions";
+import { keyBy, mergeById } from "@/lib/common/array";
 
 export interface ItemsContext {
     collectionPreviewThumbnailUrlsById: Map<string, string[]>;
-    favoriteItems: LibraryItemWithCollections[];
-    itemsByCollectionId: Map<string, LibraryItemWithCollections[]>;
+    favoriteItems: ArtifactWithCollections[];
+    itemsByCollectionId: Map<string, ArtifactWithCollections[]>;
 }
 
 export interface ItemsActionsContext {
-    mergeImportedItems: (items: LibraryItemWithCollections[]) => void;
-    onCopyLink: (item: LibraryItemWithCollections) => void;
-    onDelete: (item: LibraryItemWithCollections) => void;
-    onFindSimilar: (item: LibraryItemWithCollections) => void;
+    mergeImportedItems: (items: ArtifactWithCollections[]) => void;
+    onCopyLink: (item: ArtifactWithCollections) => void;
+    onDelete: (item: ArtifactWithCollections) => void;
+    onFindSimilar: (item: ArtifactWithCollections) => void;
     onItemFavoriteToggle: (
-        item: LibraryItemWithCollections
-    ) => Promise<LibraryItemFavoriteToggleResult>;
-    onOpenFavoriteItem: (item: LibraryItemWithCollections) => void;
-    onOpenInNewTab: (item: LibraryItemWithCollections) => void;
-    onOpenNote: (item: LibraryItemWithCollections) => void;
+        item: ArtifactWithCollections
+    ) => Promise<ArtifactFavoriteToggleResult>;
+    onOpenFavoriteItem: (item: ArtifactWithCollections) => void;
+    onOpenInNewTab: (item: ArtifactWithCollections) => void;
+    onOpenNote: (item: ArtifactWithCollections) => void;
     onUpdateItemCollections: (
         itemId: string,
         collectionIds: string[]
-    ) => Promise<LibraryItemCollectionsUpdateResult>;
+    ) => Promise<ArtifactCollectionsUpdateResult>;
 }
 
 interface ItemsStateContext {
-    items: LibraryItemWithCollections[];
-    setItems: React.Dispatch<
-        React.SetStateAction<LibraryItemWithCollections[]>
-    >;
+    items: ArtifactWithCollections[];
+    setItems: React.Dispatch<React.SetStateAction<ArtifactWithCollections[]>>;
 }
 
 export const ItemsContext = React.createContext<ItemsContext | null>(null);
@@ -76,8 +74,48 @@ export function useItemsStateContext(): ItemsStateContext {
     return context;
 }
 
+export function reconcileArtifactRead(
+    current: ArtifactWithCollections[],
+    incoming: ArtifactWithCollections[],
+    itemsBeforeRead: ReadonlyMap<string, ArtifactWithCollections>,
+    deletedIds: ReadonlySet<string>
+): ArtifactWithCollections[] {
+    const currentById = keyBy(current, (item) => item.id);
+    const updates: ArtifactWithCollections[] = [];
+    for (const item of incoming) {
+        if (deletedIds.has(item.id)) {
+            continue;
+        }
+
+        const previous = itemsBeforeRead.get(item.id);
+        const existing = currentById.get(item.id);
+        if (!existing) {
+            if (!previous) {
+                updates.push(item);
+            }
+            continue;
+        }
+        if (!previous || existing.updatedAt > item.updatedAt) {
+            continue;
+        }
+
+        updates.push({
+            ...item,
+            collections:
+                existing.collections === previous.collections
+                    ? item.collections
+                    : existing.collections,
+            favoritedAt:
+                existing.favoritedAt === previous.favoritedAt
+                    ? item.favoritedAt
+                    : existing.favoritedAt,
+        });
+    }
+    return updates.length > 0 ? mergeById(current, updates) : current;
+}
+
 interface ItemsStateProviderProps extends React.PropsWithChildren {
-    initialItems: LibraryItemWithCollections[];
+    initialItems: ArtifactWithCollections[];
 }
 
 export function ItemsStateProvider({

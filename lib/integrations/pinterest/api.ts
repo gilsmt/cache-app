@@ -21,8 +21,7 @@ export interface PinterestBoardSummary {
 
 export interface PinterestImportablePin {
     caption: string | null;
-    externalId: string;
-    scrapedAt: Date | null;
+    postedAt: Date | null;
     url: string;
 }
 
@@ -189,8 +188,7 @@ function parsePin(
 
     return {
         caption: caption ?? null,
-        externalId: record.id,
-        scrapedAt: parseDate(record.created_at) ?? parseDate(record.updated_at),
+        postedAt: parseDate(record.created_at),
         url: destinationUrl,
     };
 }

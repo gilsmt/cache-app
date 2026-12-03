@@ -1,9 +1,15 @@
+import type { ListItem, PhrasingContent, Root } from "mdast";
+import remarkGfm from "remark-gfm";
+import remarkStringify from "remark-stringify";
+import { unified } from "unified";
+import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import { FALLBACK_URL, ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
 import {
-    getNoteExcerpt,
-    type LibraryItemWithCollections,
-} from "@/lib/collections/utils";
-import { FALLBACK_URL, ITEM_KIND_NOTE } from "@/lib/common/constants";
-import { normalizeWhitespace, truncateText } from "@/lib/common/string";
+    normalizeAndTruncateText,
+    normalizeWhitespace,
+    truncateText,
+} from "@/lib/common/string";
+
 import { normalizeURL } from "@/lib/common/url";
 
 export const NOTION_COLLECTION_ITEM_LIMIT = 100;
@@ -12,9 +18,26 @@ const NOTION_TITLE_MAX_LENGTH = 120;
 const NOTION_ITEM_LABEL_MAX_LENGTH = 160;
 const NOTION_NOTE_EXCERPT_MAX_LENGTH = 500;
 
+const NOTION_MARKDOWN = unified()
+    .use(remarkGfm)
+    .use(remarkStringify, {
+        bullet: "-",
+        resourceLink: true,
+        unsafe: Array.from("\\*~`$[]<>{}|^", (character) => ({
+            character,
+            inConstruct: "phrasing" as const,
+        })),
+    })
+    .freeze();
+
+type NotionCollectionItem = Pick<
+    ArtifactWithCollections,
+    "caption" | "contentText" | "kind" | "url"
+>;
+
 export interface NotionCollectionMarkdownInput {
     description: string | null;
-    items: LibraryItemWithCollections[];
+    items: NotionCollectionItem[];
     name: string;
 }
 
@@ -40,42 +63,66 @@ export function buildNotionCollectionMarkdown(
     input: NotionCollectionMarkdownInput
 ): NotionMarkdownDocument | null {
     const title = normalizeTitle(input.name, "Cache collection");
-    const lines = [`# ${escapeMarkdownText(title)}`];
-    const description = normalizeWhitespace(input.description ?? "");
-
-    if (description) {
-        lines.push("", description);
+    const listItems: ListItem[] = [];
+    for (const item of input.items.slice(0, NOTION_COLLECTION_ITEM_LIMIT)) {
+        const content = formatCollectionItem(item);
+        if (content) {
+            listItems.push({
+                children: [{ children: [content], type: "paragraph" }],
+                spread: false,
+                type: "listItem",
+            });
+        }
     }
 
-    const itemLines = input.items
-        .filter((item) => item.kind !== "folder")
-        .slice(0, NOTION_COLLECTION_ITEM_LIMIT)
-        .flatMap(formatCollectionItem);
-
-    if (itemLines.length === 0) {
+    if (listItems.length === 0) {
         return null;
     }
 
-    lines.push("", ...itemLines);
+    const document: Root = {
+        children: [
+            {
+                children: [{ type: "text", value: title }],
+                depth: 1,
+                type: "heading",
+            },
+        ],
+        type: "root",
+    };
+    const description = normalizeWhitespace(input.description ?? "");
+    if (description) {
+        document.children.push({
+            children: [{ type: "text", value: description }],
+            type: "paragraph",
+        });
+    }
+    document.children.push({
+        children: listItems,
+        ordered: false,
+        spread: false,
+        type: "list",
+    });
 
     return {
-        markdown: lines.join("\n"),
+        markdown: NOTION_MARKDOWN.stringify(document).trimEnd(),
         title,
     };
 }
 
-function formatCollectionItem(item: LibraryItemWithCollections): string[] {
-    if (item.kind === ITEM_KIND_NOTE) {
-        const excerpt = getNoteExcerpt(
-            item.noteContentText,
+function formatCollectionItem(
+    item: NotionCollectionItem
+): PhrasingContent | null {
+    if (item.kind === ITEM_KIND_DOCUMENT) {
+        const excerpt = normalizeAndTruncateText(
+            item.contentText,
             NOTION_NOTE_EXCERPT_MAX_LENGTH
         );
-        return excerpt ? [`- ${escapeMarkdownText(excerpt)}`] : [];
+        return excerpt ? { type: "text", value: excerpt } : null;
     }
 
     const url = normalizeURL(item.url);
     if (!(url && url !== FALLBACK_URL)) {
-        return [];
+        return null;
     }
 
     const label = truncateText(
@@ -83,7 +130,7 @@ function formatCollectionItem(item: LibraryItemWithCollections): string[] {
         NOTION_ITEM_LABEL_MAX_LENGTH
     );
 
-    return [`- [${escapeMarkdownLinkLabel(label)}](${url})`];
+    return { children: [{ type: "text", value: label }], type: "link", url };
 }
 
 function normalizeTitle(value: string, fallback: string): string {
@@ -91,19 +138,4 @@ function normalizeTitle(value: string, fallback: string): string {
         normalizeWhitespace(value) || fallback,
         NOTION_TITLE_MAX_LENGTH
     );
-}
-
-function escapeMarkdownText(value: string): string {
-    return value
-        .replaceAll("\\", "\\\\")
-        .replaceAll("`", "\\`")
-        .replaceAll("*", "\\*")
-        .replaceAll("_", "\\_")
-        .replaceAll("\n", " ");
-}
-
-function escapeMarkdownLinkLabel(value: string): string {
-    return escapeMarkdownText(value)
-        .replaceAll("[", "\\[")
-        .replaceAll("]", "\\]");
 }

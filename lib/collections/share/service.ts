@@ -4,6 +4,7 @@ import { createId, verifyId } from "legid";
 import { userHasProAccess } from "@/lib/billing/service";
 import {
     LIBRARY_COLLECTION_TAG_SELECT,
+    mapMembershipRelations,
     toLibraryCollectionTag,
 } from "@/lib/collections/utils";
 import {
@@ -12,10 +13,11 @@ import {
     SORT_DESC,
 } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import { getMarkdownPlainText } from "@/lib/common/markdown";
 import { withRetry } from "@/lib/common/retry";
 import { prisma } from "@/prisma";
 import { Prisma } from "@/prisma/client/client";
-import { LibraryItemKind, type LibraryItemSource } from "@/prisma/client/enums";
+import type { ArtifactKind } from "@/prisma/client/enums";
 import { CollectionShareError } from "./error";
 
 const log = createLogger("collection-share:service");
@@ -27,14 +29,12 @@ type CollectionShareTransaction = Prisma.TransactionClient;
 
 interface PublicCollectionShareItem {
     caption: string | null;
+    contentText: string | null;
     createdAt: Date;
     id: string;
-    kind: LibraryItemKind;
-    noteContentText: string | null;
+    kind: ArtifactKind;
     postedAt: Date | null;
-    scrapedAt: Date | null;
-    source: LibraryItemSource;
-    url: string;
+    url: string | null;
 }
 
 interface PublicCollectionShare {
@@ -124,13 +124,12 @@ async function getFreePreviewItemIdsInTransaction(
     tx: CollectionShareTransaction,
     userId: string
 ): Promise<string[]> {
-    const previewItems = await tx.libraryItem.findMany({
-        orderBy: [{ scrapedAt: SORT_DESC }, { updatedAt: SORT_DESC }],
+    const previewItems = await tx.artifact.findMany({
+        orderBy: [{ createdAt: SORT_DESC }, { id: SORT_DESC }],
         select: { id: true },
         take: FREE_LIBRARY_PREVIEW_ITEMS,
         where: {
             deletedAt: null,
-            kind: { not: LibraryItemKind.folder },
             userId,
         },
     });
@@ -151,15 +150,14 @@ async function hasPublicShareAccess(args: {
         args.tx,
         args.userId
     );
-    const hiddenCollectionItemCount = await args.tx.libraryItem.count({
+    const hiddenCollectionItemCount = await args.tx.artifact.count({
         where: {
-            collections: { some: { id: args.collectionId } },
+            memberships: { some: { collectionId: args.collectionId } },
             deletedAt: null,
             id:
                 previewItemIds.length > 0
                     ? { notIn: previewItemIds }
                     : undefined,
-            kind: { not: LibraryItemKind.folder },
             userId: args.userId,
         },
     });
@@ -283,10 +281,7 @@ export async function enablePublicCollectionShare(input: {
 export async function disablePublicCollectionShare(input: {
     collectionId: string;
     userId: string;
-}): Promise<{
-    collection: ReturnType<typeof toLibraryCollectionTag>;
-    revokedShareId: string | null;
-}> {
+}): Promise<ReturnType<typeof toLibraryCollectionTag>> {
     const existingCollection = await requireCollectionTagOwned({
         collectionId: input.collectionId,
         operation: "disablePublicCollectionShare",
@@ -294,13 +289,8 @@ export async function disablePublicCollectionShare(input: {
     });
 
     if (!(existingCollection.shareId || existingCollection.sharedAt)) {
-        return {
-            collection: toLibraryCollectionTag(existingCollection),
-            revokedShareId: null,
-        };
+        return toLibraryCollectionTag(existingCollection);
     }
-
-    const revokedShareId = existingCollection.shareId;
 
     const disabledCollection = await prisma.collection.update({
         data: {
@@ -318,10 +308,7 @@ export async function disablePublicCollectionShare(input: {
         userId: input.userId,
     });
 
-    return {
-        collection: toLibraryCollectionTag(disabledCollection),
-        revokedShareId,
-    };
+    return toLibraryCollectionTag(disabledCollection);
 }
 
 export async function getPublicCollectionShareById(
@@ -337,7 +324,7 @@ export async function getPublicCollectionShareById(
         return null;
     }
 
-    return await prisma.$transaction(
+    const sharedCollection = await prisma.$transaction(
         async (tx) => {
             const sharedCollectionLookup = await tx.collection.findFirst({
                 select: {
@@ -370,32 +357,31 @@ export async function getPublicCollectionShareById(
                 return null;
             }
 
-            const sharedCollection = await tx.collection.findFirst({
+            return tx.collection.findFirst({
                 select: {
                     description: true,
-                    items: {
+                    memberships: {
                         orderBy: [
-                            { scrapedAt: SORT_DESC },
-                            { updatedAt: SORT_DESC },
+                            { artifact: { createdAt: SORT_DESC } },
+                            { artifact: { id: SORT_DESC } },
                         ],
                         select: {
-                            caption: true,
-                            createdAt: true,
-                            id: true,
-                            kind: true,
-                            noteContentText: true,
-                            postedAt: true,
-                            scrapedAt: true,
-                            source: true,
-                            url: true,
+                            artifact: {
+                                select: {
+                                    caption: true,
+                                    createdAt: true,
+                                    id: true,
+                                    kind: true,
+                                    contentMarkdown: true,
+                                    postedAt: true,
+                                    url: true,
+                                },
+                            },
                         },
                         where: {
-                            // Public viewers must not see items the owner
-                            // has trashed — tombstones are private until
-                            // hard-deleted.
-                            deletedAt: null,
-                            kind: {
-                                not: LibraryItemKind.folder,
+                            artifact: {
+                                deletedAt: null,
+                                userId: sharedCollectionLookup.userId,
                             },
                         },
                     },
@@ -414,24 +400,35 @@ export async function getPublicCollectionShareById(
                     shareId: normalizedShareId,
                 },
             });
-
-            if (!(sharedCollection?.shareId && sharedCollection.sharedAt)) {
-                return null;
-            }
-
-            return {
-                description: sharedCollection.description,
-                itemCount: sharedCollection.items.length,
-                items: sharedCollection.items,
-                name: sharedCollection.name,
-                ownerName: sharedCollection.user.name,
-                sharedAt: sharedCollection.sharedAt,
-                shareId: sharedCollection.shareId,
-                updatedAt: sharedCollection.updatedAt,
-            };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
     );
+
+    if (!(sharedCollection?.shareId && sharedCollection.sharedAt)) {
+        return null;
+    }
+
+    const items = mapMembershipRelations(
+        sharedCollection.memberships,
+        "artifact",
+        ({ contentMarkdown, ...item }) => ({
+            ...item,
+            contentText:
+                contentMarkdown === null
+                    ? null
+                    : getMarkdownPlainText(contentMarkdown),
+        })
+    );
+    return {
+        description: sharedCollection.description,
+        itemCount: items.length,
+        items,
+        name: sharedCollection.name,
+        ownerName: sharedCollection.user.name,
+        sharedAt: sharedCollection.sharedAt,
+        shareId: sharedCollection.shareId,
+        updatedAt: sharedCollection.updatedAt,
+    };
 }
 
 export async function getPublicCollectionShareMetadataById(

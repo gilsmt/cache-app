@@ -1,59 +1,43 @@
 import "server-only";
-
 import { templateDescriptionForNameKey } from "@/lib/collections/templates";
+import type {
+    LibraryCollectionSummary,
+    LibraryCollectionTag,
+    LibraryCollectionTagRecord,
+} from "@/lib/collections/utils";
 import {
+    ARTIFACT_COLLECTIONS_SELECT,
     LIBRARY_COLLECTION_TAG_SELECT,
-    LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-    LIBRARY_ITEM_COLLECTIONS_SELECT,
-    type LibraryCollectionSummary,
-    type LibraryCollectionTag,
-    type LibraryCollectionTagRecord,
-    type LibraryItemWithCollections,
-    toIdConnections,
+    mapMembershipRelations,
     toLibraryCollectionSummary,
-    toLibraryCollectionSummaryFromTagRecord,
     toLibraryCollectionTag,
-    toLibraryItemsWithCollections,
-    toLibraryItemWithCollections,
-    uniqueLibraryItemSources,
 } from "@/lib/collections/utils";
 import { unique } from "@/lib/common/array";
-import {
-    FREE_LIBRARY_PREVIEW_ITEMS,
-    ITEM_KIND_FOLDER,
-    LIBRARY_ITEM_TRASH_WINDOW_DAYS,
-    SORT_ASC,
-    SORT_DESC,
-} from "@/lib/common/constants";
+import { SORT_ASC } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {
     getIncrementedName,
     normalizeCollectionName,
 } from "@/lib/common/string";
-import { resolveCobaltDownloadUrl } from "@/lib/integrations/cobalt/service";
 import { prisma } from "@/prisma";
-import { Prisma } from "@/prisma/client/client";
-import type {
-    CollectionPriority,
-    LibraryItemSource,
-} from "@/prisma/client/enums";
+import type { Prisma } from "@/prisma/client/client";
+import type { ArtifactKind, CollectionPriority } from "@/prisma/client/enums";
 import { LibraryCollectionError } from "./error";
 
+const log = createLogger("collections:service");
+
 const COLLECTION_LIST_LIMIT_MAX = 9999;
-const LIBRARY_ITEMS_PAGE_LIMIT_DEFAULT = 9999;
-const LIBRARY_ITEMS_PAGE_LIMIT_MAX = 9999;
-/**
- * Rows per membership INSERT statement. Two params per row keeps every
- * statement far under the Postgres 65535 parameter cap.
- */
-const COLLECTION_ITEMS_INSERT_CHUNK_SIZE = 1000;
-const LIBRARY_ITEM_TRASH_WINDOW_MS =
-    LIBRARY_ITEM_TRASH_WINDOW_DAYS * 24 * 60 * 60 * 1000;
-const EXPIRED_LIBRARY_ITEM_PURGE_BATCH_SIZE = 1000;
+const COLLECTION_MEMBERSHIP_BATCH_SIZE = 1000;
+
+const COLLECTION_SUMMARY_SELECT = {
+    ...LIBRARY_COLLECTION_TAG_SELECT,
+    memberships: {
+        select: { artifact: { select: { kind: true, url: true } } },
+        where: { artifact: { deletedAt: null } },
+    },
+} satisfies Prisma.CollectionSelect;
 
 type CollectionTransaction = Prisma.TransactionClient;
-
-const log = createLogger("collections:service");
 
 interface CollectionLookupOwned {
     id: string;
@@ -61,14 +45,15 @@ interface CollectionLookupOwned {
     nameKey: string;
 }
 
-interface LibraryItemLookupOwned {
+interface ArtifactLookupOwned {
     id: string;
-    source: LibraryItemSource;
+    kind: ArtifactKind;
+    url: string | null;
 }
 
-interface LibraryItemCollectionsOwned {
-    collections: Array<{ id: string }>;
+interface ArtifactCollectionsOwned {
     id: string;
+    memberships: Array<{ collectionId: string }>;
 }
 
 function getChangedCollectionIds(
@@ -209,30 +194,7 @@ export async function findCollectionSummariesOwnedByIds(
         orderBy: {
             name: SORT_ASC,
         },
-        select: {
-            _count: {
-                select: {
-                    // Mirror `listCollections` so the sidebar/counts agree on
-                    // what an item is: live-only, no folders, no tombstones.
-                    items: {
-                        where: {
-                            deletedAt: null,
-                            kind: { not: ITEM_KIND_FOLDER },
-                        },
-                    },
-                },
-            },
-            ...LIBRARY_COLLECTION_TAG_SELECT,
-            items: {
-                select: {
-                    source: true,
-                },
-                where: {
-                    deletedAt: null,
-                    kind: { not: ITEM_KIND_FOLDER },
-                },
-            },
-        },
+        select: COLLECTION_SUMMARY_SELECT,
         where: {
             id: {
                 in: args.collectionIds,
@@ -242,7 +204,14 @@ export async function findCollectionSummariesOwnedByIds(
     });
 
     return collections.map((collection) =>
-        toLibraryCollectionSummary(collection)
+        toLibraryCollectionSummary(
+            collection,
+            mapMembershipRelations(
+                collection.memberships,
+                "artifact",
+                (artifact) => artifact
+            )
+        )
     );
 }
 
@@ -319,7 +288,7 @@ async function requireOwnedCollectionIds(
     return collectionIds;
 }
 
-async function requireLibraryItemsOwnedWithCollections(
+async function requireArtifactsOwnedWithCollections(
     tx: CollectionTransaction,
     args: {
         itemIds: string[];
@@ -327,14 +296,10 @@ async function requireLibraryItemsOwnedWithCollections(
         operation: string;
         userId: string;
     }
-): Promise<LibraryItemCollectionsOwned[]> {
-    const items = await tx.libraryItem.findMany({
+): Promise<ArtifactCollectionsOwned[]> {
+    const items = await tx.artifact.findMany({
         select: {
-            collections: {
-                select: {
-                    id: true,
-                },
-            },
+            memberships: { select: { collectionId: true } },
             id: true,
         },
         where: {
@@ -360,57 +325,36 @@ async function requireLibraryItemsOwnedWithCollections(
     });
 }
 
-async function deleteSharedCollectionItems(
+async function insertCollectionMemberships(
     tx: CollectionTransaction,
     args: {
         collectionIds: string[];
         itemIds: string[];
+        userId: string;
     }
 ): Promise<void> {
     if (args.collectionIds.length === 0 || args.itemIds.length === 0) {
         return;
     }
 
-    await tx.$executeRaw`
-        DELETE FROM "_CollectionToLibraryItem"
-        WHERE "A" IN (${Prisma.join(args.collectionIds)})
-            AND "B" IN (${Prisma.join(args.itemIds)})
-    `;
-}
-
-async function insertSharedCollectionItems(
-    tx: CollectionTransaction,
-    args: {
-        collectionIds: string[];
-        itemIds: string[];
-    }
-): Promise<void> {
-    if (args.collectionIds.length === 0 || args.itemIds.length === 0) {
-        return;
-    }
-
-    // Chunk the full cross product so query count depends on edge count, not
-    // collection count. Sequential awaits are required: the interactive
-    // transaction holds a single connection.
-    let values: Prisma.Sql[] = [];
+    let rows: Prisma.CollectionMembershipCreateManyInput[] = [];
 
     async function insertChunk() {
-        if (values.length === 0) {
+        if (rows.length === 0) {
             return;
         }
 
-        await tx.$executeRaw`
-            INSERT INTO "_CollectionToLibraryItem" ("A", "B")
-            VALUES ${Prisma.join(values)}
-            ON CONFLICT DO NOTHING
-        `;
-        values = [];
+        await tx.collectionMembership.createMany({
+            data: rows,
+            skipDuplicates: true,
+        });
+        rows = [];
     }
 
     for (const collectionId of args.collectionIds) {
-        for (const itemId of args.itemIds) {
-            values.push(Prisma.sql`(${collectionId}, ${itemId})`);
-            if (values.length === COLLECTION_ITEMS_INSERT_CHUNK_SIZE) {
+        for (const artifactId of args.itemIds) {
+            rows.push({ artifactId, collectionId, userId: args.userId });
+            if (rows.length === COLLECTION_MEMBERSHIP_BATCH_SIZE) {
                 await insertChunk();
             }
         }
@@ -419,7 +363,7 @@ async function insertSharedCollectionItems(
     await insertChunk();
 }
 
-async function requireLibraryItemOwnedWithCollections(
+async function requireArtifactOwnedWithCollections(
     tx: CollectionTransaction,
     args: {
         itemId: string;
@@ -427,14 +371,10 @@ async function requireLibraryItemOwnedWithCollections(
         operation: string;
         userId: string;
     }
-): Promise<LibraryItemCollectionsOwned> {
-    const item = await tx.libraryItem.findFirst({
+): Promise<ArtifactCollectionsOwned> {
+    const item = await tx.artifact.findFirst({
         select: {
-            collections: {
-                select: {
-                    id: true,
-                },
-            },
+            memberships: { select: { collectionId: true } },
             id: true,
         },
         where: {
@@ -451,7 +391,7 @@ async function requireLibraryItemOwnedWithCollections(
     return item;
 }
 
-async function requireLibraryItemOwned(
+async function requireArtifactOwned(
     tx: CollectionTransaction,
     args: {
         itemId: string;
@@ -459,9 +399,9 @@ async function requireLibraryItemOwned(
         operation: string;
         userId: string;
     }
-): Promise<LibraryItemLookupOwned> {
-    const item = await tx.libraryItem.findFirst({
-        select: { id: true, source: true },
+): Promise<ArtifactLookupOwned> {
+    const item = await tx.artifact.findFirst({
+        select: { id: true, kind: true, url: true },
         where: {
             deletedAt: null,
             id: args.itemId,
@@ -476,7 +416,7 @@ async function requireLibraryItemOwned(
     return item;
 }
 
-async function requireLibraryItemsOwned(
+async function requireArtifactsOwned(
     tx: CollectionTransaction,
     args: {
         itemIds: string[];
@@ -484,9 +424,9 @@ async function requireLibraryItemsOwned(
         operation: string;
         userId: string;
     }
-): Promise<LibraryItemLookupOwned[]> {
-    const items = await tx.libraryItem.findMany({
-        select: { id: true, source: true },
+): Promise<ArtifactLookupOwned[]> {
+    const items = await tx.artifact.findMany({
+        select: { id: true, kind: true, url: true },
         where: {
             deletedAt: null,
             id: { in: args.itemIds },
@@ -499,16 +439,6 @@ async function requireLibraryItemsOwned(
     }
 
     return items;
-}
-
-export async function downloadMedia(url: string): Promise<string> {
-    const result = await resolveCobaltDownloadUrl(url);
-    if (result.status === "ERROR") {
-        throw new Error(
-            result.message || "The download service is currently unavailable."
-        );
-    }
-    return result.downloadUrl;
 }
 
 export function createCollection({
@@ -531,7 +461,7 @@ export function createCollection({
 
     return prisma.$transaction(async (tx) => {
         const assignedItem = assignToItemId
-            ? await requireLibraryItemOwned(tx, {
+            ? await requireArtifactOwned(tx, {
                   itemId: assignToItemId,
                   message: "We couldn't find that saved item to tag it.",
                   operation: "createCollection",
@@ -548,8 +478,8 @@ export function createCollection({
         const collection = await tx.collection.create({
             data: {
                 description: resolvedDescription,
-                items: assignedItem
-                    ? { connect: { id: assignedItem.id } }
+                memberships: assignedItem
+                    ? { create: { artifactId: assignedItem.id } }
                     : undefined,
                 name: normalized.name,
                 nameKey: normalized.nameKey,
@@ -560,7 +490,7 @@ export function createCollection({
 
         return {
             assignedItemId: assignedItem?.id ?? null,
-            collection: toLibraryCollectionSummaryFromTagRecord(
+            collection: toLibraryCollectionSummary(
                 collection,
                 assignedItem ? [assignedItem] : []
             ),
@@ -593,16 +523,13 @@ export function createCollectionFromItems({
             userId,
         });
 
-        const matchingItems = await requireLibraryItemsOwned(tx, {
+        const matchingItems = await requireArtifactsOwned(tx, {
             itemIds,
             message: "Some of those saved items are no longer available.",
             operation: "createCollectionFromItems",
             userId,
         });
 
-        // Create the row first, then attach memberships with a chunked raw
-        // INSERT. A Prisma nested `connect` fans out per item and degrades
-        // past a few hundred ids; the raw statement writes 1000 rows each.
         const collection = await tx.collection.create({
             data: {
                 description: resolvedDescription,
@@ -613,17 +540,15 @@ export function createCollectionFromItems({
             select: LIBRARY_COLLECTION_TAG_SELECT,
         });
 
-        await insertSharedCollectionItems(tx, {
+        await insertCollectionMemberships(tx, {
             collectionIds: [collection.id],
             itemIds,
+            userId,
         });
 
         return {
             assignedItemIds: itemIds,
-            collection: toLibraryCollectionSummaryFromTagRecord(
-                collection,
-                matchingItems
-            ),
+            collection: toLibraryCollectionSummary(collection, matchingItems),
         };
     });
 }
@@ -665,9 +590,13 @@ export function duplicateCollection({
         const sourceCollection = await tx.collection.findFirst({
             select: {
                 description: true,
-                items: {
-                    select: { id: true, source: true },
-                    where: { deletedAt: null },
+                memberships: {
+                    select: {
+                        artifact: {
+                            select: { id: true, kind: true, url: true },
+                        },
+                    },
+                    where: { artifact: { deletedAt: null } },
                 },
                 name: true,
                 priority: true,
@@ -704,21 +633,21 @@ export function duplicateCollection({
             select: LIBRARY_COLLECTION_TAG_SELECT,
         });
 
-        // Same chunked raw INSERT as createCollectionFromItems: a nested
-        // `connect` fans out per item and degrades on large collections.
-        if (sourceCollection.items.length > 0) {
-            await insertSharedCollectionItems(tx, {
-                collectionIds: [duplicatedCollection.id],
-                itemIds: sourceCollection.items.map((item) => item.id),
-            });
-        }
+        const items = mapMembershipRelations(
+            sourceCollection.memberships,
+            "artifact",
+            (artifact) => artifact
+        );
+        const assignedItemIds = items.map(({ id }) => id);
+        await insertCollectionMemberships(tx, {
+            collectionIds: [duplicatedCollection.id],
+            itemIds: assignedItemIds,
+            userId,
+        });
 
         return {
-            assignedItemIds: sourceCollection.items.map((item) => item.id),
-            collection: toLibraryCollectionSummaryFromTagRecord(
-                duplicatedCollection,
-                sourceCollection.items
-            ),
+            assignedItemIds,
+            collection: toLibraryCollectionSummary(duplicatedCollection, items),
         };
     });
 }
@@ -798,467 +727,6 @@ export function renameCollection({
     });
 }
 
-export function deleteLibraryItem({
-    itemId,
-    userId,
-}: {
-    itemId: string;
-    userId: string;
-}): Promise<{
-    collectionSummaries: LibraryCollectionSummary[];
-    itemId: string;
-}> {
-    return trashLibraryItem({ itemId, userId });
-}
-
-export function trashLibraryItem({
-    itemId,
-    userId,
-}: {
-    itemId: string;
-    userId: string;
-}): Promise<{
-    collectionSummaries: LibraryCollectionSummary[];
-    itemId: string;
-}> {
-    return prisma.$transaction(async (tx) => {
-        const item = await tx.libraryItem.findFirst({
-            select: {
-                collections: {
-                    select: {
-                        id: true,
-                    },
-                },
-                deletedAt: true,
-                id: true,
-            },
-            where: {
-                deletedAt: null,
-                id: itemId,
-                userId,
-            },
-        });
-
-        if (!item) {
-            throw new LibraryCollectionError({
-                code: "not_found",
-                message: "This saved item was already removed.",
-                operation: "trashLibraryItem",
-            });
-        }
-
-        const now = new Date();
-        await tx.libraryItem.update({
-            data: {
-                deletedAt: now,
-            },
-            where: {
-                id: item.id,
-            },
-        });
-
-        return {
-            collectionSummaries: await findCollectionSummariesOwnedByIds(tx, {
-                collectionIds: item.collections.map(
-                    (collection) => collection.id
-                ),
-                userId,
-            }),
-            itemId: item.id,
-        };
-    });
-}
-
-/**
- * Soft-deletes every live owned item among `itemIds`. Missing or already-trashed
- * ids are skipped (partial success) so bulk flows like remove-duplicates do not
- * fail an entire batch for one stale id. Returns only the ids this call trashed.
- */
-export function trashLibraryItems({
-    itemIds,
-    userId,
-}: {
-    itemIds: string[];
-    userId: string;
-}): Promise<{
-    collectionSummaries: LibraryCollectionSummary[];
-    itemIds: string[];
-}> {
-    return prisma.$transaction(async (tx) => {
-        const items = await tx.libraryItem.findMany({
-            select: {
-                collections: {
-                    select: {
-                        id: true,
-                    },
-                },
-                id: true,
-            },
-            where: {
-                deletedAt: null,
-                id: {
-                    in: itemIds,
-                },
-                userId,
-            },
-        });
-
-        if (items.length === 0) {
-            return {
-                collectionSummaries: [],
-                itemIds: [],
-            };
-        }
-
-        const now = new Date();
-        const candidateIds = items.map((item) => item.id);
-        const trashedItems = await tx.libraryItem.updateManyAndReturn({
-            data: {
-                deletedAt: now,
-            },
-            select: {
-                id: true,
-            },
-            where: {
-                deletedAt: null,
-                id: {
-                    in: candidateIds,
-                },
-                userId,
-            },
-        });
-        const trashedItemIds = trashedItems.map((item) => item.id);
-
-        const trashedItemIdSet = new Set(trashedItemIds);
-        const collectionIdSet = new Set<string>();
-        for (const item of items) {
-            if (!trashedItemIdSet.has(item.id)) {
-                continue;
-            }
-            for (const collection of item.collections) {
-                collectionIdSet.add(collection.id);
-            }
-        }
-        const collectionIds = Array.from(collectionIdSet);
-
-        return {
-            collectionSummaries: await findCollectionSummariesOwnedByIds(tx, {
-                collectionIds,
-                userId,
-            }),
-            itemIds: trashedItemIds,
-        };
-    });
-}
-
-interface RestoreLibraryItemArgs {
-    itemId: string;
-    userId: string;
-}
-
-interface RestoreLibraryItemResult {
-    collectionSummaries: LibraryCollectionSummary[];
-    itemId: string;
-}
-
-/**
- * Restores a tombstoned item back to the library. Items already restored or
- * never trashed or expired surface as `not_found`; items in the trash window are
- * brought back with one update. Collection summaries are returned so callers
- * can refresh sidebar counts.
- */
-export function restoreLibraryItem({
-    itemId,
-    userId,
-}: RestoreLibraryItemArgs): Promise<RestoreLibraryItemResult> {
-    return prisma.$transaction(async (tx) => {
-        const [item] = await tx.libraryItem.updateManyAndReturn({
-            data: { deletedAt: null },
-            select: { id: true },
-            where: {
-                deletedAt: {
-                    gte: new Date(Date.now() - LIBRARY_ITEM_TRASH_WINDOW_MS),
-                },
-                id: itemId,
-                userId,
-            },
-        });
-
-        if (!item) {
-            throw new LibraryCollectionError({
-                code: "not_found",
-                message: "That saved item is no longer in Recently deleted.",
-                operation: "restoreLibraryItem",
-            });
-        }
-
-        const { collections } = await tx.libraryItem.findUniqueOrThrow({
-            select: { collections: { select: { id: true } } },
-            where: { id: item.id },
-        });
-
-        return {
-            collectionSummaries: await findCollectionSummariesOwnedByIds(tx, {
-                collectionIds: collections.map((collection) => collection.id),
-                userId,
-            }),
-            itemId: item.id,
-        };
-    });
-}
-
-interface PurgeLibraryItemArgs {
-    itemId: string;
-    userId: string;
-}
-
-interface PurgeLibraryItemResult {
-    itemId: string;
-}
-
-/**
- * Permanently removes a tombstoned item from the library. Items not in
- * Recently deleted (live items or already-purged tombstones) surface as
- * `not_found` so callers do not accidentally hard-delete an active item.
- */
-export async function purgeLibraryItem({
-    itemId,
-    userId,
-}: PurgeLibraryItemArgs): Promise<PurgeLibraryItemResult> {
-    const deleted = await prisma.libraryItem.deleteMany({
-        where: { deletedAt: { not: null }, id: itemId, userId },
-    });
-
-    if (deleted.count === 0) {
-        throw new LibraryCollectionError({
-            code: "not_found",
-            message: "That saved item is no longer in Recently deleted.",
-            operation: "purgeLibraryItem",
-        });
-    }
-
-    return { itemId };
-}
-
-interface PurgeExpiredLibraryItemsArgs {
-    now?: Date;
-    userId: string;
-}
-
-interface PurgeExpiredLibraryItemsResult {
-    purgedItemIds: string[];
-}
-
-/**
- * Lazily hard-deletes tombstones older than `LIBRARY_ITEM_TRASH_WINDOW_DAYS`
- * for one user. Exposed for page-load sweeps so we never ship a cron job for a
- * feature that mostly writes Postgres rows.
- *
- * Pass `now` in tests; production callers use the default `new Date()`.
- */
-export function purgeExpiredLibraryItems({
-    now: nowArg,
-    userId,
-}: PurgeExpiredLibraryItemsArgs): Promise<PurgeExpiredLibraryItemsResult> {
-    const now = nowArg ?? new Date();
-    const cutoff = new Date(now.getTime() - LIBRARY_ITEM_TRASH_WINDOW_MS);
-
-    return prisma.$transaction(async (tx) => {
-        const purgedIds: string[] = [];
-
-        // Repeat until no rows match the expired cutoff. A single batch
-        // bounded at EXPIRED_LIBRARY_ITEM_PURGE_BATCH_SIZE would leave stale
-        // tombstones visible in listRecentlyDeletedItems, defeating the
-        // trash-window guarantee.
-        while (true) {
-            const candidateIds = (
-                await tx.libraryItem.findMany({
-                    select: { id: true },
-                    take: EXPIRED_LIBRARY_ITEM_PURGE_BATCH_SIZE,
-                    where: {
-                        deletedAt: { lt: cutoff, not: null },
-                        userId,
-                    },
-                })
-            ).map((item) => item.id);
-
-            if (candidateIds.length === 0) {
-                break;
-            }
-
-            // deleteMany includes `deletedAt` so a concurrent restore that sets
-            // `deletedAt = null` between the read above and this delete is
-            // excluded — a restored item is no longer expired and must survive.
-            await tx.libraryItem.deleteMany({
-                where: {
-                    deletedAt: { lt: cutoff, not: null },
-                    id: { in: candidateIds },
-                    userId,
-                },
-            });
-
-            // Return only candidates that no longer exist after the delete.
-            const survivors = new Set(
-                (
-                    await tx.libraryItem.findMany({
-                        select: { id: true },
-                        where: { id: { in: candidateIds }, userId },
-                    })
-                ).map((item) => item.id)
-            );
-
-            const batchPurged = candidateIds.filter((id) => !survivors.has(id));
-            purgedIds.push(...batchPurged);
-        }
-
-        return { purgedItemIds: purgedIds };
-    });
-}
-
-interface PurgeAllRecentlyDeletedItemsArgs {
-    userId: string;
-}
-
-interface PurgeAllRecentlyDeletedItemsResult {
-    purgedItemIds: string[];
-}
-
-/**
- * Permanently removes every tombstoned item for a user — the "Delete all now"
- * path. Unlike `purgeExpiredLibraryItems` this ignores the trash window so
- * items are removed on demand regardless of how long ago they were deleted.
- */
-export function purgeAllRecentlyDeletedItems({
-    userId,
-}: PurgeAllRecentlyDeletedItemsArgs): Promise<PurgeAllRecentlyDeletedItemsResult> {
-    return prisma.$transaction(async (tx) => {
-        const itemIds = (
-            await tx.libraryItem.findMany({
-                select: { id: true },
-                where: {
-                    deletedAt: { not: null },
-                    userId,
-                },
-            })
-        ).map((item) => item.id);
-
-        if (itemIds.length === 0) {
-            return { purgedItemIds: [] };
-        }
-
-        // deleteMany includes `deletedAt` so a concurrent restore that sets
-        // `deletedAt = null` between the read above and this delete is
-        // excluded — a restored item must survive.
-        await tx.libraryItem.deleteMany({
-            where: {
-                deletedAt: { not: null },
-                id: { in: itemIds },
-                userId,
-            },
-        });
-
-        const survivors = new Set(
-            (
-                await tx.libraryItem.findMany({
-                    select: { id: true },
-                    where: { id: { in: itemIds }, userId },
-                })
-            ).map((item) => item.id)
-        );
-
-        return { purgedItemIds: itemIds.filter((id) => !survivors.has(id)) };
-    });
-}
-
-function getRecentlyDeletedItemsWhere({
-    now,
-    userId,
-}: {
-    now: Date;
-    userId: string;
-}) {
-    return {
-        deletedAt: {
-            gte: new Date(now.getTime() - LIBRARY_ITEM_TRASH_WINDOW_MS),
-            not: null,
-        },
-        kind: { not: ITEM_KIND_FOLDER },
-        userId,
-    };
-}
-
-/**
- * Count the user's visible Recently deleted items without loading their data.
- */
-export function countRecentlyDeletedItems({
-    userId,
-}: {
-    userId: string;
-}): Promise<number> {
-    return prisma.libraryItem.count({
-        where: getRecentlyDeletedItemsWhere({ now: new Date(), userId }),
-    });
-}
-
-/**
- * Loads the calling user's tombstones ordered by `deletedAt desc`. The lazy
- * expiry sweep runs before listing so the user never sees items the next
- * page load would purge anyway.
- */
-export async function listRecentlyDeletedItems({
-    userId,
-}: {
-    userId: string;
-}): Promise<LibraryItemWithCollections[]> {
-    const now = new Date();
-    await purgeExpiredLibraryItems({ now, userId });
-
-    const rows = await prisma.libraryItem.findMany({
-        include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-        orderBy: [{ deletedAt: SORT_DESC }, { id: SORT_DESC }],
-        where: getRecentlyDeletedItemsWhere({ now, userId }),
-    });
-
-    return toLibraryItemsWithCollections(rows);
-}
-
-export async function toggleLibraryItemFavorite({
-    itemId,
-    userId,
-}: {
-    itemId: string;
-    userId: string;
-}): Promise<{ item: LibraryItemWithCollections }> {
-    const updated = await prisma.$transaction(async (tx) => {
-        const existing = await tx.libraryItem.findFirst({
-            select: { favoritedAt: true },
-            where: { deletedAt: null, id: itemId, userId },
-        });
-
-        if (!existing) {
-            throwCollectionNotFound(
-                "toggleLibraryItemFavorite",
-                "We couldn't find that saved item."
-            );
-        }
-
-        return tx.libraryItem.update({
-            data: {
-                favoritedAt: existing.favoritedAt ? null : new Date(),
-            },
-            include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-            where: {
-                deletedAt: null,
-                favoritedAt: existing.favoritedAt ? { not: null } : null,
-                id: itemId,
-                userId,
-            },
-        });
-    });
-
-    return { item: toLibraryItemWithCollections(updated) };
-}
-
 /**
  * Resolves the collections a new item is filed into.
  *
@@ -1278,10 +746,12 @@ export async function connectNewItemCollections(
         return { collectionIds: [] };
     }
 
-    const collectionIds = await findOwnedCollectionIds(tx, {
-        collectionIds: args.collectionIds,
-        userId: args.userId,
+    const collections = await tx.collection.updateManyAndReturn({
+        data: { updatedAt: new Date() },
+        select: { id: true },
+        where: { id: { in: [...args.collectionIds] }, userId: args.userId },
     });
+    const collectionIds = collections.map(({ id }) => id);
     const droppedCount =
         unique(args.collectionIds).length - collectionIds.length;
 
@@ -1292,18 +762,10 @@ export async function connectNewItemCollections(
         });
     }
 
-    // A new member is collection activity, so keep the updatedAt contract
-    // updateLibraryItemCollections establishes for membership changes.
-    await touchCollectionsUpdatedAt(tx, {
-        collectionIds,
-        now: new Date(),
-        userId: args.userId,
-    });
-
     return { collectionIds };
 }
 
-export function updateLibraryItemCollections({
+export function updateArtifactCollections({
     collectionIds,
     itemId,
     mode = "replace",
@@ -1319,38 +781,51 @@ export function updateLibraryItemCollections({
     itemId: string;
 }> {
     return prisma.$transaction(async (tx) => {
-        const item = await requireLibraryItemOwnedWithCollections(tx, {
+        const item = await requireArtifactOwnedWithCollections(tx, {
             itemId,
             message: "We couldn't find that saved item.",
-            operation: "updateLibraryItemCollections",
+            operation: "updateArtifactCollections",
             userId,
         });
 
         const resolvedCollectionIds = await requireOwnedCollectionIds(tx, {
             collectionIds,
             message: "One of those collections is no longer available.",
-            operation: "updateLibraryItemCollections",
+            operation: "updateArtifactCollections",
             userId,
         });
 
-        const connections = toIdConnections(resolvedCollectionIds);
-        const updatedItem = await tx.libraryItem.update({
+        const updatedItem = await tx.artifact.update({
             data: {
-                collections:
-                    mode === "add"
-                        ? { connect: connections }
-                        : { set: connections },
+                memberships: {
+                    createMany:
+                        resolvedCollectionIds.length === 0
+                            ? undefined
+                            : {
+                                  data: resolvedCollectionIds.map(
+                                      (collectionId) => ({ collectionId })
+                                  ),
+                                  skipDuplicates: true,
+                              },
+                    deleteMany:
+                        mode === "replace"
+                            ? { collectionId: { notIn: resolvedCollectionIds } }
+                            : undefined,
+                },
             },
-            select: LIBRARY_ITEM_COLLECTIONS_SELECT,
+            select: ARTIFACT_COLLECTIONS_SELECT,
             where: { id: item.id },
         });
 
-        const previousCollectionIds = item.collections.map(
-            (collection) => collection.id
+        const previousCollectionIds = item.memberships.map(
+            ({ collectionId }) => collectionId
         );
-        const nextCollectionIds = updatedItem.collections.map(
-            (collection) => collection.id
+        const collections = mapMembershipRelations(
+            updatedItem.memberships,
+            "collection",
+            toLibraryCollectionTag
         );
+        const nextCollectionIds = collections.map(({ id }) => id);
         const changedCollectionIds = getChangedCollectionIds(
             previousCollectionIds,
             nextCollectionIds
@@ -1373,13 +848,13 @@ export function updateLibraryItemCollections({
                 collectionIds: affectedCollectionIds,
                 userId,
             }),
-            collections: updatedItem.collections.map(toLibraryCollectionTag),
+            collections,
             itemId: updatedItem.id,
         };
     });
 }
 
-export function updateLibraryItemsCollections({
+export function updateArtifactsCollections({
     itemIds,
     nextSharedCollectionIds,
     previousSharedCollectionIds,
@@ -1404,15 +879,12 @@ export function updateLibraryItemsCollections({
     }
 
     return prisma.$transaction(async (tx) => {
-        const previousItems = await requireLibraryItemsOwnedWithCollections(
-            tx,
-            {
-                itemIds,
-                message: "Some of those saved items are no longer available.",
-                operation: "updateLibraryItemsCollections",
-                userId,
-            }
-        );
+        const previousItems = await requireArtifactsOwnedWithCollections(tx, {
+            itemIds,
+            message: "Some of those saved items are no longer available.",
+            operation: "updateArtifactsCollections",
+            userId,
+        });
 
         const referencedCollectionIds = Array.from(
             new Set([
@@ -1424,21 +896,27 @@ export function updateLibraryItemsCollections({
         const resolvedCollectionIds = await requireOwnedCollectionIds(tx, {
             collectionIds: referencedCollectionIds,
             message: "One of those collections is no longer available.",
-            operation: "updateLibraryItemsCollections",
+            operation: "updateArtifactsCollections",
             userId,
         });
 
-        await deleteSharedCollectionItems(tx, {
-            collectionIds: previousSharedCollectionIds,
-            itemIds,
-        });
-        await insertSharedCollectionItems(tx, {
+        if (previousSharedCollectionIds.length > 0) {
+            await tx.collectionMembership.deleteMany({
+                where: {
+                    artifactId: { in: itemIds },
+                    collectionId: { in: previousSharedCollectionIds },
+                    userId,
+                },
+            });
+        }
+        await insertCollectionMemberships(tx, {
             collectionIds: nextSharedCollectionIds,
             itemIds,
+            userId,
         });
 
-        const updatedItems = await tx.libraryItem.findMany({
-            select: LIBRARY_ITEM_COLLECTIONS_SELECT,
+        const updatedItems = await tx.artifact.findMany({
+            select: ARTIFACT_COLLECTIONS_SELECT,
             where: {
                 deletedAt: null,
                 id: {
@@ -1451,17 +929,24 @@ export function updateLibraryItemsCollections({
         const previousCollectionIdsByItemId = new Map(
             previousItems.map((item) => [
                 item.id,
-                item.collections.map((collection) => collection.id),
+                item.memberships.map(({ collectionId }) => collectionId),
+            ])
+        );
+        const updatedCollectionsByItemId = new Map(
+            updatedItems.map(({ id, memberships }) => [
+                id,
+                mapMembershipRelations(
+                    memberships,
+                    "collection",
+                    toLibraryCollectionTag
+                ),
             ])
         );
         const changedCollectionIdSet = new Set<string>();
-        for (const item of updatedItems) {
-            const nextCollectionIds = item.collections.map(
-                (collection) => collection.id
-            );
+        for (const [itemId, collections] of updatedCollectionsByItemId) {
             const changedIds = getChangedCollectionIds(
-                previousCollectionIdsByItemId.get(item.id) ?? [],
-                nextCollectionIds
+                previousCollectionIdsByItemId.get(itemId) ?? [],
+                collections.map(({ id }) => id)
             );
             for (const id of changedIds) {
                 changedCollectionIdSet.add(id);
@@ -1476,99 +961,24 @@ export function updateLibraryItemsCollections({
             });
         }
 
-        const updatedItemById = new Map(
-            updatedItems.map((item) => [item.id, item])
-        );
-
         return {
             collectionSummaries: await findCollectionSummariesOwnedByIds(tx, {
                 collectionIds: resolvedCollectionIds,
                 userId,
             }),
             itemCollections: itemIds.map((itemId) => {
-                const item = updatedItemById.get(itemId);
-                if (!item) {
+                const collections = updatedCollectionsByItemId.get(itemId);
+                if (!collections) {
                     throwCollectionNotFound(
-                        "updateLibraryItemsCollections",
+                        "updateArtifactsCollections",
                         "Some of those saved items are no longer available."
                     );
                 }
 
-                return {
-                    collections: item.collections.map(toLibraryCollectionTag),
-                    itemId: item.id,
-                };
+                return { collections, itemId };
             }),
         };
     });
-}
-
-interface ListLibraryItemsArgs {
-    collectionId?: string;
-    limit?: number;
-    offset?: number;
-    search?: string;
-    userId: string;
-}
-
-export async function listLibraryItems(
-    args: ListLibraryItemsArgs
-): Promise<{ items: LibraryItemWithCollections[]; total: number }> {
-    const limit = Math.max(1, Math.min(args.limit ?? 20, 50));
-    const skip = Math.max(args.offset ?? 0, 0);
-    const where: Prisma.LibraryItemWhereInput = {
-        deletedAt: null,
-        kind: { not: ITEM_KIND_FOLDER },
-        userId: args.userId,
-    };
-
-    if (args.search) {
-        where.OR = [
-            { caption: { contains: args.search, mode: "insensitive" } },
-            { url: { contains: args.search, mode: "insensitive" } },
-            { noteContentText: { contains: args.search, mode: "insensitive" } },
-        ];
-    }
-
-    if (args.collectionId) {
-        where.collections = { some: { id: args.collectionId } };
-    }
-
-    const [items, total] = await Promise.all([
-        prisma.libraryItem.findMany({
-            include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-            orderBy: [
-                { scrapedAt: SORT_DESC },
-                { updatedAt: SORT_DESC },
-                { id: SORT_DESC },
-            ],
-            skip,
-            take: limit,
-            where,
-        }),
-        prisma.libraryItem.count({ where }),
-    ]);
-
-    return {
-        items: items.map(toLibraryItemWithCollections),
-        total,
-    };
-}
-
-interface GetLibraryItemArgs {
-    itemId: string;
-    userId: string;
-}
-
-export async function getLibraryItem(
-    args: GetLibraryItemArgs
-): Promise<LibraryItemWithCollections | null> {
-    const item = await prisma.libraryItem.findFirst({
-        include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-        where: { deletedAt: null, id: args.itemId, userId: args.userId },
-    });
-
-    return item ? toLibraryItemWithCollections(item) : null;
 }
 
 interface ListCollectionsArgs {
@@ -1590,35 +1000,22 @@ export async function listCollections(
     args: ListCollectionsArgs
 ): Promise<LibraryCollectionSummary[]> {
     const collections = await prisma.collection.findMany({
-        include: {
-            // Folders persisted inside a collection (Chrome bookmark sync) are
-            // dropped from the user-facing summary so both `list_library_items`
-            // and `list_collections` agree on what counts. The `items` selection
-            // (used to derive `sources`) must mirror the same predicate.
-            _count: {
-                select: {
-                    items: {
-                        where: {
-                            deletedAt: null,
-                            kind: { not: ITEM_KIND_FOLDER },
-                        },
-                    },
-                },
-            },
-            items: {
-                select: { source: true },
-                where: {
-                    deletedAt: null,
-                    kind: { not: ITEM_KIND_FOLDER },
-                },
-            },
-        },
         orderBy: { name: SORT_ASC },
+        select: COLLECTION_SUMMARY_SELECT,
         take: COLLECTION_LIST_LIMIT_MAX,
         where: { userId: args.userId },
     });
 
-    return collections.map(toLibraryCollectionSummary);
+    return collections.map((collection) =>
+        toLibraryCollectionSummary(
+            collection,
+            mapMembershipRelations(
+                collection.memberships,
+                "artifact",
+                (artifact) => artifact
+            )
+        )
+    );
 }
 
 /**
@@ -1645,7 +1042,7 @@ export async function getUserSmartCollectionsPreference(args: {
  * saves may still observe the previous state for the remainder of the
  * request scope — the gate is best-effort at write time. Either way, all
  * future saves will respect the new value the next time
- * `autoTagLibraryItemsByIds` runs.
+ * `autoTagArtifactsByIds` runs.
  */
 export async function setSmartCollectionsPreference(args: {
     enabled: boolean;
@@ -1655,96 +1052,4 @@ export async function setSmartCollectionsPreference(args: {
         data: { smartCollectionsEnabled: args.enabled },
         where: { id: args.userId },
     });
-}
-
-export async function getLibrary(args: {
-    hasAccess: boolean;
-    limit?: number;
-    userId: string;
-}): Promise<{
-    itemSources: Array<{ source: LibraryItemSource }>;
-    items: LibraryItemWithCollections[];
-    lockedItemCount: number;
-    totalItemCount: number;
-}> {
-    const itemWhere: Prisma.LibraryItemWhereInput = {
-        deletedAt: null,
-        kind: { not: ITEM_KIND_FOLDER },
-        userId: args.userId,
-    };
-
-    const limit = Math.min(
-        args.limit ?? LIBRARY_ITEMS_PAGE_LIMIT_DEFAULT,
-        LIBRARY_ITEMS_PAGE_LIMIT_MAX
-    );
-
-    const effectiveLimit = args.hasAccess
-        ? limit
-        : Math.min(limit, FREE_LIBRARY_PREVIEW_ITEMS);
-
-    if (!args.hasAccess) {
-        const [items, totalItemCount, itemSources] = await Promise.all([
-            prisma.libraryItem.findMany({
-                include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-                orderBy: [
-                    { scrapedAt: SORT_DESC },
-                    { updatedAt: SORT_DESC },
-                    { id: SORT_DESC },
-                ],
-                take: effectiveLimit,
-                where: itemWhere,
-            }),
-            prisma.libraryItem.count({ where: itemWhere }),
-            prisma.libraryItem.findMany({
-                distinct: ["source"],
-                select: { source: true },
-                where: itemWhere,
-            }),
-        ]);
-
-        return {
-            itemSources,
-            items: toLibraryItemsWithCollections(items),
-            lockedItemCount: Math.max(totalItemCount - items.length, 0),
-            totalItemCount,
-        };
-    }
-
-    const [items, totalItemCount] = await Promise.all([
-        prisma.libraryItem.findMany({
-            include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-            orderBy: [
-                { scrapedAt: SORT_DESC },
-                { updatedAt: SORT_DESC },
-                { id: SORT_DESC },
-            ],
-            take: effectiveLimit,
-            where: itemWhere,
-        }),
-        prisma.libraryItem.count({ where: itemWhere }),
-    ]);
-
-    if (totalItemCount <= effectiveLimit) {
-        const derivedSources = uniqueLibraryItemSources(items);
-
-        return {
-            itemSources: derivedSources.map((source) => ({ source })),
-            items: toLibraryItemsWithCollections(items),
-            lockedItemCount: 0,
-            totalItemCount,
-        };
-    }
-
-    const itemSources = await prisma.libraryItem.findMany({
-        distinct: ["source"],
-        select: { source: true },
-        where: itemWhere,
-    });
-
-    return {
-        itemSources,
-        items: toLibraryItemsWithCollections(items),
-        lockedItemCount: Math.max(totalItemCount - items.length, 0),
-        totalItemCount,
-    };
 }

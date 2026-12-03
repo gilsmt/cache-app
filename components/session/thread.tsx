@@ -4,34 +4,27 @@ import { useChat } from "@ai-sdk/react";
 import type { BaseUIEvent } from "@base-ui/react";
 import { useAnimationFrame } from "@base-ui/utils/useAnimationFrame";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
-import {
-    DefaultChatTransport,
-    type FileUIPart,
-    getToolName,
-    isToolUIPart,
-    type UIMessage,
-} from "ai";
+import { Markdown } from "@pierre/words/react";
+import type { FileUIPart, UIMessage } from "ai";
+import { DefaultChatTransport, getToolName, isToolUIPart } from "ai";
 import { T, useGT } from "gt-next";
 import { useLocalizeHref } from "gt-next/link";
+import type { LucideIcon } from "lucide-react";
 import {
     ArrowDown,
-    BookSearch,
-    ChartNoAxesCombined,
     CircleAlert,
-    Files,
-    FileText,
     GitFork,
     Globe,
-    type LucideIcon,
     MessageCircle,
     RotateCcw,
+    Search,
     TriangleAlert,
     Wrench,
 } from "lucide-react";
-import { catchError, type ErrorInfo } from "next/error";
+import type { ErrorInfo } from "next/error";
+import { catchError } from "next/error";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { Streamdown } from "streamdown";
 import { ThinkingOrb } from "thinking-orbs";
 import {
     Composer,
@@ -71,11 +64,11 @@ import {
 import type { ThreadSource } from "@/lib/session/threads/sources";
 
 const THREAD_TOOL_ICONS: Record<string, LucideIcon> = {
-    getAutomationPayloadSummary: ChartNoAxesCombined,
+    getAutomationPayloadSummary: Search,
     github_repo: GitFork,
-    listAutomationPayloadItems: Files,
-    search_library: BookSearch,
-    web_fetch: FileText,
+    listAutomationPayloadItems: Search,
+    search_library: Search,
+    web_fetch: Globe,
     web_search: Globe,
 };
 
@@ -253,6 +246,10 @@ export function Thread({ initialMessages, sources, threadId }: ThreadProps) {
                             {messages.length > 0 ? (
                                 messages.map((message, index) => (
                                     <ThreadMessage
+                                        isStreaming={
+                                            status === "streaming" &&
+                                            index === messages.length - 1
+                                        }
                                         key={message.id}
                                         message={message}
                                         sources={
@@ -333,11 +330,16 @@ export function Thread({ initialMessages, sources, threadId }: ThreadProps) {
 }
 
 interface ThreadMessageProps {
+    isStreaming?: boolean;
     message: UIMessage;
     sources?: ThreadSource[];
 }
 
-export function ThreadMessage({ message, sources }: ThreadMessageProps) {
+export function ThreadMessage({
+    isStreaming = false,
+    message,
+    sources,
+}: ThreadMessageProps) {
     const [renderedAt] = React.useState(() => new Date());
 
     const text = getMessageText(message);
@@ -367,7 +369,7 @@ export function ThreadMessage({ message, sources }: ThreadMessageProps) {
                 {text ? (
                     <Bubble align="end" variant="muted">
                         <BubbleContent>
-                            <Streamdown mode="static">{text}</Streamdown>
+                            <Markdown mode="static">{text}</Markdown>
                         </BubbleContent>
                     </Bubble>
                 ) : null}
@@ -398,9 +400,13 @@ export function ThreadMessage({ message, sources }: ThreadMessageProps) {
                         ))}
                     </div>
                 ) : null}
-                <Streamdown className="text-sm leading-relaxed">
+                <Markdown
+                    className="text-sm leading-relaxed"
+                    isAnimating={isStreaming}
+                    mode="streaming"
+                >
                     {text}
-                </Streamdown>
+                </Markdown>
                 <AssistantMessageActions>
                     {hasSources ? (
                         <ThreadMessageSources>

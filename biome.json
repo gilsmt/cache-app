@@ -18,9 +18,7 @@
                 }
             },
             "performance": {
-                "noBarrelFile": "off",
                 "noImgElement": "off",
-                "noNamespaceImport": "off",
                 "noAwaitInLoops": "off"
             },
             "suspicious": {

@@ -1,233 +1,127 @@
 import "server-only";
 
-import crypto from "node:crypto";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import type * as z from "zod";
+import { getNotePreview } from "@/lib/artifacts/display";
+import type { ArtifactWithCollections } from "@/lib/artifacts/service";
 import {
-    LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-    type LibraryItemWithCollections,
-    toLibraryItemWithCollections,
-} from "@/lib/collections/utils";
-import {
-    BASE_URL,
-    DEFAULT_BROWSER_PROFILE_ID,
-    ITEM_KIND_BOOKMARK,
-} from "@/lib/common/constants";
-import { createLogger } from "@/lib/common/logs/console/logger";
-import { truncateText } from "@/lib/common/string";
-import { parseStandaloneUrl } from "@/lib/common/url";
-import { IntegrationUserError } from "@/lib/integrations/error";
-import { upsertLibraryItemImports } from "@/lib/integrations/import";
-import {
-    createNoteFromPlainText,
-    normalizePlainTextNote,
-} from "@/lib/notes/service";
+    ARTIFACT_COLLECTIONS_INCLUDE,
+    createNote,
+    saveLink,
+    searchArtifactIds,
+    toArtifactWithCollections,
+    updateNote,
+} from "@/lib/artifacts/service";
+import { BASE_URL, SORT_DESC } from "@/lib/common/constants";
+import { plainTextToMarkdown } from "@/lib/common/markdown";
+import { splitWords } from "@/lib/common/string";
+
 import { prisma } from "@/prisma";
-import { LibraryItemSource } from "@/prisma/client/enums";
+import type { Prisma } from "@/prisma/client/client";
+import type { McpScope } from "./auth";
 import {
     generateMcpToken,
     isMcpTokenRevoked,
     MCP_SCOPES,
-    type McpScope,
     verifyMcpToken,
 } from "./auth";
-import { MCP_LIBRARY_ITEM_ERROR_MESSAGES, McpLibraryItemError } from "./error";
-import {
-    MCP_NOTE_PREVIEW_MAX_LENGTH,
-    type McpLibraryItemSchema,
-    type McpLibraryItemSummarySchema,
+import type {
+    McpAddArtifactInputSchema,
+    McpArtifactSchema,
+    McpArtifactSummarySchema,
+    McpUpdateArtifactInputSchema,
 } from "./protocol";
+import { MCP_NOTE_PREVIEW_MAX_LENGTH } from "./protocol";
 
-const log = createLogger("mcp.service");
+export type McpArtifact = z.infer<typeof McpArtifactSchema>;
 
-/**
- * Wire-format view of a library item returned to MCP clients. Derived from the
- * zod schema so the protocol and the domain cannot drift.
- */
-export type McpLibraryItem = z.infer<typeof McpLibraryItemSchema>;
-
-type McpLibraryItemFields = Omit<
-    z.infer<typeof McpLibraryItemSummarySchema>,
+type McpArtifactFields = Omit<
+    z.infer<typeof McpArtifactSummarySchema>,
     "notePreview"
 >;
 
-type AddLibraryItemArgs =
-    | {
-          idempotencyKey: string;
-          noteContentText: string;
-          userId: string;
-      }
-    | {
-          caption?: string;
-          url: string;
-          userId: string;
-      };
+interface ListMcpArtifactsArgs {
+    collectionId?: string;
+    limit?: number;
+    offset?: number;
+    search?: string;
+    userId: string;
+}
 
-/**
- * Adds a new bookmark or note to the user's library.
- *
- * Bookmark creation routes through `upsertLibraryItemImports` so a URL already
- * saved by any prior ingest path is reused (no duplicate triggers); new
- * bookmarks flow into the smart-collection auto-tag pipeline. Note creation
- * uses its request key as the durable identity so a retry returns the same row.
- */
-export async function addLibraryItem(
-    args: AddLibraryItemArgs
-): Promise<LibraryItemWithCollections> {
-    if ("noteContentText" in args) {
-        const externalId = hashMcpNoteExternalId(args.idempotencyKey);
-        // The stored text is normalized on save, so compare the same normalized
-        // text. Raw blank-line and line-ending differences are not content changes.
-        const expectedNoteText = normalizePlainTextNote(
-            args.noteContentText
-        ).contentText;
-        let note: LibraryItemWithCollections;
-        try {
-            note = await createNoteFromPlainText(
-                args.userId,
-                args.noteContentText,
-                externalId
-            );
-        } catch (error) {
-            if (!IntegrationUserError.isInstance(error)) {
-                throw error;
-            }
-
-            const existingNote = await prisma.libraryItem.findUnique({
-                select: { deletedAt: true },
-                where: {
-                    userId_source_browserProfileId_externalId: {
-                        browserProfileId: DEFAULT_BROWSER_PROFILE_ID,
-                        externalId,
-                        source: LibraryItemSource.cache_note,
-                        userId: args.userId,
-                    },
-                },
-            });
-            if (!existingNote || existingNote.deletedAt === null) {
-                throw error;
-            }
-
-            throw new McpLibraryItemError(
-                {
-                    code: "idempotency_key_deleted",
-                    message:
-                        MCP_LIBRARY_ITEM_ERROR_MESSAGES.idempotencyKeyDeleted,
-                    operation: "addLibraryItem",
-                    status: 409,
-                },
-                { cause: error }
-            );
-        }
-
-        if (note.noteContentText !== expectedNoteText) {
-            throw new McpLibraryItemError({
-                code: "idempotency_key_conflict",
-                message: MCP_LIBRARY_ITEM_ERROR_MESSAGES.idempotencyKeyConflict,
-                operation: "addLibraryItem",
-                status: 409,
-            });
-        }
-
-        return note;
-    }
-
-    const validatedUrl = parseStandaloneUrl(args.url);
-    if (!validatedUrl) {
-        throw new McpLibraryItemError({
-            code: "invalid_url",
-            message: MCP_LIBRARY_ITEM_ERROR_MESSAGES.invalidUrl,
-            operation: "addLibraryItem",
-            status: 400,
-        });
-    }
-
-    const externalId = hashBookmarkExternalId(validatedUrl.href);
-
-    await upsertLibraryItemImports({
-        items: [
-            {
-                browserProfileId: DEFAULT_BROWSER_PROFILE_ID,
-                caption: args.caption ?? null,
-                externalId,
-                kind: ITEM_KIND_BOOKMARK,
-                url: validatedUrl.href,
-            },
-        ],
-        source: LibraryItemSource.other,
+export async function listMcpArtifacts(args: ListMcpArtifactsArgs) {
+    const limit = Math.max(1, Math.min(args.limit ?? 20, 50));
+    const skip = Math.max(args.offset ?? 0, 0);
+    const where = {
+        memberships: args.collectionId
+            ? { some: { collectionId: args.collectionId } }
+            : undefined,
+        deletedAt: null,
         userId: args.userId,
-    });
+    } satisfies Prisma.ArtifactWhereInput;
 
-    let created = await prisma.libraryItem.findFirst({
-        include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-        where: {
-            browserProfileId: DEFAULT_BROWSER_PROFILE_ID,
-            deletedAt: null,
-            externalId,
-            source: LibraryItemSource.other,
-            userId: args.userId,
-        },
-    });
+    const terms = splitWords(args.search ?? "");
+    const search =
+        terms.length > 0
+            ? await searchArtifactIds({
+                  includeTotal: true,
+                  offset: skip,
+                  take: limit,
+                  terms,
+                  where,
+              })
+            : null;
+    const [items, total] = await Promise.all([
+        prisma.artifact.findMany({
+            include: ARTIFACT_COLLECTIONS_INCLUDE,
+            orderBy: [{ createdAt: SORT_DESC }, { id: SORT_DESC }],
+            skip: search ? undefined : skip,
+            take: limit,
+            where: search ? { ...where, id: { in: search.itemIds } } : where,
+        }),
+        search?.matchedCount ?? prisma.artifact.count({ where }),
+    ]);
 
-    if (!created) {
-        // Tombstoned row (previously deleted). Bulk import deliberately skips
-        // tombstones so a platform re-sync does not revive soft-deleted items;
-        // an explicit MCP add is a user intent to re-save, so restore and apply
-        // the new caption/url rather than only clearing deletedAt.
-        const tombstoned = await prisma.libraryItem.findFirst({
-            where: {
-                browserProfileId: DEFAULT_BROWSER_PROFILE_ID,
-                deletedAt: { not: null },
-                externalId,
-                source: LibraryItemSource.other,
-                userId: args.userId,
-            },
-        });
-        if (tombstoned) {
-            created = await prisma.libraryItem.update({
-                data: {
-                    caption: args.caption ?? null,
-                    deletedAt: null,
-                    url: validatedUrl.href,
-                },
-                include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-                where: { id: tombstoned.id },
-            });
-        }
-    }
-
-    if (!created) {
-        log.error("Bookmark upsert reported success but row is missing", {
-            browserProfileId: DEFAULT_BROWSER_PROFILE_ID,
-            source: LibraryItemSource.other,
-        });
-        throw new McpLibraryItemError({
-            code: "reload_failed",
-            message: MCP_LIBRARY_ITEM_ERROR_MESSAGES.reloadFailed,
-            operation: "addLibraryItem",
-            status: 500,
-        });
-    }
-
-    return toLibraryItemWithCollections(created);
+    return {
+        items: items.map((item) =>
+            toMcpArtifactSummary(toArtifactWithCollections(item), terms)
+        ),
+        total,
+    };
 }
 
-/**
- * Stable, deterministic externalId derived from a bookmark URL so any ingest
- * path (Pinterest, RSS, direct MCP add, etc.) agreeing on the same URL maps to
- * the same row via the `(userId, source, browserProfileId, externalId)` unique
- * key. This is what makes the upsert idempotent.
- */
-function hashBookmarkExternalId(url: string): string {
-    return crypto.createHash("sha256").update(url).digest("hex");
+export async function addArtifact(
+    args: z.infer<typeof McpAddArtifactInputSchema> & { userId: string }
+): Promise<ArtifactWithCollections> {
+    if ("url" in args) {
+        return (await saveLink(args)).item;
+    }
+
+    const markdown =
+        "contentMarkdown" in args
+            ? args.contentMarkdown
+            : plainTextToMarkdown(args.contentText);
+    const result = await createNote(
+        args.userId,
+        markdown,
+        [],
+        `mcp:${args.idempotencyKey}`
+    );
+    return result.item;
 }
 
-function hashMcpNoteExternalId(idempotencyKey: string): string {
-    const digest = crypto
-        .createHash("sha256")
-        .update(idempotencyKey)
-        .digest("hex");
-    return `mcp_${digest}`;
+export function updateArtifact(
+    args: z.infer<typeof McpUpdateArtifactInputSchema> & { userId: string }
+): Promise<ArtifactWithCollections> {
+    const markdown =
+        "contentMarkdown" in args
+            ? args.contentMarkdown
+            : plainTextToMarkdown(args.contentText);
+    return updateNote(
+        args.userId,
+        args.itemId,
+        markdown,
+        new Date(args.expectedUpdatedAt)
+    );
 }
 
 export interface McpSetupPrompt {
@@ -246,13 +140,20 @@ export async function generateMcpSetupPrompt(
     if (scopes.includes("library:read")) {
         availableCapabilities.push(
             "- list_library_items — Search, browse, and paginate my saved bookmarks and notes (optional: collectionId, limit, offset, search). Note text is a short preview.",
-            "- get_library_item — Read a specific item by ID (itemId), including full note text",
+            "- get_library_item — Read a specific item by ID (itemId), including its Markdown, plain text, and updatedAt for edits.",
             "- list_collections — See my collections with item counts"
         );
     }
     if (scopes.includes("library:write")) {
         availableCapabilities.push(
-            "- add_library_item — Save a bookmark ({url, caption?}) or note ({noteContentText, idempotencyKey}) to my library. Reuse the same key and text when retrying a note creation; use a new key for a new note.",
+            "- add_library_item — Save a link ({url, caption?}) or note ({contentMarkdown, idempotencyKey} or {contentText, idempotencyKey}). Retry with the same key and content. Use a new key for a new note."
+        );
+        if (scopes.includes("library:read")) {
+            availableCapabilities.push(
+                "- update_library_item — Read the full note first and use its updatedAt as expectedUpdatedAt. Send itemId and either contentMarkdown or contentText. Preserve unrelated content."
+            );
+        }
+        availableCapabilities.push(
             "- delete_library_item — Remove an item from my library (itemId); idempotent at the surface"
         );
     }
@@ -272,7 +173,7 @@ Available capabilities:
 ${availableCapabilities.join("\n")}
 
 The token grants: ${scopes.join(", ")}.
-Present it as \`Authorization: Bearer <token>\`. Read tools need \`library:read\`; write tools (add, delete) need \`library:write\`.
+Present it as \`Authorization: Bearer <token>\`. Reads need \`library:read\`. Adding and deleting items needs \`library:write\`. Updating a note needs both scopes.
 
 If you are Claude Desktop, add this to your claude_desktop_config.json:
 {
@@ -342,33 +243,32 @@ export async function rotateMcpTokens(userId: string): Promise<void> {
     });
 }
 
-export function toMcpLibraryItem(
-    item: LibraryItemWithCollections
-): McpLibraryItem {
+export function toMcpArtifact(item: ArtifactWithCollections): McpArtifact {
     return {
-        ...toMcpLibraryItemFields(item),
-        noteContentText: item.noteContentText,
+        ...toMcpArtifactFields(item),
+        contentMarkdown: item.contentMarkdown,
+        contentText: item.contentText,
     };
 }
 
-export function toMcpLibraryItemSummary(
-    item: LibraryItemWithCollections
-): z.infer<typeof McpLibraryItemSummarySchema> {
+export function toMcpArtifactSummary(
+    item: ArtifactWithCollections,
+    terms: readonly string[] = []
+): z.infer<typeof McpArtifactSummarySchema> {
     return {
-        ...toMcpLibraryItemFields(item),
+        ...toMcpArtifactFields(item),
         notePreview:
-            item.noteContentText === null
+            item.contentText === null
                 ? null
-                : truncateText(
-                      item.noteContentText,
+                : getNotePreview(
+                      item.contentText,
+                      terms,
                       MCP_NOTE_PREVIEW_MAX_LENGTH
                   ),
     };
 }
 
-function toMcpLibraryItemFields(
-    item: LibraryItemWithCollections
-): McpLibraryItemFields {
+function toMcpArtifactFields(item: ArtifactWithCollections): McpArtifactFields {
     return {
         caption: item.caption,
         collections: item.collections.map((collection) => ({
@@ -380,7 +280,7 @@ function toMcpLibraryItemFields(
         id: item.id,
         isFavorite: item.favoritedAt !== null,
         kind: item.kind,
-        source: item.source,
+        host: item.host,
         updatedAt: item.updatedAt.toISOString(),
         url: item.url,
     };

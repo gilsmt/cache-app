@@ -5,15 +5,8 @@ import {
     importSavedItems,
     savedItemBaseSchema,
 } from "@/lib/integrations/items";
-import { LibraryItemSource } from "@/prisma/client/enums";
 
-export const instagramSavedItemSchema = savedItemBaseSchema
-    .extend({
-        shortcode: z.string().optional(),
-    })
-    .refine((row) => !!row.shortcode, {
-        message: "Each item needs a shortcode",
-    });
+export const instagramSavedItemSchema = savedItemBaseSchema;
 
 export const instagramSavedBodySchema = z.object({
     items: z.array(instagramSavedItemSchema),
@@ -25,9 +18,13 @@ export function importInstagramSaved(args: {
     userId: string;
 }) {
     return importSavedItems({
-        externalId: (item) => item.shortcode,
-        items: args.items,
-        source: LibraryItemSource.instagram,
+        items: args.items.map((item) => ({
+            ...item,
+            sourceMetadata: {
+                ...item.sourceMetadata,
+                integrationImported: true,
+            },
+        })),
         userId: args.userId,
     });
 }

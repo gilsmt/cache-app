@@ -57,9 +57,8 @@ export const DEFAULT_BROWSER_PROFILE_ID = "default";
 export const SORT_ASC = "asc" as const;
 export const SORT_DESC = "desc" as const;
 
-export const ITEM_KIND_BOOKMARK = "bookmark" as const;
-export const ITEM_KIND_FOLDER = "folder" as const;
-export const ITEM_KIND_NOTE = "note" as const;
+export const ITEM_KIND_LINK = "link" as const;
+export const ITEM_KIND_DOCUMENT = "document" as const;
 
 export const NAME_MAX_LENGTH = 64;
 
@@ -72,6 +71,7 @@ export const FREE_LIBRARY_PREVIEW_ITEMS = 12;
 export const MAX_COLLECTIONS_PER_ITEM = 100;
 
 export const BATCH_UPDATE_MAX_ITEMS = 500;
+export const ARTIFACT_READ_BATCH_SIZE = 1000;
 
 export const CSRF = {
     cookieName: "csrfToken",
@@ -144,6 +144,6 @@ export const ACTION_STATUS = {
     UPDATED: "UPDATED",
 } as const;
 
-export const LIBRARY_ITEM_TRASH_WINDOW_DAYS = 30;
+export const ARTIFACT_TRASH_WINDOW_DAYS = 30;
 
 export const NOTE_DND_MIME = "application/x-cache-note-id";

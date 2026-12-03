@@ -1,7 +1,6 @@
 import * as z from "zod";
 import { collectionNameSchema } from "@/lib/collections/utils";
 import { DESCRIPTION_MAX_LENGTH } from "@/lib/common/constants";
-import { sha256Hex } from "@/lib/common/security/hash";
 
 export const ExtensionClipBodySchema = z.object({
     caption: z.string().trim().max(2000).optional(),
@@ -19,7 +18,3 @@ export const extensionCreateCollectionBodySchema = z.object({
 export type ExtensionCreateCollectionBody = z.infer<
     typeof extensionCreateCollectionBodySchema
 >;
-
-export function extensionClipExternalId(url: string): string {
-    return sha256Hex(url);
-}

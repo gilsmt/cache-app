@@ -1,15 +1,12 @@
+import type { ModelMessage, ToolSet, UIMessage, UIMessageChunk } from "ai";
 import {
     convertToModelMessages,
     createUIMessageStream,
     createUIMessageStreamResponse,
     generateId,
     isStepCount,
-    type ModelMessage,
     streamText,
-    type ToolSet,
     toUIMessageStream,
-    type UIMessage,
-    type UIMessageChunk,
     validateUIMessages,
 } from "ai";
 import * as z from "zod";
@@ -19,9 +16,9 @@ import { GenAiProtectionError } from "@/lib/session/ai/error";
 import { getFinalStepSystem } from "@/lib/session/ai/final-step";
 import { resolveRegisteredModel } from "@/lib/session/ai/resolver";
 import { THREAD_SYSTEM_PROMPT } from "@/lib/session/instructions/threads";
+import type { ThreadAttachment } from "@/lib/session/threads/attachments";
 import {
     THREAD_ATTACHMENT_MAX_SIZE_BYTES,
-    type ThreadAttachment,
     ThreadAttachmentsSchema,
 } from "@/lib/session/threads/attachments";
 import {
@@ -32,14 +29,16 @@ import {
 } from "@/lib/session/threads/constants";
 import { ThreadError } from "@/lib/session/threads/error";
 import { getMessageText } from "@/lib/session/threads/message";
+import type {
+    ThreadFollowupContext,
+    ThreadMessageItem,
+} from "@/lib/session/threads/service";
 import {
     completeThreadTurn,
     getThreadForFollowup,
     getThreadIdForMessage,
     releaseThreadTurn,
     startThreadTurn,
-    type ThreadFollowupContext,
-    type ThreadMessageItem,
     toUIMessages,
 } from "@/lib/session/threads/service";
 import { estimateThreadRequestTokens } from "@/lib/session/threads/usage";
@@ -157,7 +156,8 @@ export async function POST(request: Request, { params }: ThreadRouteParams) {
         tools,
     } = getThreadModelContext(
         thread ?? { automationRunId: null, run: null },
-        userId
+        userId,
+        message.id
     );
 
     let messages: UIMessage[] | undefined;
@@ -695,7 +695,8 @@ function getTrustedHistory(history: ThreadMessageItem[]): ThreadMessageItem[] {
 
 function getThreadModelContext(
     thread: Pick<ThreadFollowupContext, "automationRunId" | "run">,
-    userId: string
+    userId: string,
+    requestId: string
 ): {
     messages: ModelMessage[];
     system: string;
@@ -704,6 +705,7 @@ function getThreadModelContext(
     const system = THREAD_SYSTEM_PROMPT;
     const tools = buildThreadAgentTools({
         runId: thread.automationRunId,
+        requestId,
         userId,
     });
 

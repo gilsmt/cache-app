@@ -7,8 +7,7 @@
  * Each definition states one `direction`, the `actions` a user can trigger
  * in that direction, and the `connectedWhen` signals that tell whether the
  * user has a live connection. A signal reads the record that owns the
- * connection: a linked provider account, an `RssFeed`, or imported library
- * items.
+ * connection: a linked provider account or an `RssFeed`.
  *
  * OAuth `linked-provider` signals reference better-auth provider IDs
  * (`lib/auth/server.ts`), which do not always equal the integration ID
@@ -17,9 +16,7 @@
  * registry agrees with itself. Treat a shipped integration ID as immutable.
  */
 import { msg } from "gt-next";
-
 import { CACHE_EXTENSION_DOWNLOAD_URL } from "@/lib/common/constants";
-import { LibraryItemSource } from "@/prisma/client/enums";
 
 export type IntegrationDirection = "destination" | "source";
 
@@ -31,10 +28,6 @@ export type IntegrationActionRole =
     | "sync";
 
 export type IntegrationConnectionSignal =
-    | {
-          kind: "library-item-source";
-          source: LibraryItemSource;
-      }
     | {
           kind: "linked-provider";
           providerId: string;
@@ -61,13 +54,6 @@ export interface OAuthLinkConnectBehavior {
     errorCallbackURL: string;
     kind: "oauth-link";
     providerId: string;
-}
-
-export interface SocialSignInConnectBehavior {
-    callbackURL: string;
-    errorCallbackURL: string;
-    kind: "social-sign-in";
-    provider: string;
 }
 
 export interface RssManageConnectBehavior {
@@ -114,15 +100,14 @@ export type IntegrationBehavior =
     | MarkdownImportBehavior
     | OAuthLinkConnectBehavior
     | RssManageConnectBehavior
-    | RouteSyncBehavior
-    | SocialSignInConnectBehavior;
+    | RouteSyncBehavior;
 
 /**
  * Behavior kinds that can serve each action role. The mapping is total, so
  * a behavior never repeats the role it already implies.
  */
 interface IntegrationBehaviorKindByRole {
-    connect: "oauth-link" | "rss-manage" | "social-sign-in";
+    connect: "oauth-link" | "rss-manage";
     copy: "copy-prompt";
     import: "markdown-import";
     open: "extension-entry";
@@ -157,10 +142,10 @@ export interface IntegrationDefinition {
     description: string;
     direction: IntegrationDirection;
     hint: string;
+    hosts?: readonly string[];
     id: string;
     image?: string;
     label: string;
-    libraryItemSources: readonly LibraryItemSource[];
     /**
      * The source can be synced, either through a sync action or through the
      * browser extension.
@@ -169,9 +154,8 @@ export interface IntegrationDefinition {
 }
 
 export interface IntegrationConnectionContext {
-    hasRssFeeds: boolean;
-    libraryItemSources: Iterable<LibraryItemSource>;
-    linkedProviderIds: Iterable<string>;
+    authorizedProviderIds: ReadonlySet<string>;
+    hasRssSubscriptions: boolean;
 }
 
 const LIBRARY_CALLBACK_URL = "/library";
@@ -181,7 +165,6 @@ const LIBRARY_CALLBACK_URL = "/library";
  * the import pipeline, not the provider.
  */
 export const SYNC_NOTICE_MESSAGES = {
-    pruneAborted: msg("Some deletions were held for safety."),
     truncated: msg("Some items couldn't be fetched this run."),
 } as const;
 
@@ -226,7 +209,7 @@ export const INTEGRATION_DEFINITIONS = [
         hint: msg("Import your X Bookmarks into Cache."),
         id: "x",
         label: "X",
-        libraryItemSources: [LibraryItemSource.x_bookmarks],
+        hosts: ["x.com", "twitter.com", "mobile.twitter.com", "mobile.x.com"],
         syncable: true,
     },
     {
@@ -240,20 +223,14 @@ export const INTEGRATION_DEFINITIONS = [
                 role: "open",
             },
         ],
-        connectedWhen: [
-            {
-                kind: "library-item-source",
-                source: LibraryItemSource.chrome_bookmarks,
-            },
-        ],
+        connectedWhen: [],
         description: msg("Bookmarks you save in your browser"),
         direction: "source",
         hint: msg(
-            'Open the Cache extension popup and mark "Sync" under Browser bookmarks.'
+            "Use the Cache extension to import Chrome bookmarks. Browser edits and deletions leave your existing saves in Cache."
         ),
         id: "chrome",
         label: "Chrome",
-        libraryItemSources: [LibraryItemSource.chrome_bookmarks],
         syncable: true,
     },
     {
@@ -268,12 +245,7 @@ export const INTEGRATION_DEFINITIONS = [
                 role: "open",
             },
         ],
-        connectedWhen: [
-            {
-                kind: "library-item-source",
-                source: LibraryItemSource.youtube_watch_later,
-            },
-        ],
+        connectedWhen: [],
         description: msg("Videos you save to playlists"),
         direction: "source",
         hint: msg(
@@ -281,7 +253,12 @@ export const INTEGRATION_DEFINITIONS = [
         ),
         id: "youtube",
         label: "YouTube",
-        libraryItemSources: [LibraryItemSource.youtube_watch_later],
+        hosts: [
+            "youtube.com",
+            "m.youtube.com",
+            "music.youtube.com",
+            "youtu.be",
+        ],
         syncable: true,
     },
     {
@@ -296,12 +273,7 @@ export const INTEGRATION_DEFINITIONS = [
                 role: "open",
             },
         ],
-        connectedWhen: [
-            {
-                kind: "library-item-source",
-                source: LibraryItemSource.instagram,
-            },
-        ],
+        connectedWhen: [],
         description: msg("Posts you save to Favorites"),
         direction: "source",
         hint: msg(
@@ -309,7 +281,7 @@ export const INTEGRATION_DEFINITIONS = [
         ),
         id: "instagram",
         label: "Instagram",
-        libraryItemSources: [LibraryItemSource.instagram],
+        hosts: ["instagram.com"],
         syncable: true,
     },
     {
@@ -324,12 +296,7 @@ export const INTEGRATION_DEFINITIONS = [
                 role: "open",
             },
         ],
-        connectedWhen: [
-            {
-                kind: "library-item-source",
-                source: LibraryItemSource.tiktok,
-            },
-        ],
+        connectedWhen: [],
         description: msg("Videos you save to Favorites"),
         direction: "source",
         hint: msg(
@@ -337,7 +304,7 @@ export const INTEGRATION_DEFINITIONS = [
         ),
         id: "tiktok",
         label: "TikTok",
-        libraryItemSources: [LibraryItemSource.tiktok],
+        hosts: ["tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"],
         syncable: true,
     },
     {
@@ -346,11 +313,10 @@ export const INTEGRATION_DEFINITIONS = [
                 behavior: {
                     callbackURL: LIBRARY_CALLBACK_URL,
                     errorCallbackURL: LIBRARY_CALLBACK_URL,
-                    kind: "social-sign-in",
-                    provider: "google",
+                    kind: "oauth-link",
+                    providerId: "google",
                 },
                 role: "connect",
-                visibleWhen: "disconnected",
             },
             {
                 behavior: {
@@ -375,7 +341,6 @@ export const INTEGRATION_DEFINITIONS = [
         hint: msg("Import your favorite photos and albums from Google Photos."),
         id: "google-photos",
         label: "Google Photos",
-        libraryItemSources: [LibraryItemSource.google_photos],
         syncable: true,
     },
     {
@@ -414,7 +379,7 @@ export const INTEGRATION_DEFINITIONS = [
         hint: msg("Import pins from your Pinterest boards."),
         id: "pinterest",
         label: "Pinterest",
-        libraryItemSources: [LibraryItemSource.pinterest],
+        hosts: ["pinterest.com", "pin.it"],
         syncable: true,
     },
     {
@@ -457,7 +422,7 @@ export const INTEGRATION_DEFINITIONS = [
         ),
         id: "reddit",
         label: "Reddit",
-        libraryItemSources: [LibraryItemSource.reddit_saved],
+        hosts: ["reddit.com", "old.reddit.com", "redd.it"],
         syncable: true,
     },
     {
@@ -498,7 +463,7 @@ export const INTEGRATION_DEFINITIONS = [
         hint: msg("Import repositories you've starred on GitHub."),
         id: "github",
         label: "GitHub",
-        libraryItemSources: [LibraryItemSource.github_starred_repositories],
+        hosts: ["github.com"],
         syncable: true,
     },
     {
@@ -526,7 +491,6 @@ export const INTEGRATION_DEFINITIONS = [
         ),
         id: "notion",
         label: "Notion",
-        libraryItemSources: [],
         syncable: false,
     },
     {
@@ -574,7 +538,6 @@ export const INTEGRATION_DEFINITIONS = [
         ),
         id: "rss",
         label: "RSS",
-        libraryItemSources: [LibraryItemSource.rss_feed],
         syncable: true,
     },
     {
@@ -596,7 +559,6 @@ export const INTEGRATION_DEFINITIONS = [
         ),
         id: "mcp",
         label: "MCP",
-        libraryItemSources: [],
         syncable: false,
     },
     {
@@ -609,12 +571,7 @@ export const INTEGRATION_DEFINITIONS = [
                 visibleWhen: "always",
             },
         ],
-        connectedWhen: [
-            {
-                kind: "library-item-source",
-                source: LibraryItemSource.markdown_import,
-            },
-        ],
+        connectedWhen: [],
         description: msg("Markdown files on your computer"),
         direction: "source",
         hint: msg(
@@ -622,10 +579,48 @@ export const INTEGRATION_DEFINITIONS = [
         ),
         id: "markdown",
         label: "Markdown",
-        libraryItemSources: [LibraryItemSource.markdown_import],
         syncable: false,
     },
 ] as const satisfies readonly IntegrationDefinition[];
+
+const integrationHostDefinitions = INTEGRATION_DEFINITIONS.flatMap(
+    (integration) =>
+        "hosts" in integration
+            ? [
+                  {
+                      key: integration.id,
+                      label: integration.label,
+                      hosts: integration.hosts,
+                  },
+              ]
+            : []
+);
+integrationHostDefinitions.sort((first, second) =>
+    first.key.localeCompare(second.key)
+);
+
+export const HOST_DEFINITIONS = [
+    ...integrationHostDefinitions,
+    { key: "note", label: "Notes", hosts: [] },
+    { key: "other", label: "Other links", hosts: [] },
+] as const;
+
+export const ARTIFACT_HOSTS = HOST_DEFINITIONS.map(({ key }) => key);
+export type ArtifactHost = (typeof ARTIFACT_HOSTS)[number];
+
+export const DEFAULT_HOST_PORT = { http: "80", https: "443" } as const;
+
+const HOST_AUTHORITY_PATTERN =
+    /^(https?):\/\/([^/:?#]+)(?::([0-9]+))?(?:[/?#]|$)/iu;
+const BARE_AUTHORITY_PATTERN = /^[^/:?#]+$/u;
+
+const hostKeyByHostname = new Map<string, ArtifactHost>();
+for (const { key, hosts } of HOST_DEFINITIONS) {
+    for (const host of hosts) {
+        hostKeyByHostname.set(host, key);
+        hostKeyByHostname.set(`www.${host}`, key);
+    }
+}
 
 export type IntegrationId = (typeof INTEGRATION_DEFINITIONS)[number]["id"];
 
@@ -705,13 +700,6 @@ export function listSyncableIntegrations(): Integration[] {
     );
 }
 
-export function integrationOwnsLibraryItemSource(
-    id: IntegrationId,
-    source: LibraryItemSource
-): boolean {
-    return getIntegration(id).libraryItemSources.includes(source);
-}
-
 /**
  * Reports whether an action is shown for the current connection state.
  *
@@ -747,9 +735,6 @@ export function getIntegrationAuthProviderId(id: IntegrationId): string {
         if (behavior.kind === "oauth-link") {
             return behavior.providerId;
         }
-        if (behavior.kind === "social-sign-in") {
-            return behavior.provider;
-        }
     }
 
     throw new TypeError(`Integration ${id} has no connect behavior.`);
@@ -774,33 +759,15 @@ export function listIntegrationAccountProviderIds(): string[] {
     return [...INTEGRATION_ACCOUNT_PROVIDER_IDS];
 }
 
-interface ConnectionMatchContext {
-    hasRssFeeds: boolean;
-    libraryItemSources: Set<LibraryItemSource>;
-    linkedProviderIds: Set<string>;
-}
-
-function buildConnectionMatchContext(
-    context: IntegrationConnectionContext
-): ConnectionMatchContext {
-    return {
-        hasRssFeeds: context.hasRssFeeds,
-        libraryItemSources: new Set(context.libraryItemSources),
-        linkedProviderIds: new Set(context.linkedProviderIds),
-    };
-}
-
 function connectionMatchesSignal(
     signal: IntegrationConnectionSignal,
-    context: ConnectionMatchContext
+    context: IntegrationConnectionContext
 ): boolean {
     switch (signal.kind) {
-        case "library-item-source":
-            return context.libraryItemSources.has(signal.source);
         case "linked-provider":
-            return context.linkedProviderIds.has(signal.providerId);
+            return context.authorizedProviderIds.has(signal.providerId);
         case "rss-feed":
-            return context.hasRssFeeds;
+            return context.hasRssSubscriptions;
         default:
             throw new Error(
                 `Unhandled connection signal: ${signal satisfies never}.`
@@ -811,12 +778,11 @@ function connectionMatchesSignal(
 export function listConnectedIntegrationIds(
     context: IntegrationConnectionContext
 ): IntegrationId[] {
-    const matchContext = buildConnectionMatchContext(context);
     const connectedIds: IntegrationId[] = [];
 
     for (const definition of INTEGRATION_DEFINITIONS) {
         const isConnected = definition.connectedWhen.some((signal) =>
-            connectionMatchesSignal(signal, matchContext)
+            connectionMatchesSignal(signal, context)
         );
         if (isConnected) {
             connectedIds.push(definition.id);
@@ -824,4 +790,40 @@ export function listConnectedIntegrationIds(
     }
 
     return connectedIds;
+}
+
+export function getArtifactHost({
+    kind,
+    url,
+}: {
+    kind: "link" | "document";
+    url: string | null;
+}): ArtifactHost {
+    if (kind === "document") {
+        return "note";
+    }
+    if (!url) {
+        return "other";
+    }
+
+    const match = HOST_AUTHORITY_PATTERN.exec(url);
+    if (!match) {
+        return BARE_AUTHORITY_PATTERN.test(url)
+            ? (hostKeyByHostname.get(url.toLowerCase()) ?? "other")
+            : "other";
+    }
+    const [, scheme, host, port] = match;
+    const defaultPort =
+        scheme.toLowerCase() === "https"
+            ? DEFAULT_HOST_PORT.https
+            : DEFAULT_HOST_PORT.http;
+    if (port !== undefined && port !== defaultPort) {
+        return "other";
+    }
+
+    return hostKeyByHostname.get(host.toLowerCase()) ?? "other";
+}
+
+export function getHostLabel(host: ArtifactHost): string {
+    return HOST_DEFINITIONS.find(({ key }) => key === host)?.label ?? host;
 }

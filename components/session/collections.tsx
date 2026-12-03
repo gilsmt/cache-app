@@ -12,7 +12,6 @@ import { T } from "gt-next";
 import {
     ArchiveIcon,
     ArchiveX,
-    ArrowUpDown,
     ChevronRight,
     Clock,
     ClockFading,
@@ -117,7 +116,13 @@ import {
     ShareArrowSolidIcon,
 } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { AltKbd, CmdKbd, Kbd, ShiftKbd } from "@/components/ui/kbd";
+import {
+    AltKbd,
+    CmdKbd,
+    Kbd,
+    ShiftKbd,
+    useSystemControlKey,
+} from "@/components/ui/kbd";
 import {
     Menu,
     MenuGroup,
@@ -150,9 +155,16 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { getArtifactLabel } from "@/lib/artifacts/display";
+import { buildCsvExport } from "@/lib/artifacts/export";
+import type { ArtifactWithCollections } from "@/lib/artifacts/service";
 import { useSession } from "@/lib/auth/client";
+import type {
+    ArtifactCollectionsUpdateResult,
+    ArtifactsCollectionsUpdateResult,
+    CollectionCreateResult,
+} from "@/lib/collections/actions";
 import {
-    type CollectionCreateResult,
     createCollection,
     deleteCollection,
     duplicateCollection,
@@ -160,34 +172,22 @@ import {
     setSmartCollectionsPreference,
     updateCollectionPriority,
 } from "@/lib/collections/actions";
-import {
-    groupCollectionsBySortField,
-    type RelativeDateGroupId,
-} from "@/lib/collections/groups";
-import type {
-    LibraryItemCollectionsUpdateResult,
-    LibraryItemsCollectionsUpdateResult,
-} from "@/lib/collections/items";
+import type { RelativeDateGroupId } from "@/lib/collections/groups";
+import { groupCollectionsBySortField } from "@/lib/collections/groups";
 import {
     disableCollectionShare,
     shareCollectionPublicly,
 } from "@/lib/collections/share/actions";
 import { buildPublicCollectionShareUrl } from "@/lib/collections/share/url";
-import {
-    type CollectionTemplateOption,
-    TEMPLATES,
-} from "@/lib/collections/templates";
-import {
-    buildItemsCsv,
-    type CollectionSortField,
-    getNoteExcerpt,
-    itemPreviewImageUrl,
-    itemPreviewVideoUrl,
-    type LibraryCollectionSummary,
-    type LibraryCollectionTag,
-    type LibraryItemWithCollections,
-    toLibraryCollectionTag,
+import type { CollectionTemplateOption } from "@/lib/collections/templates";
+import { TEMPLATES } from "@/lib/collections/templates";
+import type {
+    CollectionSortField,
+    LibraryCollectionItemStats,
+    LibraryCollectionSummary,
+    LibraryCollectionTag,
 } from "@/lib/collections/utils";
+import { toLibraryCollectionTag } from "@/lib/collections/utils";
 import { tryAction } from "@/lib/common/action";
 import {
     countBy,
@@ -200,30 +200,24 @@ import { getHexColorFromName } from "@/lib/common/color";
 import {
     ACTION_STATUS,
     DESCRIPTION_MAX_LENGTH,
-    ITEM_KIND_NOTE,
-    MIME_TYPES,
+    ITEM_KIND_DOCUMENT,
     NAME_MAX_LENGTH,
 } from "@/lib/common/constants";
 import { dayjs } from "@/lib/common/dayjs";
-import { preloadImageAspect } from "@/lib/common/dimension";
 import { getOwnerDocument, getOwnerWindow } from "@/lib/common/dom";
 import { saveFile } from "@/lib/common/file";
-import { getSystemControlKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {
     getTextMatchScore,
     NAME_COLLATOR,
+    normalizeAndTruncateText,
     normalizeWhitespace,
-    slugify,
 } from "@/lib/common/string";
-import {
-    isHttpUrl,
-    normalizeURL,
-    openExternalUrl,
-    parseDisplayUrl,
-} from "@/lib/common/url";
+import { isHttpUrl, normalizeURL, openExternalUrl } from "@/lib/common/url";
 import { sendCollectionToNotion } from "@/lib/integrations/notion/actions";
-import { getSourceLabel } from "@/lib/integrations/resolver";
+import { getHostLabel } from "@/lib/integrations/registry";
+import { preloadImageAspect } from "@/lib/preview/dimensions";
+import { getImagePreviewUrl, getVideoPreviewUrl } from "@/lib/preview/url";
 import { getCollectionDescription } from "@/lib/session/summaries/actions";
 import type { CollectionPriority } from "@/prisma/client/enums";
 import AppIconSmall from "@/public/cache-icon-small.png";
@@ -365,11 +359,6 @@ const SORT_OPTIONS: SortingOption[] = [
         label: "Count",
         value: "count",
     },
-    {
-        icon: ArrowUpDown,
-        label: "Name",
-        value: "name",
-    },
 ];
 
 const SORT_OPTION_BY_VALUE = new Map(
@@ -395,7 +384,6 @@ const LIST_FORMATTER = new Intl.ListFormat(undefined, {
 const SUMMARY_SORTERS = {
     count: compareItemCount,
     created: compareCreatedAt,
-    name: compareNames,
     priority: comparePriorities,
     updated: compareUpdatedAt,
 } satisfies SummarySorter;
@@ -525,6 +513,7 @@ interface CollectionsContext {
     selectedCollectionIds: string[];
     syncCollectionCreated: (input: SyncCreatedCollectionInput) => void;
     syncCollectionDeleted: (collectionId: string) => void;
+    syncCollectionItemStats: (itemStats: LibraryCollectionItemStats[]) => void;
     syncCollectionName: (id: string, name: string) => void;
     syncCollectionPriority: (id: string, priority: CollectionPriority) => void;
     syncCollectionShare: (next: CollectionShareState) => void;
@@ -1140,25 +1129,16 @@ function useCollectionRowActions() {
 
             startTransition(async () => {
                 try {
-                    await saveFile(
-                        new Blob(
-                            [
-                                buildItemsCsv(
-                                    "Collection",
-                                    collection.name,
-                                    items
-                                ),
-                            ],
-                            {
-                                type: MIME_TYPES.csv,
-                            }
-                        ),
-                        {
-                            description: "CSV file",
-                            extension: "csv",
-                            name: `${slugify(collection.name) || "collection"}-links`,
-                        }
+                    const { blob, name } = buildCsvExport(
+                        "Collection",
+                        collection.name,
+                        items
                     );
+                    await saveFile(blob, {
+                        description: "CSV file",
+                        extension: "csv",
+                        name,
+                    });
                     showSuccess(`${collection.name} exported as CSV.`);
                 } catch (error) {
                     log.error("Failed to export collection as CSV", {
@@ -1249,7 +1229,7 @@ function useCollectionRowActions() {
     };
 }
 
-function getItemUrls(items: LibraryItemWithCollections[]): string[] {
+function getItemUrls(items: ArtifactWithCollections[]): string[] {
     return items.flatMap((item) => {
         const url = normalizeURL(item.url);
         return isHttpUrl(url) ? [url] : [];
@@ -1417,8 +1397,8 @@ function useCollectionPreviewPlayback({
     thumbnails,
 }: UseCollectionPreviewPlaybackProps) {
     const prefersReducedMotion = useReducedMotion();
-    const thumbnailsKey = thumbnails.join("\0");
-    const slideTimeout = useTimeout();
+    const thumbnailsKey = shouldLoad ? thumbnails.join("\0") : "";
+    const timeout = useTimeout();
 
     const [aspectsBySrc, setAspectsBySrc] = React.useState<
         Record<string, number>
@@ -1440,13 +1420,12 @@ function useCollectionPreviewPlayback({
     }, [shouldLoad]);
 
     React.useEffect(() => {
-        if (!shouldLoad) {
+        if (thumbnailsKey.length === 0) {
             return;
         }
 
         let cancelled = false;
-        const urls =
-            thumbnailsKey.length === 0 ? [] : thumbnailsKey.split("\0");
+        const urls = thumbnailsKey.split("\0");
 
         async function preloadAspect(url: string) {
             const aspectRatio = await preloadImageAspect(url);
@@ -1467,7 +1446,7 @@ function useCollectionPreviewPlayback({
         return () => {
             cancelled = true;
         };
-    }, [shouldLoad, thumbnailsKey]);
+    }, [thumbnailsKey]);
 
     const activeSlide = resolveActivePreviewSlide(readySlides, activeSrc);
     if (activeSlide !== null && !Object.is(activeSlide.src, activeSrc)) {
@@ -1479,12 +1458,12 @@ function useCollectionPreviewPlayback({
 
     React.useEffect(() => {
         if (!shouldCycle) {
-            slideTimeout.clear();
+            timeout.clear();
             return;
         }
 
         const scheduleNext = () => {
-            slideTimeout.start(PREVIEW_SLIDE_INTERVAL_MS, () => {
+            timeout.start(PREVIEW_SLIDE_INTERVAL_MS, () => {
                 setActiveSrc((currentSrc) =>
                     nextPreviewSlideSrc(readySlidesRef.current, currentSrc)
                 );
@@ -1494,9 +1473,9 @@ function useCollectionPreviewPlayback({
         scheduleNext();
 
         return () => {
-            slideTimeout.clear();
+            timeout.clear();
         };
-    }, [shouldCycle, slideTimeout, readySlidesRef]);
+    }, [shouldCycle, timeout, readySlidesRef]);
 
     const reportSlideError = useStableCallback((src: string) => {
         setAspectsBySrc((previous) => {
@@ -1610,6 +1589,35 @@ function useInternalCollectionsState({
         }
     );
 
+    const syncCollectionItemStats = useStableCallback(
+        (itemStats: LibraryCollectionItemStats[]) => {
+            if (itemStats.length === 0) {
+                return;
+            }
+
+            const statsById = keyBy(itemStats, (stats) => stats.id);
+            setCollections((current) =>
+                current.map((collection) => {
+                    const stats = statsById.get(collection.id);
+                    if (!stats) {
+                        return collection;
+                    }
+                    return {
+                        ...collection,
+                        hosts: stats.hosts,
+                        itemCount: stats.itemCount,
+                        updatedAt: new Date(
+                            Math.max(
+                                stats.updatedAt.getTime(),
+                                collection.updatedAt.getTime()
+                            )
+                        ),
+                    };
+                })
+            );
+        }
+    );
+
     const replaceCollections = useStableCallback(
         (nextCollections: LibraryCollectionSummary[]) => {
             setCollections(sortCollections(nextCollections));
@@ -1661,6 +1669,7 @@ function useInternalCollectionsState({
         selectedCollectionIdSet,
         selectedCollectionIds: validSelectedCollectionIds,
         syncCollectionDeleted,
+        syncCollectionItemStats,
         syncCollectionName,
         syncCollectionPriority,
         syncCollectionShare,
@@ -1770,12 +1779,12 @@ export function reconcileCollectionTags(
 }
 
 export function replaceMultipleItemCollections(
-    items: LibraryItemWithCollections[],
+    items: ArtifactWithCollections[],
     itemCollections: Array<{
         collections: LibraryCollectionTag[];
         itemId: string;
     }>
-): LibraryItemWithCollections[] {
+): ArtifactWithCollections[] {
     if (itemCollections.length === 0) {
         return items;
     }
@@ -2017,7 +2026,7 @@ function getComboboxCollectionsSortingGroups(
         groups.push({
             group: "text-match",
             items: [textMatchItem],
-            label: "Match collection name",
+            label: "Search",
         });
     }
 
@@ -2112,13 +2121,6 @@ function formatFavoritesGroupSummary(
     return LIST_FORMATTER.format([...collectionLabels, moreLabel]);
 }
 
-function getFavoriteItemLabel(item: LibraryItemWithCollections): string {
-    if (item.kind === ITEM_KIND_NOTE) {
-        return getNoteExcerpt(item.noteContentText) || "Untitled note";
-    }
-    return item.caption?.trim() || parseDisplayUrl(item.url) || "Saved item";
-}
-
 function buildPrioritySummary(
     priorityCounts: Partial<Record<CollectionPriority, number>> | undefined
 ): PrioritySummaryItem[] {
@@ -2131,10 +2133,10 @@ function buildPrioritySummary(
 }
 
 function appendCollection(
-    items: LibraryItemWithCollections[],
+    items: ArtifactWithCollections[],
     itemIds: string[],
     collection: LibraryCollectionTag
-): LibraryItemWithCollections[] {
+): ArtifactWithCollections[] {
     const itemIdSet = new Set(itemIds);
     if (itemIdSet.size === 0) {
         return items;
@@ -2165,9 +2167,9 @@ function areCollectionTagListsEqual(
 }
 
 function replaceItemCollectionTags(
-    items: LibraryItemWithCollections[],
+    items: ArtifactWithCollections[],
     updater: (tags: LibraryCollectionTag[]) => LibraryCollectionTag[]
-): LibraryItemWithCollections[] {
+): ArtifactWithCollections[] {
     let hasChanges = false;
     const nextItems = items.map((item) => {
         const nextCollections = updater(item.collections);
@@ -2189,7 +2191,7 @@ function getCollectionActionKey(
 }
 
 function getSharedCollections(
-    items: LibraryItemWithCollections[]
+    items: ArtifactWithCollections[]
 ): LibraryCollectionTag[] {
     const [firstItem, ...remainingItems] = items;
     if (!firstItem) {
@@ -2873,7 +2875,7 @@ function CollectionsListFavoritesTrigger(
 
 function CollectionsListFavoritesItemsContent({
     children,
-}: CollectionsListChildrenProps<LibraryItemWithCollections>) {
+}: CollectionsListChildrenProps<ArtifactWithCollections>) {
     const { favoriteItems } = useItemsContext();
 
     return (
@@ -2884,7 +2886,7 @@ function CollectionsListFavoritesItemsContent({
 }
 
 interface CollectionsListFavoritesItemProps {
-    item: LibraryItemWithCollections;
+    item: ArtifactWithCollections;
 }
 
 function CollectionsListFavoritesItem({
@@ -2894,11 +2896,11 @@ function CollectionsListFavoritesItem({
         useItemsActionsContext();
     const { showError } = useCollectionStatus();
 
-    const isNote = item.kind === ITEM_KIND_NOTE;
-    const previewImageUrl = itemPreviewImageUrl(item);
-    const previewVideoUrl = itemPreviewVideoUrl(item);
-    const noteExcerpt = getNoteExcerpt(item.noteContentText);
-    const label = getFavoriteItemLabel(item);
+    const isNote = item.kind === ITEM_KIND_DOCUMENT;
+    const previewImageUrl = getImagePreviewUrl(item.url);
+    const previewVideoUrl = getVideoPreviewUrl(item.url);
+    const noteExcerpt = normalizeAndTruncateText(item.contentText);
+    const label = getArtifactLabel(item) || "Saved item";
     const [isPointerOver, setIsPointerOver] = React.useState(false);
 
     const handlePointerEnter = useStableCallback(() => {
@@ -3065,17 +3067,19 @@ function CollectionsListFavoritesItemPreviewVideo({
         setHasFailed(true);
     });
 
+    const playbackSrc = hasFailed || shouldReduceMotion ? null : src || null;
+
     React.useEffect(() => {
         const video = videoRef.current;
-        if (!(video && src && !hasFailed)) {
+        if (!video || playbackSrc === null) {
             return;
         }
         video.play().catch((error: unknown) => {
             log.debug("Failed to autoplay favorites preview", { error });
         });
-    }, [hasFailed, src]);
+    }, [playbackSrc]);
 
-    if (!src || hasFailed || shouldReduceMotion) {
+    if (playbackSrc === null) {
         return null;
     }
 
@@ -3084,14 +3088,14 @@ function CollectionsListFavoritesItemPreviewVideo({
             aria-hidden
             className="pointer-events-none absolute inset-0 size-full object-contain"
             draggable="false"
-            key={src}
+            key={playbackSrc}
             loop
             muted
             onError={handleError}
             playsInline
             preload="auto"
             ref={videoRef}
-            src={src}
+            src={playbackSrc}
         />
     );
 }
@@ -3260,6 +3264,7 @@ function CollectionsListCombobox({
     render,
     ...props
 }: React.ComponentProps<typeof ComboboxTrigger>) {
+    const controlKey = useSystemControlKey();
     const { collections } = useCollectionsContext();
     const {
         setIsCollectionsListOpen,
@@ -3361,7 +3366,11 @@ function CollectionsListCombobox({
                         <Button
                             aria-label="Sort and organize collections"
                             size="icon-xs"
-                            title={`Sort and organize collections (${getSystemControlKey()}F)`}
+                            title={
+                                controlKey
+                                    ? `Sort and organize collections (${controlKey}F)`
+                                    : "Sort and organize collections"
+                            }
                             variant="ghost"
                         />
                     )
@@ -3380,7 +3389,7 @@ function CollectionsListCombobox({
                             <CmdKbd />F
                         </Kbd>
                     }
-                    placeholder="Filter or search…"
+                    placeholder="Search or filter…"
                 />
                 <ComboboxEmpty>No matching options</ComboboxEmpty>
                 <ComboboxList>
@@ -3442,6 +3451,7 @@ function CollectionsListCreateButton({
     onClick: onClickProp,
     ...props
 }: React.ComponentProps<typeof Button>) {
+    const controlKey = useSystemControlKey();
     const { openCreateDialog } = useCollectionsListActionsContext();
 
     const onClick = useStableCallback(onClickProp);
@@ -3458,7 +3468,11 @@ function CollectionsListCreateButton({
             aria-label="Create collection"
             onClick={handleClick}
             size="icon-xs"
-            title={`Create a new collection (${getSystemControlKey()}N)`}
+            title={
+                controlKey
+                    ? `Create a new collection (${controlKey}N)`
+                    : "Create a new collection"
+            }
             variant="ghost"
         >
             <PlusIcon
@@ -3907,9 +3921,9 @@ function CollectionsListItemLabel() {
                     {collection.name}
                 </HighlightMark>
             </span>
-            {isSelected || collection.sources.length === 0 ? null : (
+            {isSelected || collection.hosts.length === 0 ? null : (
                 <span className="text-muted-foreground invisible max-w-full flex-1 truncate py-px text-[11px] opacity-80 group-hover:visible group-focus-visible:visible">
-                    {collection.sources.map(getSourceLabel).join(", ")}
+                    {collection.hosts.map(getHostLabel).join(", ")}
                 </span>
             )}
         </div>
@@ -4424,13 +4438,13 @@ function CollectionsListItemExportSubmenu() {
 
 interface ItemCollectionsComboboxProps
     extends React.ComponentProps<typeof ComboboxTrigger> {
-    items: LibraryItemWithCollections[];
+    items: ArtifactWithCollections[];
     onOpenChange?: (open: boolean) => void;
     onUpdateItemsCollections?: (input: {
         itemIds: string[];
         nextSharedCollectionIds: string[];
         previousSharedCollectionIds: string[];
-    }) => Promise<LibraryItemsCollectionsUpdateResult>;
+    }) => Promise<ArtifactsCollectionsUpdateResult>;
     open?: boolean;
     triggerAriaLabel?: string;
 }
@@ -4466,7 +4480,7 @@ export function ItemCollectionsCombobox({
 
     const updateSingleItemCollections = useStableCallback(
         async (itemId: string, nextIds: string[]) => {
-            let result: LibraryItemCollectionsUpdateResult;
+            let result: ArtifactCollectionsUpdateResult;
             try {
                 result = await onUpdateItemCollections(itemId, nextIds);
             } catch (error) {
@@ -4494,7 +4508,7 @@ export function ItemCollectionsCombobox({
                 return;
             }
             const itemIds = items.map((item) => item.id);
-            let result: LibraryItemsCollectionsUpdateResult;
+            let result: ArtifactsCollectionsUpdateResult;
             try {
                 result = await onUpdateItemsCollections({
                     itemIds,

@@ -6,20 +6,8 @@ const MCP_TOKEN_TTL_MS = MCP_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000;
 /** Real tokens are a few hundred chars; anything larger is a hostile input. */
 const MCP_TOKEN_MAX_LENGTH = 4096;
 
-/**
- * MCP scopes map onto tool capabilities. Tokens carry one or both; the route
- * checks the relevant scope before executing mutating tools. Adding
- * `library:read-only` would model an audit/summary agent that cannot write.
- */
 export const MCP_SCOPES = ["library:read", "library:write"] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
-
-/**
- * Tokens issued before the scope segment existed decode as full access so
- * existing clients keep working. New tokens declare their scopes at the mint
- * site instead of inheriting a full-access default.
- */
-const LEGACY_DEFAULT_SCOPES: McpScope[] = ["library:read", "library:write"];
 
 function requireSecret(): string {
     const secret = process.env.BETTER_AUTH_SECRET;
@@ -54,27 +42,17 @@ function encodePayload(
     expiresAt: number,
     scopes: McpScope[]
 ): string {
-    // Dot-separated so the existing base64 wrap carries it verbatim. An
-    // explicitly empty scope list encodes as a trailing `.` and decodes back
-    // to empty (no access); only payloads with no fourth segment at all
-    // decode as legacy full access. See `decodePayload`.
     return `${userId}.${issuedAt}.${expiresAt}.${scopes.join("+")}`;
 }
 
 function decodePayload(payload: string): TokenPayload | null {
     const parts = payload.split(".");
-    if (parts.length < 3) {
+    if (parts.length < 4) {
         return null;
     }
-    // Right-anchored parse: the numeric tail fixes field positions even if a
-    // future userId format contains dots. A dotted legacy payload without a
-    // scope segment misparses the tail as non-numeric and fails closed below.
-    const hasScopeSegment = parts.length > 3;
-    const userId = hasScopeSegment ? parts.slice(0, -3).join(".") : parts[0];
-    const issuedAtRaw = hasScopeSegment ? parts.at(-3) : parts[1];
-    const expiresAtRaw = hasScopeSegment ? parts.at(-2) : parts[2];
-    const scopesRaw = hasScopeSegment ? parts.at(-1) : undefined;
-    if (!(userId && issuedAtRaw && expiresAtRaw)) {
+    const userId = parts.slice(0, -3).join(".");
+    const [issuedAtRaw, expiresAtRaw, scopesRaw] = parts.slice(-3);
+    if (!(userId && issuedAtRaw && expiresAtRaw && scopesRaw)) {
         return null;
     }
     const issuedAt = Number(issuedAtRaw);
@@ -82,11 +60,8 @@ function decodePayload(payload: string): TokenPayload | null {
     if (!(Number.isFinite(issuedAt) && Number.isFinite(expiresAt))) {
         return null;
     }
-    const scopes: McpScope[] =
-        scopesRaw === undefined
-            ? LEGACY_DEFAULT_SCOPES
-            : normalizeScopes(scopesRaw.split("+"));
-    return { expiresAt, issuedAt, scopes, userId };
+    const scopes = normalizeScopes(scopesRaw.split("+"));
+    return scopes.length > 0 ? { expiresAt, issuedAt, scopes, userId } : null;
 }
 
 function normalizeScopes(values: readonly string[]): McpScope[] {

@@ -6,7 +6,8 @@ import { normalizeWhitespace, truncateText } from "@/lib/common/string";
 import { prisma } from "@/prisma";
 import type { Prisma } from "@/prisma/client/client";
 import { AutomationRunStatus, ChatMessageRole } from "@/prisma/client/enums";
-import { type ThreadAttachment, ThreadAttachmentsSchema } from "./attachments";
+import type { ThreadAttachment } from "./attachments";
+import { ThreadAttachmentsSchema } from "./attachments";
 import {
     THREAD_LIST_MAX_ITEMS,
     THREAD_STANDALONE_MARKDOWN_MAX_LENGTH,
@@ -15,7 +16,8 @@ import {
     THREAD_TURN_LEASE_DURATION_MS,
 } from "./constants";
 import { ThreadError } from "./error";
-import { parseThreadSources, type ThreadSource } from "./sources";
+import type { ThreadSource } from "./sources";
+import { parseThreadSources } from "./sources";
 
 const log = createLogger("threads:service");
 

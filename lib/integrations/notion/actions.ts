@@ -21,7 +21,7 @@ import {
 const log = createLogger("integrations:notion:actions");
 
 const NOTION_PROVIDER_ID = "notion";
-const NOTE_CONTENT_HTML_MAX_LENGTH = 100_000;
+const NOTE_CONTENT_MARKDOWN_MAX_LENGTH = 100_000;
 const NOTE_TITLE_MAX_LENGTH = 120;
 
 const SendCollectionToNotionInputSchema = z.object({
@@ -29,7 +29,7 @@ const SendCollectionToNotionInputSchema = z.object({
 });
 
 const SendNoteToNotionInputSchema = z.object({
-    contentHtml: z.string().max(NOTE_CONTENT_HTML_MAX_LENGTH),
+    contentMarkdown: z.string().max(NOTE_CONTENT_MARKDOWN_MAX_LENGTH),
     title: z.string().trim().min(1).max(NOTE_TITLE_MAX_LENGTH),
 });
 
@@ -72,7 +72,7 @@ export async function sendCollectionToNotion(input: {
 }
 
 export async function sendNoteToNotion(input: {
-    contentHtml: string;
+    contentMarkdown: string;
     title: string;
 }): Promise<NotionSendResult> {
     const parsed = SendNoteToNotionInputSchema.safeParse(input);
@@ -89,7 +89,7 @@ export async function sendNoteToNotion(input: {
     return await sendToNotion(async ({ accessToken, userId }) =>
         sendNoteToNotionService({
             accessToken,
-            contentHtml: parsed.data.contentHtml,
+            contentMarkdown: parsed.data.contentMarkdown,
             title: parsed.data.title,
             userId,
         })

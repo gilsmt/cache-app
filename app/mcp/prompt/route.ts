@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { requireRouteUserId } from "@/lib/auth/session";
-import { MCP_SCOPES, type McpScope } from "@/lib/mcp/auth";
+import type { McpScope } from "@/lib/mcp/auth";
+import { MCP_SCOPES } from "@/lib/mcp/auth";
 import { generateMcpSetupPrompt, rotateMcpTokens } from "@/lib/mcp/service";
 
 const PRIVATE_RESPONSE_HEADERS = {

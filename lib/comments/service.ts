@@ -1,43 +1,35 @@
 import "server-only";
-
-import type { LibraryItemWithCollections } from "@/lib/collections/utils";
+import type { ArtifactWithCollections } from "@/lib/artifacts/service";
 import {
-    LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-    toLibraryItemWithCollections,
-} from "@/lib/collections/utils";
+    ARTIFACT_COLLECTIONS_INCLUDE,
+    toArtifactWithCollections,
+} from "@/lib/artifacts/service";
+
 import { SORT_DESC } from "@/lib/common/constants";
 import { prisma } from "@/prisma";
 import { CommentError } from "./error";
-import { COMMENT_TEXT_MAX_LENGTH, normalizeCommentText } from "./utils";
+import { COMMENT_TEXT_MAX_LENGTH } from "./utils";
 
 export interface ItemCommentWithItem {
     contentText: string;
     createdAt: Date;
     id: string;
-    item: LibraryItemWithCollections;
+    item: ArtifactWithCollections;
     updatedAt: Date;
 }
 
-/**
- * Returns null when the item has no comment or the comment does not belong
- * to the user.
- */
-export async function getCommentForItem({
+export function listArtifactComments({
     itemId,
     userId,
 }: {
     itemId: string;
     userId: string;
-}): Promise<{ contentText: string } | null> {
-    const comment = await prisma.comment.findUnique({
-        where: { libraryItemId: itemId },
+}) {
+    return prisma.comment.findMany({
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: { contentText: true, id: true },
+        where: { ...getActiveCommentsWhere(userId), artifactId: itemId },
     });
-
-    if (!comment || comment.userId !== userId) {
-        return null;
-    }
-
-    return { contentText: comment.contentText };
 }
 
 export async function listCommentsForUser({
@@ -47,8 +39,8 @@ export async function listCommentsForUser({
 }): Promise<ItemCommentWithItem[]> {
     const rows = await prisma.comment.findMany({
         include: {
-            libraryItem: {
-                include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
+            artifact: {
+                include: ARTIFACT_COLLECTIONS_INCLUDE,
             },
         },
         orderBy: [{ updatedAt: SORT_DESC }, { id: SORT_DESC }],
@@ -59,7 +51,7 @@ export async function listCommentsForUser({
         contentText: row.contentText,
         createdAt: row.createdAt,
         id: row.id,
-        item: toLibraryItemWithCollections(row.libraryItem),
+        item: toArtifactWithCollections(row.artifact),
         updatedAt: row.updatedAt,
     }));
 }
@@ -72,31 +64,29 @@ export function countCommentsForUser({
     return prisma.comment.count({ where: getActiveCommentsWhere(userId) });
 }
 
-/**
- * Empty (or whitespace-only) drafts delete the row so "no comment" has one
- * legal state.
- */
-export async function saveCommentForItem({
+export function saveArtifactComment({
+    commentId,
     contentText,
     itemId,
     userId,
 }: {
-    contentText: string;
+    commentId?: string;
+    contentText: string | null;
     itemId: string;
     userId: string;
-}): Promise<void> {
-    const normalized = normalizeCommentText(contentText);
+}) {
+    const normalized = contentText?.trim() ?? null;
 
     if (normalized !== null && normalized.length > COMMENT_TEXT_MAX_LENGTH) {
         throw new CommentError({
             code: "too_long",
             message: `Comments must be ${COMMENT_TEXT_MAX_LENGTH} characters or fewer.`,
-            operation: "saveCommentForItem",
+            operation: "saveArtifactComment",
         });
     }
 
-    await prisma.$transaction(async (tx) => {
-        const item = await tx.libraryItem.findFirst({
+    return prisma.$transaction(async (tx) => {
+        const item = await tx.artifact.findFirst({
             select: { id: true },
             where: { deletedAt: null, id: itemId, userId },
         });
@@ -105,32 +95,49 @@ export async function saveCommentForItem({
             throw new CommentError({
                 code: "not_found",
                 message: "We couldn't find that saved item.",
-                operation: "saveCommentForItem",
+                operation: "saveArtifactComment",
             });
         }
 
-        if (normalized === null) {
-            await tx.comment.deleteMany({
-                where: { libraryItemId: itemId, userId },
+        if (commentId === undefined && normalized !== null) {
+            return tx.comment.create({
+                data: { artifactId: itemId, contentText: normalized, userId },
+                select: { contentText: true, id: true },
             });
-            return;
         }
 
-        await tx.comment.upsert({
-            create: {
-                contentText: normalized,
-                libraryItemId: itemId,
-                userId,
-            },
-            update: { contentText: normalized },
-            where: { libraryItemId: itemId },
-        });
+        if (commentId === undefined) {
+            return null;
+        }
+
+        const where = {
+            ...getActiveCommentsWhere(userId),
+            artifactId: itemId,
+            id: commentId,
+        };
+        const result =
+            normalized === null
+                ? await tx.comment.deleteMany({ where })
+                : await tx.comment.updateMany({
+                      data: { contentText: normalized },
+                      where,
+                  });
+        if (result.count === 0) {
+            throw new CommentError({
+                code: "not_found",
+                message: "We couldn't find that comment.",
+                operation: "saveArtifactComment",
+            });
+        }
+        return normalized === null
+            ? null
+            : { contentText: normalized, id: commentId };
     });
 }
 
 function getActiveCommentsWhere(userId: string) {
     return {
-        libraryItem: { deletedAt: null, userId },
+        artifact: { deletedAt: null, userId },
         userId,
     };
 }

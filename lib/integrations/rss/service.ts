@@ -2,16 +2,15 @@ import "server-only";
 
 import { mapConcurrent } from "@/lib/common/array";
 import {
-    ITEM_KIND_BOOKMARK,
+    ITEM_KIND_LINK,
     PRISMA_UNIQUE_CONSTRAINT_ERROR,
 } from "@/lib/common/constants";
 import { getErrorMessage } from "@/lib/common/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { tryParseUrl } from "@/lib/common/url";
-import { upsertLibraryItemImports } from "@/lib/integrations/import";
+import { importArtifactLinks } from "@/lib/integrations/import";
 import { prisma } from "@/prisma";
 import { Prisma } from "@/prisma/client/client";
-import { LibraryItemSource } from "@/prisma/client/enums";
 import { RssFeedError } from "./error";
 import type { ParsedFeed } from "./parser";
 import { parseFeed } from "./parser";
@@ -121,38 +120,32 @@ async function fetchAndImportFeed(
 
     const items: Array<{
         caption: string | null;
-        externalId: string;
-        kind: "bookmark";
+        kind: "link";
         postedAt: Date | null;
-        scrapedAt: Date;
         sourceMetadata: Prisma.InputJsonObject;
         url: string;
     }> = [];
 
     for (const item of parsed.items) {
-        const guid = item.guid ?? item.link;
-        if (!guid) {
+        if (!item.link) {
             continue;
         }
 
         items.push({
             caption: item.title ?? null,
-            externalId: guid,
-            kind: ITEM_KIND_BOOKMARK,
+            kind: ITEM_KIND_LINK,
             postedAt: item.isoDate ? new Date(item.isoDate) : null,
-            scrapedAt: now,
             sourceMetadata: {
                 author: item.creator ?? null,
                 categories: item.categories ?? [],
             } satisfies Prisma.InputJsonObject,
-            url: item.link ?? "",
+            url: item.link,
         });
     }
 
     if (items.length > 0) {
-        const result = await upsertLibraryItemImports({
+        const result = await importArtifactLinks({
             items,
-            source: LibraryItemSource.rss_feed,
             userId,
         });
 
@@ -160,10 +153,10 @@ async function fetchAndImportFeed(
 
         log.info("Feed fetched and imported", {
             feedId: feed.id,
-            importedCount: result.upsertedCount,
+            importedCount: result.importedCount,
         });
 
-        return { importedCount: result.upsertedCount };
+        return { importedCount: result.importedCount };
     }
 
     await updateFeedAfterFetch({ feed, now, parsed });

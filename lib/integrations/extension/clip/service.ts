@@ -1,27 +1,20 @@
 import "server-only";
 
+import { ArtifactError } from "@/lib/artifacts/error";
+import { saveLink } from "@/lib/artifacts/service";
 import { LibraryCollectionError } from "@/lib/collections/error";
 import {
     createCollection,
     listCollections,
-    updateLibraryItemCollections,
+    updateArtifactCollections,
 } from "@/lib/collections/service";
-import {
-    COLLECTION_VALIDATION_MESSAGES,
-    type LibraryCollectionSummary,
-} from "@/lib/collections/utils";
+import type { LibraryCollectionSummary } from "@/lib/collections/utils";
+import { COLLECTION_VALIDATION_MESSAGES } from "@/lib/collections/utils";
 import { unique } from "@/lib/common/array";
-import { DEFAULT_BROWSER_PROFILE_ID } from "@/lib/common/constants";
-import { canonicalBookmarkUrl, parseStandaloneUrl } from "@/lib/common/url";
-import { upsertLibraryItemImports } from "@/lib/integrations/import";
 import { prisma } from "@/prisma";
 import type { CollectionPriority } from "@/prisma/client/enums";
-import { LibraryItemSource } from "@/prisma/client/enums";
 import { ExtensionClipError } from "./error";
-import {
-    type ExtensionClipBodySchema,
-    extensionClipExternalId,
-} from "./schema";
+import type { ExtensionClipBodySchema } from "./schema";
 
 export interface ExtensionCollectionDto {
     id: string;
@@ -109,79 +102,14 @@ export async function clipPageFromExtension(args: {
     userId: string;
 }): Promise<ExtensionClipResult> {
     const collectionIds = unique(args.body.collectionIds);
-    const validatedUrl = parseStandaloneUrl(args.body.url);
-    if (!validatedUrl) {
-        throw new ExtensionClipError({
-            code: "invalid_url",
-            message: "Enter a valid http(s) URL to clip.",
-            operation: "clipPageFromExtension",
-        });
-    }
-
-    const canonical = canonicalBookmarkUrl(validatedUrl.href);
-    if (!canonical) {
-        throw new ExtensionClipError({
-            code: "invalid_url",
-            message: "Enter a valid http(s) URL to clip.",
-            operation: "clipPageFromExtension",
-        });
-    }
-
-    const externalId = extensionClipExternalId(canonical);
-    const existing = await prisma.libraryItem.findFirst({
-        select: { id: true },
-        where: {
-            browserProfileId: DEFAULT_BROWSER_PROFILE_ID,
-            deletedAt: null,
-            externalId,
-            source: LibraryItemSource.extension_clip,
-            userId: args.userId,
-        },
-    });
-
-    const upsertResult = await upsertLibraryItemImports({
-        items: [
-            {
-                browserProfileId: DEFAULT_BROWSER_PROFILE_ID,
-                caption: args.body.caption?.trim() || null,
-                externalId,
-                url: validatedUrl.href,
-            },
-        ],
-        shouldAddToSmartCollections: () => false,
-        source: LibraryItemSource.extension_clip,
-        userId: args.userId,
-    });
-
-    if (upsertResult.upsertedCount + upsertResult.unchangedCount === 0) {
-        throw new ExtensionClipError({
-            code: "upsert_failed",
-            message: "We couldn't save that page right now.",
-            operation: "clipPageFromExtension",
-        });
-    }
-
-    const item = await prisma.libraryItem.findFirst({
-        select: { id: true },
-        where: {
-            browserProfileId: DEFAULT_BROWSER_PROFILE_ID,
-            deletedAt: null,
-            externalId,
-            source: LibraryItemSource.extension_clip,
-            userId: args.userId,
-        },
-    });
-
-    if (!item) {
-        throw new ExtensionClipError({
-            code: "upsert_failed",
-            message: "We couldn't save that page right now.",
-            operation: "clipPageFromExtension",
-        });
-    }
-
     try {
-        const membership = await updateLibraryItemCollections({
+        const { created, item } = await saveLink({
+            caption: args.body.caption,
+            updateExistingCaption: false,
+            url: args.body.url,
+            userId: args.userId,
+        });
+        const membership = await updateArtifactCollections({
             collectionIds,
             itemId: item.id,
             mode: "add",
@@ -194,14 +122,25 @@ export async function clipPageFromExtension(args: {
 
         return {
             collectionIds: appliedIds,
-            created: existing === null,
+            created,
             itemId: item.id,
             smartCollectionItemIds:
-                collectionIds.length === 0 && existing === null
-                    ? [item.id]
-                    : [],
+                collectionIds.length === 0 && created ? [item.id] : [],
         };
     } catch (error) {
+        if (ArtifactError.isInstance(error)) {
+            throw new ExtensionClipError(
+                {
+                    code:
+                        error.data.code === "link_trashed"
+                            ? "link_trashed"
+                            : "invalid_url",
+                    message: error.data.message,
+                    operation: "clipPageFromExtension",
+                },
+                { cause: error }
+            );
+        }
         if (
             LibraryCollectionError.isInstance(error) &&
             error.data.code === "not_found"

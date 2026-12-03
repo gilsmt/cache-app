@@ -1,22 +1,15 @@
 import "server-only";
 
 import type { ArcjetNextRequest } from "@arcjet/next";
-import {
-    isStepCount,
-    type LanguageModel,
-    ToolLoopAgent,
-    type ToolSet,
-} from "ai";
+import type { LanguageModel, ToolSet } from "ai";
+import { isStepCount, ToolLoopAgent } from "ai";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { normalizeGeneratedMarkdown } from "../formatter/markdown";
 import type { AgentViewPage, AssistantComposerPatch } from "../tool/composer";
 import { EmptyGenerationOutputError } from "./error";
 import { getFinalStepSystem } from "./final-step";
-import {
-    type GenerationUsage,
-    type RawGenerationUsage,
-    runGeneration,
-} from "./generate";
+import type { GenerationUsage, RawGenerationUsage } from "./generate";
+import { runGeneration } from "./generate";
 import { protectGenAiRequest } from "./quotas";
 import { estimateTokensUsage } from "./usage";
 
@@ -27,6 +20,7 @@ export type AutomationAgentSource =
     | { title?: string; type: "web"; url: string };
 
 export interface AgentRunState {
+    changedArtifactIds: Set<string>;
     operationSummaries: string[];
     operations: AssistantComposerPatch[];
     sources: AutomationAgentSource[];
@@ -35,6 +29,7 @@ export interface AgentRunState {
 
 export function createAgentRunState(): AgentRunState {
     return {
+        changedArtifactIds: new Set(),
         operationSummaries: [],
         operations: [],
         sources: [],
@@ -85,13 +80,14 @@ interface AgentRunResult {
 export async function runAgent<Input>(args: {
     agent: AgentDefinition<Input>;
     input: Input;
+    state?: AgentRunState;
     request: ArcjetNextRequest;
     userId: string;
 }): Promise<AgentRunResult> {
     const { agent, input, userId } = args;
     const { instructions } = agent;
     const userMessage = agent.userMessage(input);
-    const state = createAgentRunState();
+    const state = args.state ?? createAgentRunState();
 
     await protectGenAiRequest({
         feature: agent.feature,

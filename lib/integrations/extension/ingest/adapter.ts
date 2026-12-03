@@ -13,7 +13,6 @@ import {
     isChromeExtensionOrigin,
     isTrustedCacheWebOrigin,
 } from "@/lib/common/security/origins";
-import { IntegrationImportConflictError } from "@/lib/integrations/error";
 import { resolveExtensionIngestUserId } from "./service";
 
 const log = createLogger("extension:ingest");
@@ -66,12 +65,19 @@ function corsHeadersForOrigin(
  * The extension posts saved items with an `Authorization: Bearer` header,
  * so the ingest endpoints are not credentialed.
  */
-export function extensionIngestCorsHeaders(request: Request): HeadersInit {
+function extensionIngestCorsHeaders(request: Request): HeadersInit {
     return corsHeadersForOrigin(
         INGEST_CORS_HEADERS,
         trustedOriginForRequest(request, { allowChromeExtensionOrigin: true }),
         { allowCredentials: false }
     );
+}
+
+export function extensionIngestPreflight(request: Request): Response {
+    return new Response(null, {
+        headers: extensionIngestCorsHeaders(request),
+        status: 204,
+    });
 }
 
 /**
@@ -122,6 +128,37 @@ export async function authenticateExtensionIngest(
     return { cors, userId };
 }
 
+export async function parseExtensionIngestRequest<TBody>(
+    request: Request,
+    bodySchema: z.ZodType<TBody>
+): Promise<{ body: TBody; cors: HeadersInit; userId: string } | Response> {
+    const authResult = await authenticateExtensionIngest(request);
+    if (authResult instanceof Response) {
+        return authResult;
+    }
+    const { cors, userId } = authResult;
+
+    let json: unknown;
+    try {
+        json = await request.json();
+    } catch {
+        return Response.json(
+            { error: "Invalid JSON" },
+            { headers: cors, status: 400 }
+        );
+    }
+
+    const parsed = bodySchema.safeParse(json);
+    if (!parsed.success) {
+        return Response.json(
+            { error: z.treeifyError(parsed.error) },
+            { headers: cors, status: 400 }
+        );
+    }
+
+    return { body: parsed.data, cors, userId };
+}
+
 interface ExtensionIngestImportResult {
     smartCollectionItemIds: string[];
 }
@@ -151,35 +188,17 @@ export async function runExtensionIngestImport<
     request: Request,
     config: ExtensionIngestImportConfig<TBody, TImportResult>
 ): Promise<Response> {
-    const authResult = await authenticateExtensionIngest(request);
-    if (authResult instanceof Response) {
-        return authResult;
+    const parsed = await parseExtensionIngestRequest(
+        request,
+        config.bodySchema
+    );
+    if (parsed instanceof Response) {
+        return parsed;
     }
-    const { cors, userId } = authResult;
-
-    let json: unknown;
-    try {
-        json = await request.json();
-    } catch {
-        return Response.json(
-            { error: "Invalid JSON" },
-            { headers: cors, status: 400 }
-        );
-    }
-
-    const parsed = config.bodySchema.safeParse(json);
-    if (!parsed.success) {
-        return Response.json(
-            { error: z.treeifyError(parsed.error) },
-            { headers: cors, status: 400 }
-        );
-    }
+    const { body, cors, userId } = parsed;
 
     try {
-        const result = await config.importFn({
-            body: parsed.data,
-            userId,
-        });
+        const result = await config.importFn({ body, userId });
         const { smartCollectionItemIds, ...response } = result;
         config.onSmartCollectionItemIds(userId, smartCollectionItemIds);
 
@@ -187,18 +206,12 @@ export async function runExtensionIngestImport<
             {
                 ok: true,
                 ...(config.response
-                    ? config.response({ body: parsed.data, result: response })
+                    ? config.response({ body, result: response })
                     : response),
             },
             { headers: cors }
         );
     } catch (error) {
-        if (IntegrationImportConflictError.isInstance(error)) {
-            return Response.json(
-                { error: error.message },
-                { headers: cors, status: 409 }
-            );
-        }
         log.error("Extension ingest import failed", {
             error,
             userId,

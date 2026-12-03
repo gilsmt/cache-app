@@ -39,11 +39,6 @@ export const IntegrationApiError = TaggedError.create(
 );
 export type IntegrationApiError = InstanceType<typeof IntegrationApiError>;
 
-export const IntegrationImportConflictError = TaggedError.create(
-    "IntegrationImportConflictError",
-    IntegrationErrorData
-);
-
 export const IntegrationUserError = TaggedError.create(
     "IntegrationUserError",
     IntegrationErrorData.extend({

@@ -8,23 +8,25 @@ import type { GenerationUsage } from "@/lib/session/ai/generate";
 import { createThreadForAutomationRun } from "@/lib/session/threads/service";
 import { prisma } from "@/prisma";
 import type { Prisma } from "@/prisma/client/client";
+import type {
+    AutomationCadence,
+    AutomationTemplateKey,
+} from "@/prisma/client/enums";
 import {
-    type AutomationCadence,
     AutomationPayloadScope,
     AutomationRunStatus,
     AutomationStatus,
-    type AutomationTemplateKey,
 } from "@/prisma/client/enums";
+import type { AutomationTemplate } from "./constants";
 import {
     AUTOMATION_DUE_BATCH_LIMIT,
     AUTOMATION_LEASE_DURATION_MS,
     AUTOMATION_RUNNING_TIMEOUT_MS,
     AUTOMATION_TEMPLATES,
-    type AutomationTemplate,
 } from "./constants";
 import { createAutomationError } from "./error";
+import type { AutomationScheduleInput } from "./schedule";
 import {
-    type AutomationScheduleInput,
     buildScheduleSnapshot,
     computeNextRunAtUtc,
     validateAutomationSchedule,
@@ -37,6 +39,28 @@ type AutomationRunClaimResult =
     | { leaseId: string; status: "claimed" }
     | { status: "skipped" }
     | null;
+
+interface AutomationRunOutcome {
+    errorCode?: string;
+    errorMessage?: string;
+    sources?: Prisma.InputJsonValue;
+    status:
+        | typeof AutomationRunStatus.succeeded
+        | typeof AutomationRunStatus.failed;
+    summaryMarkdown?: string;
+    usage?: GenerationUsage;
+}
+
+type AutomationRunCompletion =
+    | {
+          expectedStatus: typeof AutomationRunStatus.starting;
+          runId: string;
+      }
+    | {
+          expectedStatus: typeof AutomationRunStatus.running;
+          outcome: AutomationRunOutcome;
+          runId: string;
+      };
 
 const AUTOMATION_SELECT = {
     activatedAtUtc: true,
@@ -719,56 +743,9 @@ export async function attachWorkflowRunId(args: {
 }
 
 export async function markAutomationRunStartFailed(args: { runId: string }) {
-    const now = new Date();
-
-    await prisma.$transaction(async (tx) => {
-        const run = await tx.automationRun.findUnique({
-            select: {
-                automationId: true,
-                status: true,
-                userId: true,
-            },
-            where: {
-                id: args.runId,
-            },
-        });
-        if (!run || run.status !== AutomationRunStatus.starting) {
-            return;
-        }
-
-        const failed = await tx.automationRun.updateMany({
-            data: {
-                errorCode: "workflow_start_failed",
-                errorMessage: "This automation run could not be started.",
-                finishedAt: now,
-                leaseExpiresAt: null,
-                leaseId: null,
-                status: AutomationRunStatus.failed,
-            },
-            where: {
-                id: args.runId,
-                status: AutomationRunStatus.starting,
-            },
-        });
-        if (failed.count !== 1) {
-            return;
-        }
-
-        await tx.automation.update({
-            data: {
-                lastFailureCode: "workflow_start_failed",
-                lastRunAtUtc: now,
-            },
-            where: {
-                id: run.automationId,
-            },
-        });
-
-        await createThreadForAutomationRun({
-            runId: args.runId,
-            tx,
-            userId: run.userId,
-        });
+    await completeAutomationRun({
+        expectedStatus: AutomationRunStatus.starting,
+        runId: args.runId,
     });
 }
 
@@ -878,73 +855,67 @@ export async function markAutomationRunRunning(args: {
     };
 }
 
-export async function finishAutomationRun(args: {
-    errorCode?: string;
-    errorMessage?: string;
-    runId: string;
-    sources?: Prisma.InputJsonValue;
-    status:
-        | typeof AutomationRunStatus.succeeded
-        | typeof AutomationRunStatus.failed;
-    summaryMarkdown?: string;
-    usage?: GenerationUsage;
-}) {
+export async function finishAutomationRun(
+    args: AutomationRunOutcome & { runId: string }
+) {
     "use step";
 
+    const { runId, ...outcome } = args;
+    await completeAutomationRun({
+        expectedStatus: AutomationRunStatus.running,
+        outcome,
+        runId,
+    });
+}
+
+async function completeAutomationRun(completion: AutomationRunCompletion) {
+    const { expectedStatus, runId } = completion;
     const now = new Date();
+    const outcome: AutomationRunOutcome =
+        expectedStatus === AutomationRunStatus.starting
+            ? {
+                  errorCode: "workflow_start_failed",
+                  errorMessage: "This automation run could not be started.",
+                  status: AutomationRunStatus.failed,
+              }
+            : completion.outcome;
 
     await prisma.$transaction(async (tx) => {
-        const run = await tx.automationRun.findUnique({
-            select: {
-                automationId: true,
-                status: true,
-                userId: true,
-            },
-            where: {
-                id: args.runId,
-            },
-        });
-        if (!run || run.status !== AutomationRunStatus.running) {
-            return;
-        }
-
-        const finished = await tx.automationRun.updateMany({
+        const [run] = await tx.automationRun.updateManyAndReturn({
             data: {
-                errorCode: args.errorCode,
-                errorMessage: args.errorMessage,
+                errorCode: outcome.errorCode,
+                errorMessage: outcome.errorMessage,
                 finishedAt: now,
                 leaseExpiresAt: null,
                 leaseId: null,
-                sources: args.sources,
-                status: args.status,
-                summaryMarkdown: args.summaryMarkdown,
-                usage: args.usage
+                sources: outcome.sources,
+                status: outcome.status,
+                summaryMarkdown: outcome.summaryMarkdown,
+                usage: outcome.usage
                     ? {
-                          cachedInputTokens: args.usage.cachedInputTokens,
-                          inputTokens: args.usage.inputTokens,
-                          outputTokens: args.usage.outputTokens,
-                          totalTokens: args.usage.totalTokens,
+                          cachedInputTokens: outcome.usage.cachedInputTokens,
+                          inputTokens: outcome.usage.inputTokens,
+                          outputTokens: outcome.usage.outputTokens,
+                          totalTokens: outcome.usage.totalTokens,
                       }
                     : undefined,
             },
-            where: {
-                id: args.runId,
-                status: AutomationRunStatus.running,
-            },
+            select: { automationId: true, userId: true },
+            where: { id: runId, status: expectedStatus },
         });
-        if (finished.count !== 1) {
+        if (!run) {
             return;
         }
 
         await tx.automation.update({
             data: {
                 lastFailureCode:
-                    args.status === AutomationRunStatus.failed
-                        ? (args.errorCode ?? "run_failed")
+                    outcome.status === AutomationRunStatus.failed
+                        ? (outcome.errorCode ?? "run_failed")
                         : null,
                 lastRunAtUtc: now,
                 lastSucceededAtUtc:
-                    args.status === AutomationRunStatus.succeeded
+                    outcome.status === AutomationRunStatus.succeeded
                         ? now
                         : undefined,
             },
@@ -954,7 +925,7 @@ export async function finishAutomationRun(args: {
         });
 
         await createThreadForAutomationRun({
-            runId: args.runId,
+            runId,
             tx,
             userId: run.userId,
         });

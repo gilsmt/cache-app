@@ -9,10 +9,10 @@ import { Thread } from "@/components/session/thread";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSessionUserId } from "@/lib/auth/session";
 import { ThreadError } from "@/lib/session/threads/error";
+import type { ThreadDetail } from "@/lib/session/threads/service";
 import {
     getThread,
     getThreadTitle,
-    type ThreadDetail,
     toUIMessages,
 } from "@/lib/session/threads/service";
 

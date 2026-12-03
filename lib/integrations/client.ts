@@ -16,9 +16,9 @@ import type {
     GooglePhotosPickerSyncBehavior,
     OAuthLinkConnectBehavior,
     RouteSyncBehavior,
-    SocialSignInConnectBehavior,
 } from "@/lib/integrations/registry";
 import { SYNC_NOTICE_MESSAGES } from "@/lib/integrations/registry";
+import { GOOGLE_PHOTOS_PICKER_SCOPE } from "./google-photos/shared";
 
 const CONNECTION_FLOW_ERROR_MESSAGE = "Failed to start the connection";
 
@@ -74,39 +74,21 @@ export function executeOpenBehavior(
     openExternalUrl(targetUrl);
 }
 
-/**
- * Executes the behavior for connecting an integration via OAuth or Social Sign-in.
- */
 export async function executeConnectBehavior(
-    behavior: OAuthLinkConnectBehavior | SocialSignInConnectBehavior
+    behavior: OAuthLinkConnectBehavior
 ) {
-    if (behavior.kind === "social-sign-in") {
-        const result = await authClient.signIn.social({
-            callbackURL: behavior.callbackURL,
-            errorCallbackURL: behavior.errorCallbackURL,
-            provider: behavior.provider,
-        });
-
-        if (result.error) {
-            throw new IntegrationConnectionError(
-                {
-                    cause: result.error,
-                    message:
-                        result.error.message ?? CONNECTION_FLOW_ERROR_MESSAGE,
-                    operation: "executeConnectBehavior.socialSignIn",
-                },
-                { cause: result.error }
-            );
-        }
-
-        return;
-    }
-
     const linkSocialResponse = await authClient.linkSocial({
         callbackURL: behavior.callbackURL,
         disableRedirect: true,
         errorCallbackURL: behavior.errorCallbackURL,
         provider: behavior.providerId,
+        ...(behavior.providerId === "google" && {
+            scopes: [GOOGLE_PHOTOS_PICKER_SCOPE],
+            additionalParams: {
+                access_type: "offline",
+                prompt: "select_account consent",
+            },
+        }),
     });
 
     if (linkSocialResponse.error) {
@@ -152,9 +134,6 @@ function formatSyncSuccessMessage(
 
     if (payload.truncated === true) {
         parts.push(m(SYNC_NOTICE_MESSAGES.truncated));
-    }
-    if (payload.pruneAborted === true) {
-        parts.push(m(SYNC_NOTICE_MESSAGES.pruneAborted));
     }
     if (
         behavior.failureMessage &&

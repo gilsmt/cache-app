@@ -14,9 +14,10 @@ import { ItemsStateProvider } from "@/components/session/items";
 import { ItemsList } from "@/components/session/list";
 import { SidebarPanel } from "@/components/session/sidebar";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { getLibrary } from "@/lib/artifacts/service";
 import { getSessionUserId } from "@/lib/auth/session";
 import { userHasProAccess } from "@/lib/billing/service";
-import { getLibrary, listCollections } from "@/lib/collections/service";
+import { listCollections } from "@/lib/collections/service";
 import { loadIntegrationConnectionState } from "@/lib/integrations/connection";
 import type { IntegrationId } from "@/lib/integrations/registry";
 import { listConnectedIntegrationIds } from "@/lib/integrations/registry";
@@ -34,7 +35,7 @@ export async function generateMetadata({
     return {
         ...buildPageMetadata({
             description: gt(
-                "Saved items from your connected accounts and extension imports appear below by source."
+                "Saved items from your connected accounts and extension imports appear below by host."
             ),
             locale,
             path: "/library",
@@ -57,7 +58,7 @@ export default async function LibraryPage() {
     }
 
     const [
-        { itemSources, items, lockedItemCount, totalItemCount },
+        { items, lockedItemCount, totalItemCount },
         collections,
         connectionState,
     ] = await Promise.all([
@@ -69,19 +70,18 @@ export default async function LibraryPage() {
     ]);
 
     const connectedIntegrations: Set<IntegrationId> = new Set(
-        listConnectedIntegrationIds({
-            hasRssFeeds: connectionState.hasRssFeeds,
-            libraryItemSources: itemSources.map((item) => item.source),
-            linkedProviderIds: connectionState.linkedProviderIds,
-        })
+        listConnectedIntegrationIds(connectionState)
     );
 
     return (
-        <DimensionCacheProvider>
-            <ItemsStateProvider initialItems={items} key={userId}>
+        <ItemsStateProvider initialItems={items} key={userId}>
+            <DimensionCacheProvider>
                 <CollectionsProvider initialCollections={collections}>
                     <ItemsList
-                        connectedIntegrationCount={connectedIntegrations.size}
+                        hasUsedIntegration={
+                            connectedIntegrations.size > 0 ||
+                            connectionState.hasImportedArtifacts
+                        }
                         lockedItemCount={lockedItemCount}
                         totalItemCount={totalItemCount}
                     >
@@ -97,7 +97,7 @@ export default async function LibraryPage() {
                         </SidebarPanel>
                     </ItemsList>
                 </CollectionsProvider>
-            </ItemsStateProvider>
-        </DimensionCacheProvider>
+            </DimensionCacheProvider>
+        </ItemsStateProvider>
     );
 }

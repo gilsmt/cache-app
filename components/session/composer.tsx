@@ -652,19 +652,24 @@ export function ReadAloudResponseButton({
     const { isSpeaking, isSupported, stop, toggle } = useSpeechSynthesis();
 
     const speakable = toSpeakableText(value);
-    const previousSpeakableRef = React.useRef(speakable);
+    const spokenTextRef = React.useRef<string | null>(null);
+    const activeSpeakable = isSpeaking ? speakable : null;
 
     React.useEffect(() => {
-        if (previousSpeakableRef.current === speakable) {
-            return;
-        }
-        previousSpeakableRef.current = speakable;
-        if (isSpeaking) {
+        if (
+            activeSpeakable !== null &&
+            activeSpeakable !== spokenTextRef.current
+        ) {
             stop();
         }
-    }, [isSpeaking, speakable, stop]);
+    }, [activeSpeakable, stop]);
 
-    const handleToggle = useStableCallback(() => toggle(speakable));
+    const handleToggle = useStableCallback(() => {
+        if (!isSpeaking) {
+            spokenTextRef.current = speakable;
+        }
+        toggle(speakable);
+    });
 
     const label = isSpeaking
         ? gt("Stop reading response")

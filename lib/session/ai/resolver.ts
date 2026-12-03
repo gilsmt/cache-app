@@ -2,15 +2,13 @@ import "server-only";
 
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { gateway, type LanguageModel } from "ai";
+import type { LanguageModel } from "ai";
+import { gateway } from "ai";
 import { serverEnv } from "@/env/server";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { GenAiConfigurationError } from "./error";
-import {
-    DEFAULT_REGISTERED_MODEL,
-    type ParsedRegisteredModel,
-    parseRegisteredModel,
-} from "./model";
+import type { ParsedRegisteredModel } from "./model";
+import { DEFAULT_REGISTERED_MODEL, parseRegisteredModel } from "./model";
 
 const log = createLogger("intelligence:model");
 

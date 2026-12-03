@@ -1,24 +1,23 @@
 import { getGT } from "gt-next/server";
 import type { Metadata } from "next";
-import { cacheLife, cacheTag } from "next/cache";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { DEFAULT_OG_IMAGE, DEFAULT_OG_IMAGE_ALT } from "@/app/metadata";
+import type { PublicShareGridItem } from "@/components/share/list";
 import {
     PublicShareGrid,
-    type PublicShareGridItem,
     PublicShareGridSkeleton,
 } from "@/components/share/list";
 import { BrandLogo } from "@/components/ui/brand-logo";
-import { publicCollectionShareMetadataTag } from "@/lib/collections/share/cache";
 import {
     getPublicCollectionShareById,
     getPublicCollectionShareMetadataById,
 } from "@/lib/collections/share/service";
-import { getNoteExcerpt } from "@/lib/collections/utils";
-import { FALLBACK_URL, ITEM_KIND_NOTE } from "@/lib/common/constants";
+import { FALLBACK_URL, ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
+import { normalizeAndTruncateText } from "@/lib/common/string";
 import { normalizeURL } from "@/lib/common/url";
+import { buildPreviewUrl } from "@/lib/preview/url";
 import LogoIconImage from "@/public/cache-app-icon.png";
 
 export const instant = false;
@@ -33,55 +32,36 @@ function getSharedItemTitle(
     item: {
         caption: string | null;
         kind: string;
-        noteContentText: string | null;
-        url: string;
+        contentText: string | null;
+        url: string | null;
     },
     untitledNoteLabel: string
 ): string {
-    if (item.kind === ITEM_KIND_NOTE) {
-        return getNoteExcerpt(item.noteContentText, 80) || untitledNoteLabel;
+    if (item.kind === ITEM_KIND_DOCUMENT) {
+        return (
+            normalizeAndTruncateText(item.contentText, 80) || untitledNoteLabel
+        );
     }
     const caption = item.caption?.trim();
     return caption && caption.length > 0 ? caption : normalizeURL(item.url);
 }
 
-function getSharedItemHref(item: { kind: string; url: string }): string | null {
+function getSharedItemHref(item: {
+    kind: string;
+    url: string | null;
+}): string | null {
+    if (item.kind === ITEM_KIND_DOCUMENT) {
+        return null;
+    }
     const href = normalizeURL(item.url);
-    return item.kind === ITEM_KIND_NOTE || href === FALLBACK_URL ? null : href;
-}
-
-function getSharedItemPreviewImageUrl(
-    item: { kind: string; url: string },
-    href: string | null
-): string | null {
-    if (item.kind === ITEM_KIND_NOTE || !href) {
-        return null;
-    }
-    return `/api/preview?url=${encodeURIComponent(href)}`;
-}
-
-async function getCachedShareMetadata(shareId: string) {
-    "use cache";
-    cacheLife("hours");
-    cacheTag(publicCollectionShareMetadataTag(shareId));
-
-    const collection = await getPublicCollectionShareMetadataById(shareId);
-    if (!collection) {
-        return null;
-    }
-
-    return {
-        description: collection.description,
-        name: collection.name,
-        ownerName: collection.ownerName,
-    };
+    return href === FALLBACK_URL ? null : href;
 }
 
 export async function generateMetadata(
     props: CollectionSharePageProps
 ): Promise<Metadata> {
     const { shareId } = await props.params;
-    const collection = await getCachedShareMetadata(shareId);
+    const collection = await getPublicCollectionShareMetadataById(shareId);
     const gt = await getGT();
     const title = collection
         ? gt("{collectionName} shared collection", {
@@ -151,12 +131,12 @@ async function CollectionShareBody(props: CollectionSharePageProps) {
         return {
             href,
             id: item.id,
-            kind: item.kind === "note" ? "note" : "bookmark",
+            kind: item.kind,
             noteExcerpt:
-                item.kind === "note"
-                    ? getNoteExcerpt(item.noteContentText, 320)
+                item.kind === "document"
+                    ? normalizeAndTruncateText(item.contentText, 320)
                     : null,
-            previewImageUrl: getSharedItemPreviewImageUrl(item, href),
+            previewImageUrl: href ? buildPreviewUrl(href) : null,
             title: getSharedItemTitle(item, untitledNoteLabel),
         };
     });

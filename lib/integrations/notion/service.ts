@@ -1,17 +1,15 @@
 import "server-only";
 
-import {
-    LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-    toLibraryItemWithCollections,
-} from "@/lib/collections/utils";
+import { toArtifact } from "@/lib/artifacts/service";
+import { mapMembershipRelations } from "@/lib/collections/utils";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import { getMarkdownTextMetrics } from "@/lib/common/markdown";
 import { IntegrationUserError } from "@/lib/integrations/error";
 import { createNotionMarkdownPage } from "@/lib/integrations/notion/api";
 import {
     buildNotionCollectionMarkdown,
     buildNotionNoteMarkdown,
 } from "@/lib/integrations/notion/markdown";
-import { convertNoteHtmlToMarkdown, extractNoteText } from "@/lib/notes/utils";
 import { prisma } from "@/prisma";
 
 const log = createLogger("integrations:notion");
@@ -22,12 +20,12 @@ export interface NotionSendResult {
 
 export async function sendNoteToNotion(args: {
     accessToken: string;
-    contentHtml: string;
+    contentMarkdown: string;
     title: string;
     userId: string;
 }): Promise<NotionSendResult> {
-    const text = extractNoteText(args.contentHtml);
-    if (text.length === 0) {
+    const { plainText } = getMarkdownTextMetrics(args.contentMarkdown);
+    if (plainText.length === 0) {
         throw new IntegrationUserError({
             integrationId: "notion",
             message: "Write something before sending this note to Notion.",
@@ -37,7 +35,7 @@ export async function sendNoteToNotion(args: {
     }
 
     const document = buildNotionNoteMarkdown({
-        contentMarkdown: convertNoteHtmlToMarkdown(args.contentHtml),
+        contentMarkdown: args.contentMarkdown,
         title: args.title,
     });
     const span = log.time("send-note", { userId: args.userId });
@@ -61,11 +59,9 @@ export async function sendCollectionToNotion(args: {
     const collection = await prisma.collection.findFirst({
         select: {
             description: true,
-            items: {
-                include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-                orderBy: {
-                    createdAt: "desc",
-                },
+            memberships: {
+                orderBy: { artifact: { createdAt: "desc" } },
+                select: { artifact: true },
             },
             name: true,
         },
@@ -86,7 +82,11 @@ export async function sendCollectionToNotion(args: {
 
     const document = buildNotionCollectionMarkdown({
         description: collection.description,
-        items: collection.items.map(toLibraryItemWithCollections),
+        items: mapMembershipRelations(
+            collection.memberships,
+            "artifact",
+            toArtifact
+        ),
         name: collection.name,
     });
 

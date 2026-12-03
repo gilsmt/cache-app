@@ -1,27 +1,17 @@
-import { after } from "next/server";
-import * as z from "zod";
-import { requireRouteUserId } from "@/lib/auth/session";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {
-    applyChromeBookmarkSyncEvents,
     chromeBookmarkSyncBodySchema,
-    purgeChromeBookmarksForUser,
+    importChromeBookmarks,
 } from "@/lib/integrations/chrome/service";
 import {
-    authenticateExtensionIngest,
-    extensionIngestCorsHeaders,
+    extensionIngestPreflight,
+    parseExtensionIngestRequest,
 } from "@/lib/integrations/extension/ingest/adapter";
-import { autoTagLibraryItemsByIds } from "@/lib/session/collections/engine";
+import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
 const log = createLogger("api:sync:chrome-bookmarks");
 
-const MISSING_SCHEMA_HINTS = [
-    "LibraryItemSource",
-    "chrome_bookmarks",
-    "browserProfileId",
-    "sourceAliasIds",
-    "postedAt",
-];
+const MISSING_SCHEMA_HINTS = ["postedAt"];
 
 function isMissingSchemaError(error: unknown): boolean {
     if (!(error instanceof Error)) {
@@ -30,50 +20,22 @@ function isMissingSchemaError(error: unknown): boolean {
     return MISSING_SCHEMA_HINTS.some((hint) => error.message.includes(hint));
 }
 
-export function OPTIONS(request: Request) {
-    return new Response(null, {
-        headers: extensionIngestCorsHeaders(request),
-        status: 204,
-    });
-}
+export const OPTIONS = extensionIngestPreflight;
 
 export async function POST(request: Request) {
-    const authResult = await authenticateExtensionIngest(request);
-    if (authResult instanceof Response) {
-        return authResult;
+    const parsed = await parseExtensionIngestRequest(
+        request,
+        chromeBookmarkSyncBodySchema
+    );
+    if (parsed instanceof Response) {
+        return parsed;
     }
-    const { cors, userId } = authResult;
-
-    let json: unknown;
-    try {
-        json = await request.json();
-    } catch {
-        return Response.json(
-            { error: "Invalid JSON" },
-            { headers: cors, status: 400 }
-        );
-    }
-
-    const parsed = chromeBookmarkSyncBodySchema.safeParse(json);
-    if (!parsed.success) {
-        return Response.json(
-            { error: z.treeifyError(parsed.error) },
-            { headers: cors, status: 400 }
-        );
-    }
+    const { body, cors, userId } = parsed;
 
     try {
-        const result = await applyChromeBookmarkSyncEvents(userId, parsed.data);
+        const result = await importChromeBookmarks(userId, body);
         const { smartCollectionItemIds, ...syncResult } = result;
-
-        if (smartCollectionItemIds.length > 0) {
-            after(async () => {
-                await autoTagLibraryItemsByIds({
-                    itemIds: smartCollectionItemIds,
-                    userId,
-                });
-            });
-        }
+        scheduleSmartCollections(userId, smartCollectionItemIds);
 
         return Response.json({ ok: true, ...syncResult }, { headers: cors });
     } catch (error) {
@@ -92,24 +54,6 @@ export async function POST(request: Request) {
         return Response.json(
             { error: message },
             { headers: cors, status: 500 }
-        );
-    }
-}
-
-export async function DELETE() {
-    const sessionResult = await requireRouteUserId();
-    if (sessionResult instanceof Response) {
-        return sessionResult;
-    }
-
-    try {
-        const purged = await purgeChromeBookmarksForUser(sessionResult.userId);
-        return Response.json({ ok: true, purged });
-    } catch (error) {
-        log.error("Failed to purge Chrome bookmarks", error);
-        return Response.json(
-            { error: "Could not purge Chrome bookmarks right now." },
-            { status: 500 }
         );
     }
 }

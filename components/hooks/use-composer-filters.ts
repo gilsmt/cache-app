@@ -8,17 +8,18 @@ import {
     parseAsStringEnum,
     useQueryStates,
 } from "nuqs";
+import type { ArtifactHost } from "@/lib/integrations/registry";
+import { ARTIFACT_HOSTS } from "@/lib/integrations/registry";
 import {
     DEFAULT_COLLECTION_MEMBERSHIP_FILTER,
     DEFAULT_COLUMN_COUNT_MODE,
     DEFAULT_GROUP_BY_MODE,
     DEFAULT_SORT_MODE,
 } from "@/lib/session/composer/defaults";
-import { LibraryItemSource } from "@/prisma/client/enums";
 
 export type GroupByMode =
     | "none"
-    | "source"
+    | "host"
     | "domain"
     | "collection"
     | "year-added"
@@ -32,7 +33,7 @@ export type SortMode =
     | "created-newest"
     | "created-oldest"
     | "count-desc"
-    | "source"
+    | "host"
     | "domain"
     | "title";
 
@@ -43,9 +44,9 @@ export type CollectionMembershipFilter =
     | "in-collections"
     | "not-in-collections";
 
-export const GROUP_BY_MODE_VALUES = [
+const GROUP_BY_MODE_VALUES = [
     "none",
-    "source",
+    "host",
     "domain",
     "collection",
     "year-added",
@@ -54,18 +55,18 @@ export const GROUP_BY_MODE_VALUES = [
     "month-created",
 ] as const satisfies readonly GroupByMode[];
 
-export const SORT_MODE_VALUES = [
+const SORT_MODE_VALUES = [
     "added-newest",
     "added-oldest",
     "created-newest",
     "created-oldest",
     "count-desc",
-    "source",
+    "host",
     "domain",
     "title",
 ] as const satisfies readonly SortMode[];
 
-export const COLUMN_COUNT_MODE_VALUES = [
+const COLUMN_COUNT_MODE_VALUES = [
     "auto",
     "2",
     "3",
@@ -74,8 +75,11 @@ export const COLUMN_COUNT_MODE_VALUES = [
     "6",
 ] as const satisfies readonly ColumnCountMode[];
 
-export const COLLECTION_MEMBERSHIP_FILTER_VALUES: CollectionMembershipFilter[] =
-    ["all", "in-collections", "not-in-collections"];
+const COLLECTION_MEMBERSHIP_FILTER_VALUES: CollectionMembershipFilter[] = [
+    "all",
+    "in-collections",
+    "not-in-collections",
+];
 
 const COMPOSER_FILTER_PARSERS = {
     collectionMembership: parseAsStringEnum<CollectionMembershipFilter>(
@@ -94,19 +98,20 @@ const COMPOSER_FILTER_PARSERS = {
     sort: parseAsStringEnum<SortMode>([...SORT_MODE_VALUES]).withDefault(
         DEFAULT_SORT_MODE
     ),
-    source: parseAsArrayOf(
-        parseAsStringEnum<LibraryItemSource>(Object.values(LibraryItemSource))
+    host: parseAsArrayOf(
+        parseAsStringEnum<ArtifactHost>([...ARTIFACT_HOSTS])
     ).withDefault([]),
     unreachable: parseAsBoolean.withDefault(false),
 };
 
-export interface ComposerFiltersState {
+interface ComposerFiltersState {
     clearComposerFilters: () => void;
     collectionMembershipFilter: CollectionMembershipFilter;
     columnCountMode: ColumnCountMode;
     domainFilters: string[];
     duplicatesFilterEnabled: boolean;
     groupBy: GroupByMode;
+    hostFilters: ArtifactHost[];
     lastVisitedFilterEnabled: boolean;
     searchTerms: string[];
     setCollectionMembershipFilter: (value: CollectionMembershipFilter) => void;
@@ -116,19 +121,16 @@ export interface ComposerFiltersState {
     ) => void;
     setDuplicatesFilterEnabled: (value: boolean) => void;
     setGroupBy: (value: GroupByMode) => void;
+    setHostFilters: (
+        value: ArtifactHost[] | ((current: ArtifactHost[]) => ArtifactHost[])
+    ) => void;
     setLastVisitedFilterEnabled: (value: boolean) => void;
     setSearchTerms: (
         value: string[] | ((current: string[]) => string[])
     ) => void;
     setSortMode: (value: SortMode) => void;
-    setSourceFilters: (
-        value:
-            | LibraryItemSource[]
-            | ((current: LibraryItemSource[]) => LibraryItemSource[])
-    ) => void;
     setUnreachableFilterEnabled: (value: boolean) => void;
     sortMode: SortMode;
-    sourceFilters: LibraryItemSource[];
     unreachableFilterEnabled: boolean;
 }
 
@@ -144,15 +146,14 @@ export function useComposerFilters(): ComposerFiltersState {
         }
     );
 
-    const setSourceFilters = useStableCallback(
+    const setHostFilters = useStableCallback(
         (
             value:
-                | LibraryItemSource[]
-                | ((current: LibraryItemSource[]) => LibraryItemSource[])
+                | ArtifactHost[]
+                | ((current: ArtifactHost[]) => ArtifactHost[])
         ) => {
             setFilters((current) => ({
-                source:
-                    typeof value === "function" ? value(current.source) : value,
+                host: typeof value === "function" ? value(current.host) : value,
             }));
         }
     );
@@ -217,10 +218,10 @@ export function useComposerFilters(): ComposerFiltersState {
         setLastVisitedFilterEnabled,
         setSearchTerms,
         setSortMode,
-        setSourceFilters,
+        setHostFilters,
         setUnreachableFilterEnabled,
         sortMode: filters.sort,
-        sourceFilters: filters.source,
+        hostFilters: filters.host,
         unreachableFilterEnabled: filters.unreachable,
     };
 }

@@ -1,7 +1,7 @@
 import "server-only";
 
+import { countRecentlyDeletedItems } from "@/lib/artifacts/service";
 import { getSessionUserId } from "@/lib/auth/session";
-import { countRecentlyDeletedItems } from "@/lib/collections/service";
 
 export async function RecentlyDeletedCount() {
     const userId = await getSessionUserId();

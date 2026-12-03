@@ -10,22 +10,38 @@ import { ACTION_STATUS } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { CommentError } from "./error";
 import * as service from "./service";
-import { COMMENT_TEXT_MAX_LENGTH, normalizeCommentText } from "./utils";
+import { COMMENT_TEXT_MAX_LENGTH } from "./utils";
 
 const log = createLogger("comments:actions");
 
-const LibraryItemCommentIdSchema = z.object({
-    libraryItemId: z.string().trim().min(1).max(64),
+const ArtifactCommentIdSchema = z.object({
+    artifactId: z.string().trim().min(1).max(64),
 });
 
-const LibraryItemCommentUpdateSchema = z.object({
-    contentText: z.string().trim().max(COMMENT_TEXT_MAX_LENGTH),
-    itemId: z.string().trim().min(1).max(64),
-});
+const ArtifactCommentUpdateSchema = z
+    .object({
+        commentId: z.string().trim().min(1).max(64).optional(),
+        contentText: z
+            .string()
+            .trim()
+            .min(1)
+            .max(COMMENT_TEXT_MAX_LENGTH)
+            .nullable(),
+        itemId: z.string().trim().min(1).max(64),
+    })
+    .refine(
+        ({ commentId, contentText }) =>
+            contentText !== null || commentId !== undefined
+    );
 
-export type CommentActionResult =
+interface Comment {
+    contentText: string;
+    id: string;
+}
+
+type CommentActionResult<T> =
     | {
-          contentText: string | null;
+          data: T;
           status: typeof ACTION_STATUS.SUCCESS;
       }
     | {
@@ -37,15 +53,15 @@ export type CommentActionResult =
               | typeof ACTION_STATUS.UNAUTHORIZED;
       };
 
-export async function getLibraryItemComment(
-    libraryItemId: string
-): Promise<CommentActionResult> {
-    const parsed = LibraryItemCommentIdSchema.safeParse({ libraryItemId });
+export async function getArtifactComments(
+    artifactId: string
+): Promise<CommentActionResult<Comment[]>> {
+    const parsed = ArtifactCommentIdSchema.safeParse({ artifactId });
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
                 parsed,
-                "Select a saved item to load its comment."
+                "Select a saved item to load its comments."
             ),
             status: ACTION_STATUS.INVALID,
         };
@@ -57,13 +73,13 @@ export async function getLibraryItemComment(
     }
 
     try {
-        const comment = await service.getCommentForItem({
-            itemId: parsed.data.libraryItemId,
+        const comments = await service.listArtifactComments({
+            itemId: parsed.data.artifactId,
             userId: actor.userId,
         });
 
         return {
-            contentText: comment?.contentText ?? null,
+            data: comments,
             status: ACTION_STATUS.SUCCESS,
         };
     } catch (error) {
@@ -73,17 +89,18 @@ export async function getLibraryItemComment(
             },
             error,
             errorFactory: CommentError,
-            fallbackMessage: "We couldn't load this comment right now.",
+            fallbackMessage: "We couldn't load these comments right now.",
             log,
         });
     }
 }
 
-export async function updateLibraryItemComment(input: {
-    contentText: string;
+export async function saveArtifactComment(input: {
+    commentId?: string;
+    contentText: string | null;
     itemId: string;
-}): Promise<CommentActionResult> {
-    const parsed = LibraryItemCommentUpdateSchema.safeParse(input);
+}): Promise<CommentActionResult<Comment | null>> {
+    const parsed = ArtifactCommentUpdateSchema.safeParse(input);
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
@@ -100,14 +117,15 @@ export async function updateLibraryItemComment(input: {
     }
 
     try {
-        await service.saveCommentForItem({
+        const comment = await service.saveArtifactComment({
+            commentId: parsed.data.commentId,
             contentText: parsed.data.contentText,
             itemId: parsed.data.itemId,
             userId: actor.userId,
         });
 
         return {
-            contentText: normalizeCommentText(parsed.data.contentText),
+            data: comment,
             status: ACTION_STATUS.SUCCESS,
         };
     } catch (error) {

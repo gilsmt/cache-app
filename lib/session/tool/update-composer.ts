@@ -1,8 +1,7 @@
 import { tool } from "ai";
+import type { AssistantComposerPatch, AssistantRequest } from "./composer";
 import {
     ASSISTANT_OPERATION_LIMIT,
-    type AssistantComposerPatch,
-    type AssistantRequest,
     AssistantToolUpdateInputSchema,
     DEFAULT_ASSISTANT_COMPOSER_STATE,
     isNoopComposerPatch,
@@ -82,6 +81,6 @@ function applyPatch(
         selectedCollectionIds:
             patch.selectedCollectionIds ?? state.selectedCollectionIds,
         sortMode: patch.sortMode ?? state.sortMode,
-        sourceFilters: patch.sourceFilters ?? state.sourceFilters,
+        hostFilters: patch.hostFilters ?? state.hostFilters,
     };
 }

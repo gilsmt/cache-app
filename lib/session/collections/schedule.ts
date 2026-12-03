@@ -1,7 +1,7 @@
 import "server-only";
 
 import { after } from "next/server";
-import { autoTagLibraryItemsByIds } from "./engine";
+import { autoTagArtifactsByIds } from "./engine";
 
 export function scheduleSmartCollections(
     userId: string,
@@ -11,6 +11,6 @@ export function scheduleSmartCollections(
         return;
     }
     after(async () => {
-        await autoTagLibraryItemsByIds({ itemIds, userId });
+        await autoTagArtifactsByIds({ itemIds, userId });
     });
 }

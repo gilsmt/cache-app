@@ -7,18 +7,18 @@ const content = `# Cache
 
 ## Product
 
-- **Library** — Save bookmarks, notes, and folders. An item can belong to more than one collection.
+- **Library** — Save links and editable notes. An item can belong to more than one collection.
 - **Collections** — Group items, set collection priority, write descriptions, and share a collection with a public link. Recipients do not need a Cache account.
 - **Smart Collections** — When enabled, AI files new items into existing collections or creates a collection when needed. You can turn it off at any time.
-- **Ask Cache** — Ask questions about saved content, search the library, change the current library view, and use web search for research.
+- **Ask Cache** — Ask questions about saved content, search the library, change the current library view, use web search for research, and save or edit requested documents as notes.
 - **Summaries** — Generate short or expanded summaries for groups of results and draft collection descriptions.
-- **Automations** — Schedule recurring AI tasks for the whole library or a collection. Choose a template or write a custom prompt; results appear as assistant threads.
-- **Library insights** — Review save activity, sources, favorites, duplicate saves, and links that no longer respond.
+- **Automations** — Schedule recurring AI tasks for the whole library or a collection. Choose a template or write a custom prompt; results appear as assistant threads. Prompts can also request saved notes or updates to an identified note.
+- **Library insights** — Review save activity, hosts, favorites, duplicate saves, and links that no longer respond.
 - **Notion export** — Send Cache notes and collections to Notion.
 
 ## Bring content into Cache
 
-- **Browser** — Sync Chrome bookmarks and clip pages with the Cache browser extension.
+- **Browser** — Import Chrome bookmarks and clip pages with the Cache browser extension. Editing or deleting a bookmark in Chrome leaves the saved link in Cache.
 - **Saved items** — Import saved content from Instagram, TikTok, YouTube Watch Later, X/Twitter, GitHub stars, Pinterest, Reddit, and Google Photos.
 - **RSS** — Add feeds and import new entries.
 - **Markdown** — Import Markdown files, including exports from Obsidian, Bear, and Apple Notes.
@@ -59,20 +59,25 @@ Example Claude Desktop configuration (\`claude_desktop_config.json\`):
 
 | Tool | Purpose | Parameters |
 |------|---------|------------|
-| \`list_library_items\` | Search and paginate bookmarks and notes; search is a case-insensitive substring match across captions, URLs, and note text. Note text is limited to a 240-character preview. | \`search?\`, \`collectionId?\`, \`limit?\` (1-50, default 20), \`offset?\` (default 0) |
-| \`get_library_item\` | Read one item by ID, including full note text. | \`itemId\` |
-| \`add_library_item\` | Save a bookmark or a plain-text note; returns an item ID and short summary. Pass exactly one supported shape. | Bookmark: \`url\` and optional \`caption\`; note: \`noteContentText\` and required \`idempotencyKey\` |
+| \`list_library_items\` | Search and paginate links and notes. Every search word must occur in the same item’s caption, URL, or note text, in any order and regardless of case. Note previews show up to 240 characters around the first match. | \`search?\`, \`collectionId?\`, \`limit?\` (1-50, default 20), \`offset?\` (default 0) |
+| \`get_library_item\` | Read one item by ID, including full note Markdown, plain text, and its current \`updatedAt\` token. | \`itemId\` |
+| \`add_library_item\` | Save a link or note. Returns the item ID and a short summary with read access. | Link with \`url\` and optional \`caption\`. Note with exactly one of \`contentMarkdown\` or \`contentText\`, plus \`idempotencyKey\`. |
+| \`update_library_item\` | Replace an identified note in place. Read the full note first and preserve unrelated content. Returns the full updated note. | \`itemId\`, \`expectedUpdatedAt\` from the read, and exactly one of \`contentMarkdown\` or \`contentText\` |
 | \`delete_library_item\` | Delete an item. Repeating a delete is safe. | \`itemId\` |
 | \`list_collections\` | List collections with item counts. | None |
 
-Bookmark saves deduplicate by URL. Saving the same URL again reuses the item and can update its caption. Reuse the same note \`idempotencyKey\` and text to retry one note creation; reusing that key with different text returns a conflict. Use a new key for each intended new note. Read tools require the \`library:read\` scope; add and delete require \`library:write\`.
+Link saves deduplicate by URL. Saving the same URL again reuses the item and can update its caption. Retry note creation with the same \`idempotencyKey\` and content. Reusing the key with different content returns a conflict. Use a new key for each new note. If an edit returns a conflict, read the note again before retrying. A retry cannot restore a note in Recently Deleted. After permanent deletion, reusing its creation key can create a new note.
+
+Read tools require \`library:read\`. Adding or deleting items requires \`library:write\`. Updating a note requires both scopes. Write-only tokens receive only the item ID when adding an item.
+
+Artifact responses include a host derived from the link hostname or the document kind. Documents have a null URL.
 
 ## Data model
 
-- **Library item** — A bookmark, folder, or note, with a \`kind\`, a \`source\`, and fields such as caption, URL, and note text.
+- **Artifact** — A saved link or note. Links carry a URL. Notes carry editable document content. Humans and authorized agents use the same content operations. Artifacts hold current content without version history.
 - **Collection** — A named group of library items. Items can be in multiple collections; collections can have a description, priority, and public share link.
 
-Item sources include Chrome bookmarks and extension clips, Google Photos, GitHub starred repositories, Instagram, Markdown imports, Pinterest, Reddit saved items, RSS feeds, TikTok, X bookmarks, YouTube Watch Later, notes, and items saved directly through Cache or MCP.
+Cache can import Chrome bookmarks, extension clips, Google Photos, GitHub stars, Instagram saves, Markdown files, Pinterest saves, Reddit saves, RSS feeds, TikTok favorites, X bookmarks, and YouTube Watch Later. You can also save artifacts in Cache or through MCP.
 `;
 
 export const GET = () =>

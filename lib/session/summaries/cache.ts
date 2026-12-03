@@ -3,11 +3,13 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { GenAiGenerationError, GenAiProtectionError } from "../ai/error";
 import type { OverviewRequest } from "./schema";
+import type {
+    GenerateCollectionDescriptionInput,
+    GenerateCollectionDescriptionResult,
+    GenerateOverviewInput,
+    GenerateOverviewResult,
+} from "./service";
 import {
-    type GenerateCollectionDescriptionInput,
-    type GenerateCollectionDescriptionResult,
-    type GenerateOverviewInput,
-    type GenerateOverviewResult,
     generateCollectionDescription,
     generateOverview,
     OVERVIEW_FALLBACK_TEXT,

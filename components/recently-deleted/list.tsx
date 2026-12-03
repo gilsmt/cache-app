@@ -20,18 +20,23 @@ import { ErrorMessage } from "@/components/ui/error-message";
 import { Spinner } from "@/components/ui/spinner";
 import {
     purgeAllRecentlyDeletedItems,
-    purgeLibraryItem,
-    restoreLibraryItem,
-} from "@/lib/collections/items";
+    purgeArtifact,
+    restoreArtifact,
+} from "@/lib/artifacts/actions";
 import {
-    getNoteExcerpt,
-    getRecentlyDeletedDaysRemaining,
-    type LibraryItemWithCollections,
-} from "@/lib/collections/utils";
-import { ACTION_STATUS, ITEM_KIND_NOTE } from "@/lib/common/constants";
+    getArtifactDisplayUrl,
+    getArtifactLabel,
+} from "@/lib/artifacts/display";
+import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import {
+    ACTION_STATUS,
+    ARTIFACT_TRASH_WINDOW_DAYS,
+} from "@/lib/common/constants";
+import { parseDate } from "@/lib/common/date";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { parseDisplayUrl } from "@/lib/common/url";
-import { getSourceIcon } from "@/lib/integrations/resolver";
+import { getHostIcon } from "@/lib/integrations/resolver";
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 const log = createLogger("recently-deleted");
 
@@ -46,15 +51,15 @@ interface ActionFailure {
 }
 
 interface PendingAction {
-    item: LibraryItemWithCollections;
+    item: ArtifactWithCollections;
     kind: "purge" | "restore";
 }
 
 interface RecentlyDeletedListContext {
     isActionPending: boolean;
-    items: LibraryItemWithCollections[];
+    items: ArtifactWithCollections[];
     onRequestAction: (
-        item: LibraryItemWithCollections,
+        item: ArtifactWithCollections,
         kind: PendingAction["kind"]
     ) => void;
     onRequestDeleteAll: () => void;
@@ -73,15 +78,8 @@ function useRecentlyDeletedListContext(): RecentlyDeletedListContext {
     return context;
 }
 
-function displayTitle(item: LibraryItemWithCollections): string {
-    if (item.kind === ITEM_KIND_NOTE) {
-        return getNoteExcerpt(item.noteContentText) || "Untitled note";
-    }
-    const caption = item.caption?.trim();
-    if (caption) {
-        return caption;
-    }
-    return parseDisplayUrl(item.url) || item.url.trim() || "Untitled";
+function displayTitle(item: ArtifactWithCollections): string {
+    return getArtifactLabel(item) || item.url?.trim() || "Untitled";
 }
 
 function formatCountdownCopy(daysRemaining: number): React.ReactNode {
@@ -98,8 +96,17 @@ function formatCountdownCopy(daysRemaining: number): React.ReactNode {
     );
 }
 
+function getRecentlyDeletedDaysRemaining(
+    deletedAt: Date | string | null | undefined,
+    nowMs = Date.now()
+): number {
+    const deletedAtMs = parseDate(deletedAt)?.getTime() ?? nowMs;
+    const expiresAtMs = deletedAtMs + ARTIFACT_TRASH_WINDOW_DAYS * DAY_IN_MS;
+    return Math.max(0, Math.round((expiresAtMs - nowMs) / DAY_IN_MS));
+}
+
 interface RecentlyDeletedListProps {
-    items: LibraryItemWithCollections[];
+    items: ArtifactWithCollections[];
 }
 
 export function RecentlyDeletedList({ items }: RecentlyDeletedListProps) {
@@ -134,7 +141,7 @@ export function RecentlyDeletedList({ items }: RecentlyDeletedListProps) {
     }, [items]);
 
     const handleRequestAction = useStableCallback(
-        (item: LibraryItemWithCollections, kind: PendingAction["kind"]) => {
+        (item: ArtifactWithCollections, kind: PendingAction["kind"]) => {
             if (isActionPending) {
                 return;
             }
@@ -173,8 +180,8 @@ export function RecentlyDeletedList({ items }: RecentlyDeletedListProps) {
             try {
                 const response =
                     target.kind === "restore"
-                        ? await restoreLibraryItem(target.item.id)
-                        : await purgeLibraryItem(target.item.id);
+                        ? await restoreArtifact(target.item.id)
+                        : await purgeArtifact(target.item.id);
 
                 if (
                     response.status === ACTION_STATUS.RESTORED ||
@@ -298,10 +305,7 @@ export function RecentlyDeletedList({ items }: RecentlyDeletedListProps) {
 }
 
 interface RecentlyDeletedListContentProps {
-    children: (
-        item: LibraryItemWithCollections,
-        index: number
-    ) => React.ReactNode;
+    children: (item: ArtifactWithCollections, index: number) => React.ReactNode;
 }
 
 function RecentlyDeletedListContent({
@@ -380,17 +384,16 @@ function RecentlyDeletedListEmpty() {
 }
 
 interface RecentlyDeletedListItemProps {
-    item: LibraryItemWithCollections;
+    item: ArtifactWithCollections;
 }
 
 function RecentlyDeletedListItem({ item }: RecentlyDeletedListItemProps) {
     const { isActionPending, onRequestAction } =
         useRecentlyDeletedListContext();
 
-    const SourceIcon = getSourceIcon(item.source) ?? Trash;
+    const HostIcon = getHostIcon(item.host) ?? Trash;
     const title = displayTitle(item);
-    const displayUrl =
-        item.kind === ITEM_KIND_NOTE ? "" : parseDisplayUrl(item.url);
+    const displayUrl = getArtifactDisplayUrl(item);
     const shouldShowDisplayUrl = displayUrl !== "" && displayUrl !== title;
 
     const handleRestore = useStableCallback(() => {
@@ -406,7 +409,7 @@ function RecentlyDeletedListItem({ item }: RecentlyDeletedListItemProps) {
     return (
         <li className="bg-muted/60 flex list-none items-start gap-4 rounded-2xl p-4">
             <div className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-lg">
-                <SourceIcon aria-hidden className="size-5" focusable="false" />
+                <HostIcon aria-hidden className="size-5" focusable="false" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="text-foreground truncate text-sm font-medium">

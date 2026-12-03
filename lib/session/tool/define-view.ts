@@ -1,9 +1,8 @@
 import { tool } from "ai";
 import { resolveAgentViewPage } from "./agent-view";
+import type { AgentViewPage, AssistantRequest } from "./composer";
 import {
     AGENT_VIEW_PAGE_ITEM_LIMIT,
-    type AgentViewPage,
-    type AssistantRequest,
     DefineAgentViewToolInputSchema,
     normalizeAgentViewQueryForContext,
 } from "./composer";

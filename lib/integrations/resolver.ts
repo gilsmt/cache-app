@@ -1,4 +1,4 @@
-import { Bot, Rss } from "lucide-react";
+import { Bot, FileText, Rss } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 import {
     ChromeIcon,
@@ -13,9 +13,8 @@ import {
     XSocialIcon,
     YouTubeIcon,
 } from "@/components/ui/icons";
-import { LibraryItemSource } from "@/prisma/client/enums";
-import type { Integration, IntegrationId } from "./registry";
-import { INTEGRATION_DEFINITIONS } from "./registry";
+import type { ArtifactHost } from "@/lib/integrations/registry";
+import type { IntegrationId } from "./registry";
 
 type IntegrationIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -35,28 +34,6 @@ const INTEGRATION_ICONS: Record<IntegrationId, IntegrationIcon> = {
     youtube: YouTubeIcon,
 };
 
-const SOURCE_TO_LABEL: ReadonlyMap<string, string> = new Map<string, string>([
-    ...INTEGRATION_DEFINITIONS.flatMap((integration: Integration) =>
-        integration.libraryItemSources.map(
-            (source) => [source, integration.label] as const
-        )
-    ),
-    // Internal sources that don't belong to a specific external integration
-    [LibraryItemSource.cache_note, "Notes"] as const,
-    [LibraryItemSource.extension_clip, "Extension"] as const,
-]);
-
-const SOURCE_TO_ICON: ReadonlyMap<LibraryItemSource, IntegrationIcon> = new Map<
-    LibraryItemSource,
-    IntegrationIcon
->(
-    INTEGRATION_DEFINITIONS.flatMap((integration: Integration) =>
-        integration.libraryItemSources.map(
-            (source) => [source, INTEGRATION_ICONS[integration.id]] as const
-        )
-    )
-);
-
 export function getIntegrationIcon(id: IntegrationId): IntegrationIcon {
     const icon = INTEGRATION_ICONS[id];
     if (!icon) {
@@ -65,12 +42,9 @@ export function getIntegrationIcon(id: IntegrationId): IntegrationIcon {
     return icon;
 }
 
-export function getSourceLabel(source: string): string {
-    return SOURCE_TO_LABEL.get(source) ?? "Other";
-}
-
-export function getSourceIcon(
-    source: LibraryItemSource
-): IntegrationIcon | undefined {
-    return SOURCE_TO_ICON.get(source);
+export function getHostIcon(host: ArtifactHost): IntegrationIcon | undefined {
+    if (host === "note") {
+        return FileText;
+    }
+    return host === "other" ? undefined : INTEGRATION_ICONS[host];
 }

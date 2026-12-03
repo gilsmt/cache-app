@@ -3,39 +3,36 @@ import type {
     McpServer,
     ServerContext,
 } from "@modelcontextprotocol/server";
-import {
-    createMcpHandler,
-    type McpHandlerOptions,
-    withMcpAuth,
-} from "mcp-handler";
+import type { McpHandlerOptions } from "mcp-handler";
+import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import * as z from "zod";
-import { LibraryCollectionError } from "@/lib/collections/error";
-import {
-    deleteLibraryItem,
-    getLibraryItem,
-    listCollections,
-    listLibraryItems,
-} from "@/lib/collections/service";
+import { ArtifactError } from "@/lib/artifacts/error";
+import { getArtifactById, trashArtifact } from "@/lib/artifacts/service";
+import { listCollections } from "@/lib/collections/service";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { isTrustedCacheWebOrigin } from "@/lib/common/security/origins";
-import { isMcpScope, type McpScope } from "@/lib/mcp/auth";
-import { McpLibraryItemError } from "@/lib/mcp/error";
+import type { McpScope } from "@/lib/mcp/auth";
+import { isMcpScope } from "@/lib/mcp/auth";
+import { getMcpArtifactErrorMessage } from "@/lib/mcp/error";
 import {
-    McpAddLibraryItemInputSchema,
+    McpAddArtifactInputSchema,
+    McpArtifactListInputSchema,
+    McpArtifactListOutputSchema,
+    McpArtifactSchema,
+    McpArtifactSummarySchema,
     McpCollectionListOutputSchema,
-    McpDeleteLibraryItemInputSchema,
-    McpDeleteLibraryItemOutputSchema,
-    McpGetLibraryItemInputSchema,
-    McpLibraryItemListInputSchema,
-    McpLibraryItemListOutputSchema,
-    McpLibraryItemSchema,
-    McpLibraryItemSummarySchema,
+    McpDeleteArtifactInputSchema,
+    McpDeleteArtifactOutputSchema,
+    McpGetArtifactInputSchema,
+    McpUpdateArtifactInputSchema,
 } from "@/lib/mcp/protocol";
 import { checkMcpRateLimit, MCP_RATE_BUCKETS } from "@/lib/mcp/rate-limit";
 import {
-    addLibraryItem,
-    toMcpLibraryItem,
-    toMcpLibraryItemSummary,
+    addArtifact,
+    listMcpArtifacts,
+    toMcpArtifact,
+    toMcpArtifactSummary,
+    updateArtifact,
     verifyMcpAuthToken,
 } from "@/lib/mcp/service";
 
@@ -77,37 +74,33 @@ function okResult<T extends Record<string, unknown>>(
 }
 
 /**
- * Validate the resolved auth before executing a tool. `required` is the scope
- * the tool needs to run. Returning a `CallToolResult` short-circuits the
- * tool call with a structured "user-facing" error so MCP clients can adapt
- * (rotate to a write-capable token, etc.) instead of receiving an opaque
- * `tools/call` exception.
- *
- * The `auth.scopes.includes(required)` check filters out read-only tokens
- * for write-capable tools, so a future exporters/observability integration
- * running with `library:read` cannot upsert or delete library data.
+ * Return tool errors so MCP clients can switch tokens or retry after a rate limit.
  */
 async function authorizeToolCall(
     extra: ServerContext,
-    required: McpScope
-): Promise<{ userId: string } | { result: CallToolResult }> {
+    ...requiredScopes: [McpScope, ...McpScope[]]
+): Promise<
+    { scopes: McpScope[]; userId: string } | { result: CallToolResult }
+> {
     const auth = resolveAuth(extra);
     if (!auth) {
         return {
             result: textErrorResult("Unauthorized: missing or invalid token."),
         };
     }
-    if (!auth.scopes.includes(required)) {
+    const missingScope = requiredScopes.find(
+        (scope) => !auth.scopes.includes(scope)
+    );
+    if (missingScope) {
         return {
             result: textErrorResult(
-                `Forbidden: token grants fewer scopes than required for this tool (need \`${required}\`).`
+                `Forbidden: token grants fewer scopes than required for this tool (need \`${missingScope}\`).`
             ),
         };
     }
-    const bucket =
-        required === "library:write"
-            ? MCP_RATE_BUCKETS.write
-            : MCP_RATE_BUCKETS.read;
+    const bucket = requiredScopes.includes("library:write")
+        ? MCP_RATE_BUCKETS.write
+        : MCP_RATE_BUCKETS.read;
     const gate = await checkMcpRateLimit(auth.userId, bucket);
     if (gate.limited) {
         return {
@@ -118,7 +111,7 @@ async function authorizeToolCall(
             ),
         };
     }
-    return { userId: auth.userId };
+    return auth;
 }
 
 function rateLimitResult(
@@ -160,8 +153,8 @@ function handleToolError(
 // Tool handlers. The MCP SDK validates input against `inputSchema` before
 // invoking the callback, so the typed `args` are already safe.
 
-async function handleListLibraryItems(
-    args: z.infer<typeof McpLibraryItemListInputSchema>,
+async function handleListArtifacts(
+    args: z.infer<typeof McpArtifactListInputSchema>,
     extra: ServerContext
 ): Promise<CallToolResult> {
     const auth = await authorizeToolCall(extra, "library:read");
@@ -171,19 +164,18 @@ async function handleListLibraryItems(
     const { userId } = auth;
 
     try {
-        const { items, total } = await listLibraryItems({
+        const { items, total } = await listMcpArtifacts({
             collectionId: args.collectionId,
             limit: args.limit,
             offset: args.offset,
             search: args.search,
             userId,
         });
-        const mcpItems = items.map(toMcpLibraryItemSummary);
         const nextOffset = args.offset + args.limit;
         const hasMore = total > nextOffset;
         const payload = {
             hasMore,
-            items: mcpItems,
+            items,
             ...(hasMore ? { nextOffset } : {}),
             offset: args.offset,
             total,
@@ -199,8 +191,8 @@ async function handleListLibraryItems(
     }
 }
 
-async function handleGetLibraryItem(
-    args: z.infer<typeof McpGetLibraryItemInputSchema>,
+async function handleGetArtifact(
+    args: z.infer<typeof McpGetArtifactInputSchema>,
     extra: ServerContext
 ): Promise<CallToolResult> {
     const auth = await authorizeToolCall(extra, "library:read");
@@ -210,14 +202,14 @@ async function handleGetLibraryItem(
     const { userId } = auth;
 
     try {
-        const item = await getLibraryItem({
+        const item = await getArtifactById({
             itemId: args.itemId,
             userId,
         });
         if (!item) {
             return textErrorResult("Library item not found.");
         }
-        const payload = toMcpLibraryItem(item);
+        const payload = toMcpArtifact(item);
         return okResult(payload);
     } catch (error) {
         return handleToolError(
@@ -229,8 +221,8 @@ async function handleGetLibraryItem(
     }
 }
 
-async function handleAddLibraryItem(
-    args: z.infer<typeof McpAddLibraryItemInputSchema>,
+async function handleAddArtifact(
+    args: z.infer<typeof McpAddArtifactInputSchema>,
     extra: ServerContext
 ): Promise<CallToolResult> {
     const auth = await authorizeToolCall(extra, "library:write");
@@ -240,28 +232,15 @@ async function handleAddLibraryItem(
     const { userId } = auth;
 
     try {
-        const item = await addLibraryItem(
-            "noteContentText" in args
-                ? {
-                      idempotencyKey: args.idempotencyKey,
-                      noteContentText: args.noteContentText,
-                      userId,
-                  }
-                : { caption: args.caption, url: args.url, userId }
-        );
-        const payload = toMcpLibraryItemSummary(item);
+        const item = await addArtifact({ ...args, userId });
+        const payload = auth.scopes.includes("library:read")
+            ? toMcpArtifactSummary(item)
+            : { id: item.id };
         return okResult(payload, `Saved. ${JSON.stringify(payload)}`);
     } catch (error) {
-        // Client-facing validation failures are safe to echo because the
-        // type gate below admits only this module's own error: every message
-        // in `McpLibraryItemError` is an authored static string, never
-        // infrastructure leakage. The 5xx case (`reload_failed`) still falls
-        // through to the generic handler.
-        if (McpLibraryItemError.isInstance(error)) {
-            const status = error.data.status;
-            if (status >= 400 && status < 500) {
-                return textErrorResult(error.data.message);
-            }
+        const message = getMcpArtifactErrorMessage(error);
+        if (message) {
+            return textErrorResult(message);
         }
         return handleToolError(
             "add_library_item",
@@ -272,8 +251,37 @@ async function handleAddLibraryItem(
     }
 }
 
-async function handleDeleteLibraryItem(
-    args: z.infer<typeof McpDeleteLibraryItemInputSchema>,
+async function handleUpdateArtifact(
+    args: z.infer<typeof McpUpdateArtifactInputSchema>,
+    extra: ServerContext
+): Promise<CallToolResult> {
+    const auth = await authorizeToolCall(
+        extra,
+        "library:write",
+        "library:read"
+    );
+    if ("result" in auth) {
+        return auth.result;
+    }
+    try {
+        const item = await updateArtifact({ ...args, userId: auth.userId });
+        return okResult(toMcpArtifact(item));
+    } catch (error) {
+        const message = getMcpArtifactErrorMessage(error);
+        if (message) {
+            return textErrorResult(message);
+        }
+        return handleToolError(
+            "update_library_item",
+            "Could not update the note.",
+            auth.userId,
+            error
+        );
+    }
+}
+
+async function handleDeleteArtifact(
+    args: z.infer<typeof McpDeleteArtifactInputSchema>,
     extra: ServerContext
 ): Promise<CallToolResult> {
     const auth = await authorizeToolCall(extra, "library:write");
@@ -283,15 +291,15 @@ async function handleDeleteLibraryItem(
     const { userId } = auth;
 
     try {
-        await deleteLibraryItem({ itemId: args.itemId, userId });
-        const payload = McpDeleteLibraryItemOutputSchema.parse({
+        await trashArtifact({ itemId: args.itemId, userId });
+        const payload = McpDeleteArtifactOutputSchema.parse({
             alreadyDeleted: false,
             ok: true,
         });
         return okResult(payload, "Library item deleted.");
     } catch (error) {
         if (
-            LibraryCollectionError.isInstance(error) &&
+            ArtifactError.isInstance(error) &&
             error.data.code === "not_found"
         ) {
             // Treat already-trashed or never-existed as a successful no-op
@@ -299,7 +307,7 @@ async function handleDeleteLibraryItem(
             // `alreadyDeleted` flag keeps the typed result truthful so
             // callers that rely on `structuredContent` can distinguish the
             // no-op without parsing human-readable text.
-            const payload = McpDeleteLibraryItemOutputSchema.parse({
+            const payload = McpDeleteArtifactOutputSchema.parse({
                 alreadyDeleted: true,
                 ok: true,
             });
@@ -404,12 +412,12 @@ const baseHandler = createMcpHandler(
             {
                 annotations: TOOL_ANNOTATIONS.ReadOnly,
                 description:
-                    "List the authenticated user's library items. Supports optional `search` (substring match across captions, URLs, and note text), optional `collectionId` filter, and pagination via `limit`/`offset`. Notes return a 240-character preview; use `get_library_item` for full note text. Returns `hasMore` and `nextOffset`. Read-only; idempotent.",
-                inputSchema: McpLibraryItemListInputSchema,
-                outputSchema: McpLibraryItemListOutputSchema,
+                    "List the authenticated user's library items. Supports optional `search` (every word must occur in the same item’s caption, URL, or note text, in any order), optional `collectionId` filter, and pagination via `limit`/`offset`. Notes return a 240-character preview. Use `get_library_item` for the full note. Returns `hasMore` and `nextOffset`.",
+                inputSchema: McpArtifactListInputSchema,
+                outputSchema: McpArtifactListOutputSchema,
                 title: "List Library Items",
             },
-            handleListLibraryItems
+            handleListArtifacts
         );
 
         server.registerTool(
@@ -417,12 +425,12 @@ const baseHandler = createMcpHandler(
             {
                 annotations: TOOL_ANNOTATIONS.ReadOnly,
                 description:
-                    "Fetch one library item by ID, including full note text. Read-only; returns not-found text when the ID does not exist for the user.",
-                inputSchema: McpGetLibraryItemInputSchema,
-                outputSchema: McpLibraryItemSchema,
+                    "Fetch one library item by ID, including its full Markdown and plain text if it is a note. Returns a not-found error if the item is unavailable to the user.",
+                inputSchema: McpGetArtifactInputSchema,
+                outputSchema: McpArtifactSchema,
                 title: "Get Library Item",
             },
-            handleGetLibraryItem
+            handleGetArtifact
         );
 
         server.registerTool(
@@ -430,12 +438,31 @@ const baseHandler = createMcpHandler(
             {
                 annotations: TOOL_ANNOTATIONS.Mutating,
                 description:
-                    "Save an item to the user's library. Provide `{ url, caption? }` to save a bookmark (re-saving the same URL reuses the item), or `{ noteContentText, idempotencyKey }` to save a note. Reuse the same idempotencyKey and text when retrying; reusing a key with different text returns a conflict. Use a new key for a new note. Returns the item ID and a short summary.",
-                inputSchema: McpAddLibraryItemInputSchema,
-                outputSchema: McpLibraryItemSummarySchema,
+                    "Save a bookmark with `{ url, caption? }` or a note with `{ contentMarkdown, idempotencyKey }` or `{ contentText, idempotencyKey }`. A saved URL reuses the existing item. Retry a note with the same key and content. Reusing a key with different content returns a conflict. Returns the item ID and, with read access, a short summary.",
+                inputSchema: McpAddArtifactInputSchema,
+                outputSchema: McpArtifactSummarySchema.partial().required({
+                    id: true,
+                }),
                 title: "Add Library Item",
             },
-            handleAddLibraryItem
+            handleAddArtifact
+        );
+
+        server.registerTool(
+            "update_library_item",
+            {
+                annotations: {
+                    ...TOOL_ANNOTATIONS.Mutating,
+                    destructiveHint: true,
+                    idempotentHint: true,
+                },
+                description:
+                    "Update a note in place with a token that has read and write access. Read it with `get_library_item` first, preserve unrelated content, and pass its `updatedAt` as `expectedUpdatedAt`. Provide either `contentMarkdown` or `contentText`. Returns the full note after saving or a conflict if the revision changed.",
+                inputSchema: McpUpdateArtifactInputSchema,
+                outputSchema: McpArtifactSchema,
+                title: "Update Note",
+            },
+            handleUpdateArtifact
         );
 
         server.registerTool(
@@ -447,11 +474,11 @@ const baseHandler = createMcpHandler(
                 },
                 description:
                     "Delete a library item by ID. Idempotent — calling on an already-deleted item returns ok with `alreadyDeleted: true`.",
-                inputSchema: McpDeleteLibraryItemInputSchema,
-                outputSchema: McpDeleteLibraryItemOutputSchema,
+                inputSchema: McpDeleteArtifactInputSchema,
+                outputSchema: McpDeleteArtifactOutputSchema,
                 title: "Delete Library Item",
             },
-            handleDeleteLibraryItem
+            handleDeleteArtifact
         );
 
         server.registerTool(

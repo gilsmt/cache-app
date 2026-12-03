@@ -1,9 +1,5 @@
-import {
-    type AnyFeed,
-    type AtomFeed,
-    type JsonFeed,
-    parseFeed as parseFeedContent,
-} from "feedsmith";
+import type { AnyFeed, AtomFeed, JsonFeed } from "feedsmith";
+import { parseFeed as parseFeedContent } from "feedsmith";
 import { abortAfter } from "@/lib/common/abort";
 import {
     fetchPublicRedirect,

@@ -1,6 +1,6 @@
 import { getWorkflowMetadata } from "workflow";
 import {
-    executeReadOnlyAutomationRun,
+    executeAutomationRun,
     prepareAutomationRunForWorkflow,
 } from "@/lib/session/automations/workflow";
 
@@ -17,6 +17,6 @@ export async function automationRunWorkflow(runId: string) {
         return { status: "skipped" };
     }
 
-    await executeReadOnlyAutomationRun(ready);
+    await executeAutomationRun(ready);
     return { status: "succeeded" };
 }

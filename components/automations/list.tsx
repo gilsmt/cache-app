@@ -2,6 +2,7 @@
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { T, Var } from "gt-next";
+import type { LucideIcon } from "lucide-react";
 import {
     Activity,
     AlarmClock,
@@ -14,7 +15,6 @@ import {
     History,
     Inbox,
     ListTodo,
-    type LucideIcon,
     MessageCircleQuestion,
     Newspaper,
     NotebookText,
@@ -28,11 +28,11 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import {
-    type AutomationCollectionOption,
-    type AutomationComposerAutomation,
-    AutomationComposerDialog,
+import type {
+    AutomationCollectionOption,
+    AutomationComposerAutomation,
 } from "@/components/automations/composer";
+import { AutomationComposerDialog } from "@/components/automations/composer";
 import { PaywallDialog } from "@/components/billing/paywall";
 import { useSubscriptionAccess } from "@/components/billing/subscription";
 import { Badge } from "@/components/ui/badge";
@@ -60,16 +60,14 @@ import {
     DEFAULT_TIME_OF_DAY_MINUTES,
     formatTimeOfDayMinutes,
 } from "@/lib/common/time";
+import type { AutomationActionResult } from "@/lib/session/automations/actions";
 import {
-    type AutomationActionResult,
     deleteAutomation,
     pauseAutomation,
     resumeAutomation,
 } from "@/lib/session/automations/actions";
-import {
-    AUTOMATION_TEMPLATE_DEFINITIONS,
-    type AutomationTemplate,
-} from "@/lib/session/automations/constants";
+import type { AutomationTemplate } from "@/lib/session/automations/constants";
+import { AUTOMATION_TEMPLATE_DEFINITIONS } from "@/lib/session/automations/constants";
 import type { AutomationListItem } from "@/lib/session/automations/service";
 
 const DEFAULT_WEEK_DAY = 1;

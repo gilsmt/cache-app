@@ -1,4 +1,4 @@
-import { AI_INPUT_MAX_LENGTH } from "../ai/constants";
+import { AI_INPUT_MAX_LENGTH } from "@/lib/session/ai/constants";
 
 export const THREAD_NEW_ROUTE_ID = "new";
 

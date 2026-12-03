@@ -1,57 +1,31 @@
-import * as z from "zod";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { ExtensionClipError } from "@/lib/integrations/extension/clip/error";
 import { ExtensionClipBodySchema } from "@/lib/integrations/extension/clip/schema";
 import { clipPageFromExtension } from "@/lib/integrations/extension/clip/service";
 import {
-    authenticateExtensionIngest,
-    extensionIngestCorsHeaders,
+    extensionIngestPreflight,
+    parseExtensionIngestRequest,
 } from "@/lib/integrations/extension/ingest/adapter";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
 const log = createLogger("api:integrations:extension:clip");
 
-export function OPTIONS(request: Request) {
-    return new Response(null, {
-        headers: extensionIngestCorsHeaders(request),
-        status: 204,
-    });
-}
+export const OPTIONS = extensionIngestPreflight;
 
 export async function POST(request: Request) {
-    const authResult = await authenticateExtensionIngest(request);
-    if (authResult instanceof Response) {
-        return authResult;
+    const parsed = await parseExtensionIngestRequest(
+        request,
+        ExtensionClipBodySchema
+    );
+    if (parsed instanceof Response) {
+        return parsed;
     }
-    const { cors, userId } = authResult;
-
-    let json: unknown;
-    try {
-        json = await request.json();
-    } catch {
-        return Response.json(
-            { error: "Invalid JSON" },
-            { headers: cors, status: 400 }
-        );
-    }
-
-    const parsed = ExtensionClipBodySchema.safeParse(json);
-    if (!parsed.success) {
-        return Response.json(
-            { error: z.treeifyError(parsed.error) },
-            { headers: cors, status: 400 }
-        );
-    }
+    const { body, cors, userId } = parsed;
 
     try {
-        const result = await clipPageFromExtension({
-            body: parsed.data,
-            userId,
-        });
+        const result = await clipPageFromExtension({ body, userId });
         const { smartCollectionItemIds, ...response } = result;
-        if (smartCollectionItemIds.length > 0) {
-            scheduleSmartCollections(userId, smartCollectionItemIds);
-        }
+        scheduleSmartCollections(userId, smartCollectionItemIds);
 
         return Response.json({ ok: true, ...response }, { headers: cors });
     } catch (error) {
@@ -60,7 +34,7 @@ export async function POST(request: Request) {
                 error.data.code === "invalid_url" ||
                 error.data.code === "invalid_collections"
                     ? 400
-                    : 500;
+                    : 409;
             return Response.json(
                 { error: error.data.message },
                 { headers: cors, status }

@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { LibraryItemSource } from "@/prisma/client/enums";
+import { ARTIFACT_HOSTS } from "@/lib/integrations/registry";
 
 export const OVERVIEW_CONTEXT_ITEMS_LIMIT = 20;
 export const OVERVIEW_TEXT_MAX_LENGTH = 180;
@@ -12,10 +12,10 @@ const OverviewContextItemSchema = z.object({
     addedAt: z.iso.datetime().optional(),
     createdAt: z.iso.datetime().optional(),
     domain: z.string().trim().max(OVERVIEW_DOMAIN_MAX_LENGTH).optional(),
-    kind: z.enum(["bookmark", "note"]),
+    kind: z.enum(["link", "document"]),
     noteExcerpt: z.string().trim().max(OVERVIEW_TEXT_MAX_LENGTH).optional(),
     primaryText: z.string().trim().min(1).max(OVERVIEW_TEXT_MAX_LENGTH),
-    source: z.enum(LibraryItemSource),
+    host: z.enum(ARTIFACT_HOSTS),
     title: z.string().trim().min(1).max(OVERVIEW_TITLE_MAX_LENGTH),
     url: z.string().trim().max(OVERVIEW_URL_MAX_LENGTH).optional(),
 });

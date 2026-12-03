@@ -157,7 +157,7 @@ function isTrackingQueryParam(name: string): boolean {
  * Preserves fragment destinations when requested.
  * Returns null when the input is not an http(s) URL.
  */
-export function canonicalBookmarkUrl(
+export function canonicalLinkUrl(
     url: string | null | undefined,
     { includeFragment = false }: { includeFragment?: boolean } = {}
 ): string | null {

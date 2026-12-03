@@ -31,7 +31,7 @@ type ShareSkeletonPlaceholder = (typeof SHARE_SKELETON_PLACEHOLDERS)[number];
 export interface PublicShareGridItem {
     href: string | null;
     id: string;
-    kind: "bookmark" | "note";
+    kind: "link" | "document";
     noteExcerpt: string | null;
     previewImageUrl: string | null;
     title: string;
@@ -103,7 +103,7 @@ interface PublicShareGridCardProps {
 function PublicShareGridCard({
     data,
 }: PublicShareGridCardProps): React.ReactElement {
-    const isNote = data.kind === "note";
+    const isNote = data.kind === "document";
     const trimmedExcerpt = data.noteExcerpt?.trim() ?? "";
     const noteContent = trimmedExcerpt.length > 0 ? trimmedExcerpt : data.title;
 
@@ -115,10 +115,7 @@ function PublicShareGridCard({
             )}
         >
             {isNote ? (
-                <ItemNotePreview
-                    contentHtml={noteContent}
-                    contentText={noteContent}
-                />
+                <ItemNotePreview contentText={noteContent} />
             ) : (
                 <ItemPreview src={data.previewImageUrl} />
             )}

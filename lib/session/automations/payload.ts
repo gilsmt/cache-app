@@ -1,6 +1,11 @@
 import "server-only";
 
-import { escapeLikePattern, truncateText } from "@/lib/common/string";
+import { getNotePreview } from "@/lib/artifacts/display";
+import { searchArtifactIds } from "@/lib/artifacts/service";
+import { mapMembershipRelations } from "@/lib/collections/utils";
+import { getMarkdownPlainText } from "@/lib/common/markdown";
+import { splitWords } from "@/lib/common/string";
+import { getArtifactHost } from "@/lib/integrations/registry";
 import { prisma } from "@/prisma";
 import { AutomationPayloadScope } from "@/prisma/client/enums";
 import {
@@ -26,7 +31,7 @@ export async function getAutomationPayloadSummary(args: { runId: string }) {
         };
     }
 
-    const itemCount = await prisma.libraryItem.count({
+    const itemCount = await prisma.artifact.count({
         where: getPayloadWhere(run),
     });
 
@@ -61,58 +66,37 @@ export async function listAutomationPayloadItems(args: {
         args.limit ?? AUTOMATION_ITEM_PAGE_LIMIT_DEFAULT,
         AUTOMATION_ITEM_PAGE_LIMIT_MAX
     );
-    const items = await prisma.libraryItem.findMany({
-        cursor: args.cursor ? { id: args.cursor } : undefined,
+    const where = getPayloadWhere(run);
+    const terms = splitWords(args.search ?? "");
+    const search =
+        terms.length > 0
+            ? await searchArtifactIds({
+                  cursor: args.cursor,
+                  take: limit + 1,
+                  terms,
+                  where,
+              })
+            : null;
+    const items = await prisma.artifact.findMany({
+        cursor: !search && args.cursor ? { id: args.cursor } : undefined,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         select: {
             caption: true,
-            collections: {
-                orderBy: {
-                    name: "asc",
-                },
-                select: {
-                    id: true,
-                    name: true,
-                },
+            memberships: {
+                orderBy: { collection: { name: "asc" } },
+                select: { collection: { select: { name: true } } },
             },
             createdAt: true,
+            contentMarkdown: true,
             id: true,
             kind: true,
-            noteContentText: true,
             postedAt: true,
-            source: true,
             updatedAt: true,
             url: true,
         },
-        skip: args.cursor ? 1 : 0,
+        skip: !search && args.cursor ? 1 : 0,
         take: limit + 1,
-        where: {
-            ...getPayloadWhere(run),
-            ...(args.search
-                ? {
-                      OR: [
-                          {
-                              caption: {
-                                  contains: escapeLikePattern(args.search),
-                                  mode: "insensitive",
-                              },
-                          },
-                          {
-                              noteContentText: {
-                                  contains: escapeLikePattern(args.search),
-                                  mode: "insensitive",
-                              },
-                          },
-                          {
-                              url: {
-                                  contains: escapeLikePattern(args.search),
-                                  mode: "insensitive",
-                              },
-                          },
-                      ],
-                  }
-                : {}),
-        },
+        where: search ? { ...where, id: { in: search.itemIds } } : where,
     });
 
     const visibleItems = items.slice(0, limit);
@@ -120,25 +104,33 @@ export async function listAutomationPayloadItems(args: {
         items.length > limit ? (visibleItems.at(-1)?.id ?? null) : null;
 
     return {
-        items: visibleItems.map((item) => ({
-            caption: item.caption,
-            collectionNames: item.collections.map(
-                (collection) => collection.name
-            ),
-            createdAt: item.createdAt.toISOString(),
-            id: item.id,
-            kind: item.kind,
-            postedAt: item.postedAt?.toISOString() ?? null,
-            source: item.source,
-            textPreview: item.noteContentText
-                ? truncateText(
-                      item.noteContentText,
-                      AUTOMATION_TEXT_PREVIEW_LENGTH_MAX
-                  )
-                : null,
-            updatedAt: item.updatedAt.toISOString(),
-            url: item.url,
-        })),
+        items: visibleItems.map((item) => {
+            const text = item.contentMarkdown
+                ? getMarkdownPlainText(item.contentMarkdown)
+                : "";
+            return {
+                caption: item.caption,
+                collectionNames: mapMembershipRelations(
+                    item.memberships,
+                    "collection",
+                    ({ name }) => name
+                ),
+                createdAt: item.createdAt.toISOString(),
+                id: item.id,
+                kind: item.kind,
+                postedAt: item.postedAt?.toISOString() ?? null,
+                host: getArtifactHost(item),
+                textPreview: text
+                    ? getNotePreview(
+                          text,
+                          terms,
+                          AUTOMATION_TEXT_PREVIEW_LENGTH_MAX
+                      )
+                    : null,
+                updatedAt: item.updatedAt.toISOString(),
+                url: item.url,
+            };
+        }),
         nextCursor,
         truncated: !!nextCursor,
     };
@@ -148,9 +140,9 @@ function getPayloadWhere(run: AutomationRunPayloadScope) {
     return {
         ...(run.payloadScopeSnapshot === AutomationPayloadScope.collection
             ? {
-                  collections: {
+                  memberships: {
                       some: {
-                          id: run.collectionIdSnapshot ?? "",
+                          collectionId: run.collectionIdSnapshot ?? "",
                       },
                   },
               }

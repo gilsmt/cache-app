@@ -1,39 +1,22 @@
-import * as z from "zod";
-import { TaggedError } from "@/lib/common/error";
+import { ArtifactError } from "@/lib/artifacts/error";
 
-export const MCP_LIBRARY_ITEM_ERROR_MESSAGES = {
-    idempotencyKeyConflict:
-        "This idempotencyKey was already used for different note text. Reuse the original text to retry, or use a new key for a new note.",
-    idempotencyKeyDeleted:
+const MCP_ARTIFACT_ERROR_MESSAGES = {
+    conflict:
+        "This note changed while you were editing it. Read it again before saving.",
+    deleted:
         "This note was already deleted. Use a new idempotencyKey to create another note.",
-    invalidUrl: "The provided URL is not valid.",
-    reloadFailed: "Bookmark was saved but could not be reloaded.",
+    idempotency_conflict:
+        "This idempotencyKey was already used for different content. Use a new key for a new note.",
+    invalid_url: "Enter a valid HTTP or HTTPS URL.",
+    link_trashed:
+        "This link is in Recently Deleted. Restore it to save it again.",
+    not_found: "This saved item is no longer available.",
+    url_too_long: "This URL is too long to save.",
 } as const;
 
-const MCP_LIBRARY_ITEM_ERROR_MESSAGE_SCHEMA = z.enum([
-    MCP_LIBRARY_ITEM_ERROR_MESSAGES.idempotencyKeyConflict,
-    MCP_LIBRARY_ITEM_ERROR_MESSAGES.idempotencyKeyDeleted,
-    MCP_LIBRARY_ITEM_ERROR_MESSAGES.invalidUrl,
-    MCP_LIBRARY_ITEM_ERROR_MESSAGES.reloadFailed,
-]);
-
-/**
- * Failures from the MCP library-item path (`addLibraryItem`).
- *
- * The closed message schema keeps echoed 4xx responses to authored text.
- * Never interpolate user input, URLs, or upstream text here.
- */
-export const McpLibraryItemError = TaggedError.create(
-    "McpLibraryItemError",
-    z.object({
-        code: z.enum([
-            "idempotency_key_conflict",
-            "idempotency_key_deleted",
-            "invalid_url",
-            "reload_failed",
-        ]),
-        message: MCP_LIBRARY_ITEM_ERROR_MESSAGE_SCHEMA,
-        operation: z.string(),
-        status: z.number(),
-    })
-);
+export function getMcpArtifactErrorMessage(error: unknown): string | null {
+    if (!ArtifactError.isInstance(error)) {
+        return null;
+    }
+    return MCP_ARTIFACT_ERROR_MESSAGES[error.data.code];
+}

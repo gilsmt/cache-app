@@ -19,12 +19,11 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { ErrorMessage } from "@/components/ui/error-message";
-import { type FILE_EXTENSION, fileOpen } from "@/lib/common/file";
+import type { FILE_EXTENSION } from "@/lib/common/file";
+import { fileOpen } from "@/lib/common/file";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import {
-    importMarkdownBatch,
-    type MarkdownImportBatchData,
-} from "@/lib/integrations/markdown/actions";
+import type { MarkdownImportBatchData } from "@/lib/integrations/markdown/actions";
+import { importMarkdownBatch } from "@/lib/integrations/markdown/actions";
 import {
     MARKDOWN_FILE_SIZE_SKIP_MESSAGE,
     MAX_MARKDOWN_CLIENT_BATCH_SIZE_BYTES,

@@ -16,10 +16,8 @@ import {
     buildOverviewPrompt,
     truncateOverviewContextItems,
 } from "../instructions/summaries";
-import {
-    COLLECTION_DESCRIPTION_TITLE_MAX_LENGTH,
-    type OverviewRequest,
-} from "./schema";
+import type { OverviewRequest } from "./schema";
+import { COLLECTION_DESCRIPTION_TITLE_MAX_LENGTH } from "./schema";
 
 const log = createLogger("intelligence:service");
 

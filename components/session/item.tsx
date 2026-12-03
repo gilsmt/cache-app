@@ -3,6 +3,7 @@
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
+import { Markdown } from "@pierre/words/react";
 import { cn } from "cn";
 import { T } from "gt-next";
 import {
@@ -22,15 +23,10 @@ import {
     VolumeXIcon,
     ZoomIn,
 } from "lucide-react";
-import {
-    AnimatePresence,
-    motion,
-    type Transition,
-    useReducedMotion,
-} from "motion/react";
+import type { Transition } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import * as React from "react";
 import { Controlled as ControlledZoom } from "react-medium-image-zoom";
-import { Streamdown } from "streamdown";
 import useSWR from "swr";
 import { openSidePanel } from "@/components/artifact/panel";
 import { CommentComposer } from "@/components/comments/composer";
@@ -74,29 +70,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Ticker } from "@/components/ui/ticker";
 import { Toolbar, ToolbarButton } from "@/components/ui/toolbar";
-import { downloadMedia } from "@/lib/collections/actions";
-import {
-    getLibraryItemPrimaryText,
-    getLibraryItemTitle,
-    isRecentlySmartCollected,
-    itemPreviewImageProxyUrl,
-    itemPreviewImageUrl,
-    itemPreviewVideoUrl,
-    type LibraryItemWithCollections,
-} from "@/lib/collections/utils";
+import { getArtifactLabel } from "@/lib/artifacts/display";
+import type { ArtifactWithCollections } from "@/lib/artifacts/service";
 import {
     ACTION_STATUS,
     FALLBACK_URL,
-    ITEM_KIND_NOTE,
+    ITEM_KIND_DOCUMENT,
     MIME_TYPES,
 } from "@/lib/common/constants";
 import { parseDate } from "@/lib/common/date";
-import {
-    type Dimensions,
-    resolveDisplayDimensions,
-} from "@/lib/common/dimension";
 import { getOwnerDocument, getOwnerWindow } from "@/lib/common/dom";
-import { type FILE_EXTENSION, saveFile } from "@/lib/common/file";
+import type { FILE_EXTENSION } from "@/lib/common/file";
+import { saveFile } from "@/lib/common/file";
 import { getImageColors } from "@/lib/common/image-color";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { slugify } from "@/lib/common/string";
@@ -107,9 +92,19 @@ import {
     toValidUrl,
     tryParseUrl,
 } from "@/lib/common/url";
-import { getSourceIcon } from "@/lib/integrations/resolver";
-import { LibraryItemSource } from "@/prisma/client/enums";
+import { downloadMedia } from "@/lib/integrations/cobalt/actions";
+import { isCobaltHost } from "@/lib/integrations/cobalt/utils";
+import { getHostIcon } from "@/lib/integrations/resolver";
+import type { Dimensions } from "@/lib/preview/dimensions";
+import { resolveDisplayDimensions } from "@/lib/preview/dimensions";
+import { getImagePreviewUrl, getVideoPreviewUrl } from "@/lib/preview/url";
 import { useDimensionCacheContext } from "./dimension-cache";
+
+/**
+ * How long a card stays eligible for the Smart Collections “just organized”
+ * affordance (aria-label). Separate from the CSS animation duration (2.2s).
+ */
+const SMART_COLLECTED_RECENT_WINDOW_MS = 3 * 60 * 1000;
 
 const log = createLogger("session:item");
 
@@ -127,15 +122,6 @@ const NOTE_QUOTE_PAIRS = [
 ] as const;
 
 const ITEM_DOWNLOAD_TIMEOUT_MS = 60_000;
-
-const COBALT_SOURCES = new Set<LibraryItemSource>([
-    LibraryItemSource.google_photos,
-    LibraryItemSource.instagram,
-    LibraryItemSource.pinterest,
-    LibraryItemSource.tiktok,
-    LibraryItemSource.x_bookmarks,
-    LibraryItemSource.youtube_watch_later,
-]);
 
 const ITEM_DOWNLOAD_FILE_EXTENSION_BY_MIME_TYPE: Partial<
     Record<string, FILE_EXTENSION>
@@ -174,7 +160,7 @@ const ITEM_CARD_ACTIONS: {
         Component: ItemCardQuickLookAction,
         id: "side",
         isAvailable: ({ item }) =>
-            item.kind !== ITEM_KIND_NOTE &&
+            item.kind !== ITEM_KIND_DOCUMENT &&
             toValidUrl(normalizeURL(item.url)) !== FALLBACK_URL,
     },
     {
@@ -196,7 +182,7 @@ const ITEM_CARD_ACTIONS: {
         Component: ItemCardDownloadAction,
         id: "download",
         isAvailable: ({ isNote, item }) =>
-            !isNote && COBALT_SOURCES.has(item.source),
+            !isNote && item.kind === "link" && isCobaltHost(item.url),
         separatorBefore: true,
     },
     { Component: ItemCardFindSimilarAction, id: "find-similar" },
@@ -234,12 +220,12 @@ export interface ItemCardProviderContext {
     hoveredItemIdRef: React.RefObject<string | null>;
     hoverPinnedItemIdRef: React.RefObject<string | null>;
     markVisited: (itemId: string) => void;
-    onCopyLink: (item: LibraryItemWithCollections) => void;
-    onDelete: (item: LibraryItemWithCollections) => void;
-    onFindSimilar: (item: LibraryItemWithCollections) => void;
-    onItemFavoriteToggle: (item: LibraryItemWithCollections) => void;
-    onOpenInNewTab: (item: LibraryItemWithCollections) => void;
-    onOpenNote: (item: LibraryItemWithCollections) => void;
+    onCopyLink: (item: ArtifactWithCollections) => void;
+    onDelete: (item: ArtifactWithCollections) => void;
+    onFindSimilar: (item: ArtifactWithCollections) => void;
+    onItemFavoriteToggle: (item: ArtifactWithCollections) => void;
+    onOpenInNewTab: (item: ArtifactWithCollections) => void;
+    onOpenNote: (item: ArtifactWithCollections) => void;
     setOpenPickerItemId: (id: string | null) => void;
 }
 
@@ -249,7 +235,7 @@ interface ItemCardDataContext {
     isFavorite: boolean;
     isNote: boolean;
     isPickerOpen: boolean;
-    item: LibraryItemWithCollections;
+    item: ArtifactWithCollections;
     previewImageUrl: string | null;
 }
 
@@ -502,14 +488,13 @@ function useItemHoverVideo(videoSrc: string | null): ItemHoverVideo {
         setIsSoundEnabled((prev) => !prev);
     });
 
+    const playbackSrc = shouldLoadVideo ? videoSrc : null;
     React.useEffect(() => {
         const video = videoRef.current;
         if (
-            !(
-                video &&
-                shouldLoadVideo &&
-                video.getAttribute("src") === videoSrc
-            )
+            !video ||
+            playbackSrc === null ||
+            video.getAttribute("src") !== playbackSrc
         ) {
             return;
         }
@@ -517,7 +502,7 @@ function useItemHoverVideo(videoSrc: string | null): ItemHoverVideo {
         video.play().catch((error: unknown) => {
             log.debug("Failed to resume hover preview", { error });
         });
-    }, [shouldLoadVideo, videoSrc]);
+    }, [playbackSrc]);
 
     React.useEffect(() => {
         if (!shouldLoadVideo) {
@@ -570,19 +555,19 @@ function useItemHoverVideo(videoSrc: string | null): ItemHoverVideo {
 
 function useItemHoverReveal(allowReveal: boolean) {
     const [isRevealed, setIsRevealed] = React.useState(false);
-    const revealTimeout = useTimeout();
+    const timeout = useTimeout();
 
     const handleRevealStart = useStableCallback(() => {
         if (!allowReveal) {
             return;
         }
-        revealTimeout.start(FAVORITE_REVEAL_TIMEOUT_MS, () => {
+        timeout.start(FAVORITE_REVEAL_TIMEOUT_MS, () => {
             setIsRevealed(true);
         });
     });
 
     const handleRevealEnd = useStableCallback(() => {
-        revealTimeout.clear();
+        timeout.clear();
         setIsRevealed(false);
     });
 
@@ -593,12 +578,12 @@ function useItemCardLinkActions() {
     const { item } = useItemCardDataContext();
     const { onCopyLink, onOpenInNewTab } = useItemCardEnvironmentContext();
 
-    const SourceIcon = getSourceIcon(item.source);
+    const HostIcon = getHostIcon(item.host);
 
     const handleOpenInNewTab = useStableCallback(() => onOpenInNewTab(item));
     const handleCopyLink = useStableCallback(() => onCopyLink(item));
 
-    return { handleCopyLink, handleOpenInNewTab, SourceIcon };
+    return { handleCopyLink, handleOpenInNewTab, HostIcon };
 }
 
 function formatWaybackTimestamp(daysOffset: number): string {
@@ -660,9 +645,9 @@ function formatItemDate(dateValue: Date | string | null | undefined): string {
     });
 }
 
-async function saveItemMedia(item: LibraryItemWithCollections): Promise<void> {
-    if (!COBALT_SOURCES.has(item.source)) {
-        throw new Error("Media downloads are not available for this source.");
+async function saveItemMedia(item: ArtifactWithCollections): Promise<void> {
+    if (item.kind !== "link" || !isCobaltHost(item.url)) {
+        throw new Error("Media downloads are not available for this host.");
     }
 
     const result = await downloadMedia(item.url);
@@ -691,7 +676,7 @@ async function saveItemMedia(item: LibraryItemWithCollections): Promise<void> {
     await saveFile(blob, {
         description: "Media file",
         extension,
-        name: slugify(getLibraryItemTitle(item)) || "cache-media",
+        name: slugify(getArtifactLabel(item, "full")) || "cache-media",
     });
 }
 
@@ -705,6 +690,22 @@ function hasWrappingQuotes(text: string | null): boolean {
             trimmedText.startsWith(openingQuote) &&
             trimmedText.endsWith(closingQuote)
     );
+}
+
+/**
+ * True when Smart Collections assigned memberships recently enough that the
+ * library card may surface a temporary intelligence affordance.
+ */
+function isRecentlySmartCollected(
+    smartCollectedAt: Date | string | null | undefined,
+    nowMs = Date.now()
+): boolean {
+    const collectedAt = parseDate(smartCollectedAt);
+    if (!collectedAt) {
+        return false;
+    }
+    const ageMs = nowMs - collectedAt.getTime();
+    return ageMs >= 0 && ageMs < SMART_COLLECTED_RECENT_WINDOW_MS;
 }
 
 interface ItemPreviewProps {
@@ -744,13 +745,13 @@ export function ItemPreview({
 
 interface ItemNotePreviewProps {
     className?: string;
-    contentHtml: string | null;
+    contentMarkdown?: string | null;
     contentText: string | null;
 }
 
 export function ItemNotePreview({
     className,
-    contentHtml,
+    contentMarkdown,
     contentText,
 }: ItemNotePreviewProps): React.ReactElement {
     const isQuoted = hasWrappingQuotes(contentText);
@@ -763,15 +764,29 @@ export function ItemNotePreview({
             )}
         >
             {isQuoted && <Quote className="mx-auto mb-2 size-4" />}
-            <Streamdown
-                className={cn(
-                    "text-foreground text-[11px]",
-                    isQuoted && "text-center text-base italic"
-                )}
-                mode="static"
-            >
-                {contentHtml ?? "Tap to start writing in this note"}
-            </Streamdown>
+            {contentMarkdown ? (
+                <Markdown
+                    className={cn(
+                        "text-foreground text-[11px] whitespace-pre-line",
+                        isQuoted && "text-center text-base italic"
+                    )}
+                    controls={false}
+                    disallowedElements={["img"]}
+                    lineNumbers={false}
+                    mode="static"
+                >
+                    {contentMarkdown}
+                </Markdown>
+            ) : (
+                <p
+                    className={cn(
+                        "text-foreground text-[11px] whitespace-pre-line",
+                        isQuoted && "text-center text-base italic"
+                    )}
+                >
+                    {contentText || "Tap to start writing in this note"}
+                </p>
+            )}
         </div>
     );
 }
@@ -779,7 +794,7 @@ export function ItemNotePreview({
 interface ItemCardProps extends React.PropsWithChildren {
     isDeletePending?: boolean;
     isPickerOpen?: boolean;
-    value: LibraryItemWithCollections;
+    value: ArtifactWithCollections;
 }
 
 export function ItemCard({
@@ -789,13 +804,13 @@ export function ItemCard({
     value,
 }: ItemCardProps) {
     const contextValue: ItemCardDataContext = {
-        displayTitle: getLibraryItemPrimaryText(value),
+        displayTitle: getArtifactLabel(value, "full"),
         isDeletePending,
         isFavorite: value.favoritedAt !== null,
-        isNote: value.kind === ITEM_KIND_NOTE,
+        isNote: value.kind === ITEM_KIND_DOCUMENT,
         isPickerOpen,
         item: value,
-        previewImageUrl: itemPreviewImageUrl(value),
+        previewImageUrl: getImagePreviewUrl(value.url),
     };
 
     return (
@@ -896,8 +911,8 @@ export function ItemCardTrigger() {
         useItemCardEnvironmentContext();
     const { isZoomed, onZoomChange } = useItemCardZoomContext();
 
-    const hasNoteContent = (item.noteContentText ?? "").trim().length > 0;
-    const previewVideoUrl = itemPreviewVideoUrl(item);
+    const hasNoteContent = (item.contentText ?? "").trim().length > 0;
+    const previewVideoUrl = getVideoPreviewUrl(item.url);
 
     const hover = useItemHoverVideo(isNote ? null : previewVideoUrl);
     const reveal = useItemHoverReveal(!isNote);
@@ -964,12 +979,12 @@ export function ItemCardTrigger() {
         >
             {isNote ? (
                 <ItemNotePreview
-                    contentHtml={
-                        hasNoteContent && item.noteContentHtml
-                            ? item.noteContentHtml
+                    contentMarkdown={
+                        hasNoteContent && item.contentMarkdown
+                            ? item.contentMarkdown
                             : null
                     }
-                    contentText={item.noteContentText}
+                    contentText={item.contentText}
                 />
             ) : (
                 <>
@@ -1366,10 +1381,10 @@ function ItemCardColorPalette({ src }: { src: string }) {
 function ItemCardDetails() {
     const { displayTitle, isNote, item } = useItemCardDataContext();
 
-    const addedLabel = formatItemDate(item.scrapedAt ?? item.createdAt);
+    const addedLabel = formatItemDate(item.createdAt);
     const createdLabel = formatItemDate(item.createdAt);
     const shouldShowFullTitle = !isNote && displayTitle !== item.url;
-    const paletteSrc = itemPreviewImageProxyUrl(item);
+    const paletteSrc = getImagePreviewUrl(item.url, "proxy");
 
     return (
         <Collapsible className="group/collapsible">
@@ -1551,6 +1566,9 @@ function ItemCardQuickLookAction({
     const { displayTitle, item } = useItemCardDataContext();
 
     const handleOpen = useStableCallback(() => {
+        if (item.kind === ITEM_KIND_DOCUMENT) {
+            return;
+        }
         openSidePanel({
             title: displayTitle,
             url: item.url,
@@ -1584,7 +1602,7 @@ function ItemCardOpenLinkAction({
 }: {
     surface: ItemCardActionVariant;
 }) {
-    const { SourceIcon, handleOpenInNewTab } = useItemCardLinkActions();
+    const { HostIcon, handleOpenInNewTab } = useItemCardLinkActions();
 
     return (
         <ItemCardActionItem
@@ -1592,8 +1610,8 @@ function ItemCardOpenLinkAction({
             onClick={handleOpenInNewTab}
             surface={surface}
         >
-            {SourceIcon ? (
-                <SourceIcon className="text-muted-foreground size-4" />
+            {HostIcon ? (
+                <HostIcon className="text-muted-foreground size-4" />
             ) : (
                 <ExternalLinkIcon className="text-muted-foreground size-4.5" />
             )}

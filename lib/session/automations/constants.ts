@@ -58,7 +58,7 @@ export const AUTOMATION_TEMPLATE_DEFINITIONS = {
     },
     duplicate_radar: {
         defaultCadence: "monthly",
-        prompt: "Look for duplicate saves among the items you inspect. Check exact URL matches first, then near-identical titles from the same source. Report at most 5 groups. For each group, list the items with links and say 'exact URL match' or 'probable duplicate' with the evidence. Recommend which copy to keep and why, and ask the reader to verify before deleting anything. If you find no duplicates, say so. If the sample is partial, say so.",
+        prompt: "Look for duplicate saves among the items you inspect. Check exact URL matches first, then near-identical titles from the same host. Report at most 5 groups. For each group, list the items with links and say 'exact URL match' or 'probable duplicate' with the evidence. Recommend which copy to keep and why, and ask the reader to verify before deleting anything. If you find no duplicates, say so. If the sample is partial, say so.",
         summary:
             "Exact and probable duplicate saves, with the evidence and which copy to keep.",
         title: "Duplicate Radar",

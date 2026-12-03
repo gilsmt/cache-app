@@ -1,33 +1,30 @@
 "use client";
 
-import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
-import { useValueAsRef } from "@base-ui/utils/useValueAsRef";
 import { T, useGT } from "gt-next";
 import * as React from "react";
 import useSWR from "swr";
 import { useAutosave } from "@/components/hooks/use-autosave";
+import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
-    getLibraryItemComment,
-    updateLibraryItemComment,
+    getArtifactComments,
+    saveArtifactComment,
 } from "@/lib/comments/actions";
-import {
-    COMMENT_TEXT_MAX_LENGTH,
-    normalizeCommentText,
-} from "@/lib/comments/utils";
+import { COMMENT_TEXT_MAX_LENGTH } from "@/lib/comments/utils";
+import { updateById } from "@/lib/common/array";
 import { ACTION_STATUS } from "@/lib/common/constants";
 import { stopPropagationForMenuTextInputKeys } from "@/lib/common/dom";
 
-async function fetchItemComment([_key, libraryItemId]: readonly [
+async function fetchArtifactComments([_key, artifactId]: readonly [
     string,
     string,
-]): Promise<string | null> {
-    const result = await getLibraryItemComment(libraryItemId);
+]) {
+    const result = await getArtifactComments(artifactId);
     if (result.status !== ACTION_STATUS.SUCCESS) {
         throw new Error(result.message);
     }
-    return result.contentText;
+    return result.data;
 }
 
 interface CommentComposerProps {
@@ -35,133 +32,176 @@ interface CommentComposerProps {
     itemId: string;
 }
 
-/**
- * keyed by `libraryItemId` here rather than left to callers
- * since a surviving mount would save one item's draft onto another.
- */
 export function CommentComposer(props: CommentComposerProps) {
-    return <CommentComposerImpl key={props.itemId} {...props} />;
+    return props.isOpen ? (
+        <CommentComposerImpl key={props.itemId} {...props} />
+    ) : null;
 }
 
-function CommentComposerImpl({ isOpen, itemId }: CommentComposerProps) {
+function CommentComposerImpl({ itemId }: CommentComposerProps) {
     const gt = useGT();
-
     const { data, error, isLoading, mutate } = useSWR(
-        isOpen ? (["library-item-comment", itemId] as const) : null,
-        fetchItemComment,
-        { keepPreviousData: true }
+        ["artifact-comments", itemId] as const,
+        fetchArtifactComments
     );
+    const [content, setContent] = React.useState("");
+    const [commentId, setCommentId] = React.useState<string>();
+    const [savedContent, setSavedContent] = React.useState("");
+    const [saveError, setSaveError] = React.useState<string>();
+    const commentIdRef = React.useRef<string>(undefined);
 
-    const savedContent = data ?? "";
-    const [content, setContent] = React.useState(savedContent);
-    const normalizedContent = normalizeCommentText(content) ?? "";
-
-    const contentRef = useValueAsRef(normalizedContent);
-    const savedContentRef = useValueAsRef(savedContent);
-    const editVersionRef = React.useRef(0);
-    // A newer edit can match an old server value.
-    const synchronizedEditVersionRef = React.useRef(0);
-    const pendingSaveVersionRef = React.useRef<number | null>(null);
-    const previousSavedContentRef = React.useRef(savedContent);
-
-    useIsoLayoutEffect(() => {
-        if (previousSavedContentRef.current === savedContent) {
-            return;
+    async function save(contentToSave: string) {
+        const id = commentIdRef.current;
+        if (!(id || contentToSave)) {
+            return "";
         }
-        previousSavedContentRef.current = savedContent;
-
-        if (normalizedContent === savedContent) {
-            synchronizedEditVersionRef.current = editVersionRef.current;
-            return;
-        }
-        if (editVersionRef.current === synchronizedEditVersionRef.current) {
-            setContent(savedContent);
-        }
-    }, [normalizedContent, savedContent]);
-
-    async function handleSave(contentToSave: string) {
-        const saveVersion = editVersionRef.current;
-        pendingSaveVersionRef.current = saveVersion;
-        let didSave = false;
+        setSaveError(undefined);
         try {
-            const result = await updateLibraryItemComment({
-                contentText: contentToSave,
+            const result = await saveArtifactComment({
+                commentId: id,
+                contentText: contentToSave || null,
                 itemId,
             });
             if (result.status !== ACTION_STATUS.SUCCESS) {
+                setSaveError(result.message);
                 return false;
             }
-            didSave = true;
-
-            await mutate(result.contentText, { revalidate: false });
-
-            const saved = result.contentText ?? "";
-            if (editVersionRef.current === saveVersion) {
-                synchronizedEditVersionRef.current = saveVersion;
-            } else if (contentRef.current === saved) {
-                synchronizedEditVersionRef.current = editVersionRef.current;
-            }
-            return saved;
-        } finally {
-            if (pendingSaveVersionRef.current === saveVersion) {
-                pendingSaveVersionRef.current = null;
-                if (
-                    !didSave &&
-                    contentRef.current === savedContentRef.current
-                ) {
-                    synchronizedEditVersionRef.current = editVersionRef.current;
-                }
-            }
+            const saved = result.data;
+            commentIdRef.current = saved?.id;
+            setCommentId(saved?.id);
+            setSavedContent(contentToSave);
+            await mutate(
+                (current = []) => {
+                    if (!saved) {
+                        return current.filter((comment) => comment.id !== id);
+                    }
+                    if (current.some((comment) => comment.id === saved.id)) {
+                        return updateById(current, saved.id, () => saved);
+                    }
+                    return [...current, saved];
+                },
+                { revalidate: false }
+            );
+            return contentToSave;
+        } catch {
+            setSaveError(gt("Could not save your changes. Try again."));
+            return false;
         }
     }
 
-    const handleChange = useStableCallback(
-        (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-            const nextContent = event.currentTarget.value;
-            const nextEditVersion = editVersionRef.current + 1;
-            editVersionRef.current = nextEditVersion;
-            if (
-                pendingSaveVersionRef.current === null &&
-                (normalizeCommentText(nextContent) ?? "") === savedContent
-            ) {
-                synchronizedEditVersionRef.current = nextEditVersion;
+    const { isDirty, status, saveImmediately } = useAutosave({
+        content: content.trim(),
+        onSave: save,
+        savedContent,
+    });
+    const isSaving = status === "saving";
+
+    const deleteComment = useStableCallback(() => setContent(""));
+
+    const startComment = useStableCallback(() => {
+        commentIdRef.current = undefined;
+        setCommentId(undefined);
+        setContent("");
+        setSavedContent("");
+        setSaveError(undefined);
+    });
+
+    const editComment = useStableCallback(
+        (event: React.MouseEvent<HTMLButtonElement>) => {
+            const comment = data?.find(
+                (entry) => entry.id === event.currentTarget.dataset.commentId
+            );
+            if (comment) {
+                commentIdRef.current = comment.id;
+                setSavedContent(comment.contentText);
+                setCommentId(comment.id);
+                setContent(comment.contentText);
+                setSaveError(undefined);
             }
-            setContent(nextContent);
         }
     );
 
-    const { status: saveStatus } = useAutosave({
-        content: normalizedContent,
-        enabled: !isLoading,
-        onSave: handleSave,
-        savedContent,
-    });
+    const changeContent = useStableCallback(
+        (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+            setContent(event.currentTarget.value);
+        }
+    );
 
     if (error && data === undefined) {
         return (
-            <div className="bg-muted text-muted-foreground flex h-20 items-center rounded-lg px-2.5 py-2 text-xs">
-                <T>Comment unavailable</T>
-            </div>
+            <p className="text-muted-foreground px-2 py-2 text-xs">
+                <T>Comments unavailable</T>
+            </p>
         );
     }
 
     return (
-        <div aria-busy={isLoading} className="mt-1 mb-1.5 space-y-1 px-0.5">
+        <div
+            aria-busy={isLoading || isSaving}
+            className="mt-1 mb-1.5 space-y-2 px-0.5"
+        >
+            {!!data && data.length > 0 && (
+                <ul className="max-h-48 space-y-2 overflow-y-auto">
+                    {data.map((comment) => (
+                        <li
+                            className="bg-muted rounded-md px-2 py-1"
+                            key={comment.id}
+                        >
+                            <p className="text-xs wrap-anywhere whitespace-pre-wrap">
+                                {comment.contentText}
+                            </p>
+                            <Button
+                                data-comment-id={comment.id}
+                                disabled={isDirty || isSaving}
+                                onClick={editComment}
+                                size="xs"
+                                variant="ghost"
+                            >
+                                <T>Edit</T>
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
             <Textarea
-                aria-label={gt("Comment on this item")}
-                className="dark:border-none"
+                aria-label={
+                    commentId ? gt("Edit comment") : gt("Add a comment")
+                }
                 disabled={isLoading}
                 maxLength={COMMENT_TEXT_MAX_LENGTH}
-                onChange={handleChange}
+                onChange={changeContent}
                 onKeyDown={stopPropagationForMenuTextInputKeys}
                 placeholder={gt("Add a comment…")}
                 rows={4}
                 size="sm"
                 value={content}
             />
-            {saveStatus === "error" && (
+            {!!commentId && (
+                <div className="flex gap-1">
+                    <Button
+                        disabled={isDirty || isSaving}
+                        onClick={startComment}
+                        size="xs"
+                        variant="ghost"
+                    >
+                        <T>Add another comment</T>
+                    </Button>
+                    <Button
+                        disabled={isDirty || isSaving}
+                        onClick={deleteComment}
+                        size="xs"
+                        variant="ghost"
+                    >
+                        <T>Delete comment</T>
+                    </Button>
+                </div>
+            )}
+            {isDirty && !!saveError && (
                 <p aria-live="polite" className="text-destructive text-xs">
-                    <T>Not saved</T>
+                    {saveError}
+                    <Button onClick={saveImmediately} size="xs" variant="ghost">
+                        <T>Retry</T>
+                    </Button>
                 </p>
             )}
         </div>

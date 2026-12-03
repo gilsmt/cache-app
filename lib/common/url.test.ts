@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-    canonicalBookmarkUrl,
+    canonicalLinkUrl,
     isHttpUrl,
     parseDisplayUrl,
     parseStandaloneUrl,
@@ -70,12 +70,12 @@ describe("url helpers use the non-throwing parser", () => {
         ).toBe("https://example.com/Article?tag=News");
     });
 
-    test("canonicalBookmarkUrl drops tracking params and fragments by default", () => {
+    test("canonicalLinkUrl drops tracking params and fragments by default", () => {
         expect(
-            canonicalBookmarkUrl(
+            canonicalLinkUrl(
                 "https://www.example.com/a?utm_source=x&b=2#/route"
             )
         ).toBe("example.com/a?b=2");
-        expect(canonicalBookmarkUrl("not a url :::")).toBeNull();
+        expect(canonicalLinkUrl("not a url :::")).toBeNull();
     });
 });

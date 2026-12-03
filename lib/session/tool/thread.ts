@@ -1,5 +1,6 @@
 import type { ToolSet } from "ai";
 import type { AutomationAgentSource } from "../ai/runner";
+import { buildArtifactTools } from "./artifact";
 import { buildAutomationPayloadItemsTool } from "./automation-items";
 import { buildAutomationPayloadSummaryTool } from "./automation-summary";
 import { buildGitHubRepoTool } from "./github";
@@ -9,10 +10,17 @@ import { buildWebSearchTool } from "./websearch";
 
 export function buildThreadAgentTools(args: {
     runId: string | null;
+    requestId: string;
     userId: string;
 }) {
     const state: { sources: AutomationAgentSource[] } = { sources: [] };
     const tools = {
+        ...buildArtifactTools({
+            context: {
+                operationScope: `thread:${args.requestId}`,
+                userId: args.userId,
+            },
+        }),
         github_repo: buildGitHubRepoTool(state),
         web_fetch: buildWebFetchTool(state),
         web_search: buildWebSearchTool(state),

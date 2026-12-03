@@ -4,7 +4,7 @@ import { useRefWithInit } from "@base-ui/utils/useRefWithInit";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { cn } from "cn";
-import { T, useGT, useMessages, Var } from "gt-next";
+import { T, useGT, useMessages } from "gt-next";
 import Link from "gt-next/link";
 import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
@@ -30,7 +30,6 @@ import {
     CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { CollapsibleListVertical } from "@/components/ui/collapsible-list";
-import { FadeIn } from "@/components/ui/fade-in";
 import { ChevronDownFilledIcon } from "@/components/ui/icons";
 import { Kbd, KbdCombo } from "@/components/ui/kbd";
 import {
@@ -49,13 +48,15 @@ import {
     executeOpenBehavior,
     executeSyncBehavior,
 } from "@/lib/integrations/client";
+import type {
+    Integration,
+    IntegrationAction,
+    IntegrationActionRole,
+    IntegrationBehavior,
+    IntegrationId,
+} from "@/lib/integrations/registry";
 import {
     INTEGRATION_DEFINITIONS,
-    type Integration,
-    type IntegrationAction,
-    type IntegrationActionRole,
-    type IntegrationBehavior,
-    type IntegrationId,
     isIntegrationActionVisible,
 } from "@/lib/integrations/registry";
 import { getIntegrationIcon } from "@/lib/integrations/resolver";
@@ -285,7 +286,6 @@ async function executeIntegrationAction(args: {
             openRssManageDialog();
             return NO_ACTION_FEEDBACK;
         case "oauth-link":
-        case "social-sign-in":
             await executeConnectBehavior(behavior);
             return NO_ACTION_FEEDBACK;
         case "copy-prompt":
@@ -317,9 +317,7 @@ interface IntegrationsProps {
 export function Integrations({ connectedIntegrations }: IntegrationsProps) {
     return (
         <IntegrationsList data-sidebar-collapsible="">
-            <IntegrationsListTrigger
-                connectedCount={connectedIntegrations.size}
-            >
+            <IntegrationsListTrigger>
                 <T>Integrations</T>
             </IntegrationsListTrigger>
             <IntegrationsListPanel>
@@ -369,17 +367,11 @@ function IntegrationsList({
     );
 }
 
-interface IntegrationsListTriggerProps
-    extends React.ComponentProps<typeof CollapsibleTrigger> {
-    connectedCount: number;
-}
-
 function IntegrationsListTrigger({
     children,
-    connectedCount,
     render,
     ...props
-}: IntegrationsListTriggerProps) {
+}: React.ComponentProps<typeof CollapsibleTrigger>) {
     const gt = useGT();
     const { isIntegrationsListOpen } = useIntegrationsListStore();
 
@@ -410,11 +402,6 @@ function IntegrationsListTrigger({
                     className="-ml-0.5"
                     focusable="false"
                 />
-                <FadeIn className="text-muted-foreground absolute right-2 text-[11px] group-hover:hidden">
-                    <T>
-                        <Var>{connectedCount}</Var> connected
-                    </T>
-                </FadeIn>
                 <Kbd className="invisible ml-auto bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-has-data-open/collapsible:hidden">
                     <KbdCombo keys="mod+shift+i" />
                 </Kbd>

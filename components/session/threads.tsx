@@ -1,6 +1,5 @@
 "use client";
 
-import type { BaseUIEvent } from "@base-ui/react";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
 import { T, useGT, Var } from "gt-next";
@@ -9,8 +8,8 @@ import {
     Archive,
     ArchiveRestore,
     ArchiveX,
-    Ellipsis,
     LayoutList,
+    ListFilter,
     MessageCircle,
     Search,
     Trash2,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { useHotkeys } from "react-hotkeys-hook";
 import { createStore } from "stan-js";
 import { storage } from "stan-js/storage";
@@ -30,18 +30,6 @@ import {
 } from "@/components/ui/collapsible";
 import { CollapsibleListVertical } from "@/components/ui/collapsible-list";
 import {
-    Combobox,
-    ComboboxCollection,
-    ComboboxEmpty,
-    ComboboxGroup,
-    ComboboxGroupLabel,
-    ComboboxInput,
-    ComboboxItem,
-    ComboboxList,
-    ComboboxPopup,
-    ComboboxTrigger,
-} from "@/components/ui/combobox";
-import {
     Dialog,
     DialogClose,
     DialogDescription,
@@ -53,7 +41,8 @@ import {
 import { ErrorMessage } from "@/components/ui/error-message";
 import { HighlightMark } from "@/components/ui/highlight-mark";
 import { ChevronDownFilledIcon } from "@/components/ui/icons";
-import { CmdKbd, Kbd } from "@/components/ui/kbd";
+import { Input } from "@/components/ui/input";
+import { useSystemControlKey } from "@/components/ui/kbd";
 import {
     Menu,
     MenuGroupLabel,
@@ -71,14 +60,14 @@ import {
 } from "@/components/ui/preview-card";
 import { SidebarItem, SidebarItemValue } from "@/components/ui/sidebar";
 import { Ticker } from "@/components/ui/ticker";
+import type { RelativeDateGroupId } from "@/lib/collections/groups";
 import {
     RELATIVE_DATE_GROUP_IDS,
-    type RelativeDateGroupId,
     resolveRelativeDateGroupId,
 } from "@/lib/collections/groups";
 import { ACTION_STATUS } from "@/lib/common/constants";
-import { type Dayjs, dayjs } from "@/lib/common/dayjs";
-import { getSystemControlKey } from "@/lib/common/keyboard";
+import type { Dayjs } from "@/lib/common/dayjs";
+import { dayjs } from "@/lib/common/dayjs";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getTextMatchScore } from "@/lib/common/string";
 import { normalizePathname } from "@/lib/common/url";
@@ -105,10 +94,6 @@ interface ThreadSection {
     groupId: RelativeDateGroupId;
     threads: ThreadListItem[];
 }
-
-type ThreadSearchOption =
-    | { query: string; type: "filter" }
-    | { query: ""; type: "clear" };
 
 interface ThreadsListContext {
     onClearSearch: () => void;
@@ -170,39 +155,6 @@ function getVisibleThreads(
         .filter(({ score }) => score > 0)
         .toSorted((left, right) => right.score - left.score)
         .map(({ thread }) => thread);
-}
-
-function getThreadSearchOptions(
-    inputValue: string,
-    activeQuery: string
-): ThreadSearchOption[] {
-    const query = inputValue.trim();
-    const currentQuery = activeQuery.trim();
-    const options: ThreadSearchOption[] = [];
-
-    if (query.length > 0 || currentQuery.length > 0) {
-        options.push({
-            query: query.length > 0 ? query : currentQuery,
-            type: "filter",
-        });
-    }
-
-    if (currentQuery.length > 0) {
-        options.push({ query: "", type: "clear" });
-    }
-
-    return options;
-}
-
-function isThreadSearchOptionEqual(
-    left: ThreadSearchOption,
-    right: ThreadSearchOption
-): boolean {
-    return left.type === right.type && left.query === right.query;
-}
-
-function getThreadSearchOptionValue(option: ThreadSearchOption): string {
-    return option.type === "clear" ? "Clear title filter" : option.query;
 }
 
 function groupThreadsByUpdatedAt(
@@ -352,11 +304,8 @@ export function Threads({ threads }: ThreadsProps) {
                     <ThreadsListTrigger>
                         <T>Recents</T>
                     </ThreadsListTrigger>
-                    <div className="pointer-events-none absolute right-1 flex items-center justify-end gap-1 text-nowrap">
-                        <ThreadsListClear className="pointer-events-auto" />
-                        <ThreadsListCombobox className="pointer-events-auto" />
-                        <ThreadsListFilterTrigger className="pointer-events-auto" />
-                    </div>
+                    <ThreadsListFilterMenu />
+                    <ThreadsListSearch />
                 </div>
                 <ThreadsListPanel>
                     <ThreadsListEmpty />
@@ -369,39 +318,6 @@ export function Threads({ threads }: ThreadsProps) {
             </ThreadsList>
             <ThreadsListDeleteDialog />
         </ThreadsListContext>
-    );
-}
-
-function ThreadsListClear({
-    onClick: onClickProp,
-    ...props
-}: React.ComponentProps<typeof Button>) {
-    const gt = useGT();
-    const { onClearSearch, textMatchQuery } = useThreadsListContext();
-
-    const onClick = useStableCallback(onClickProp);
-    const handleClick = useStableCallback(
-        (event: BaseUIEvent<React.MouseEvent<HTMLButtonElement>>) => {
-            onClick?.(event);
-            onClearSearch();
-        }
-    );
-
-    if (textMatchQuery.trim().length === 0) {
-        return null;
-    }
-
-    return (
-        <Button
-            {...props}
-            aria-label={gt("Clear search")}
-            onClick={handleClick}
-            size="icon-xs"
-            title={gt("Clear search")}
-            variant="ghost"
-        >
-            <X aria-hidden className="size-3.5" focusable="false" />
-        </Button>
     );
 }
 
@@ -437,7 +353,7 @@ function ThreadsListTrigger({
     );
 }
 
-function ThreadsListFilterTrigger(
+function ThreadsListFilterMenu(
     props: React.ComponentProps<typeof MenuTrigger>
 ) {
     const gt = useGT();
@@ -462,7 +378,11 @@ function ThreadsListFilterTrigger(
                     />
                 }
             >
-                <Ellipsis aria-hidden className="size-3.5" focusable="false" />
+                <ListFilter
+                    aria-hidden
+                    className="size-3.5"
+                    focusable="false"
+                />
             </MenuTrigger>
             <MenuPopup align="start" positionMethod="fixed" side="bottom">
                 <MenuRadioGroup onValueChange={handleViewChange} value={view}>
@@ -495,122 +415,107 @@ function ThreadsListFilterTrigger(
     );
 }
 
-function ThreadsListCombobox(
-    props: React.ComponentProps<typeof ComboboxTrigger>
-) {
+function ThreadsListSearch() {
+    const controlKey = useSystemControlKey();
     const gt = useGT();
     const { setIsOpen, setTextMatchQuery, textMatchQuery } =
         useThreadsListStore();
-    const [isSearchOpen, setIsSearchOpen] = React.useState(false);
-    const [inputValue, setInputValue] = React.useState("");
+    const { onClearSearch } = useThreadsListContext();
 
-    const searchOptions = getThreadSearchOptions(inputValue, textMatchQuery);
-    const value: ThreadSearchOption | null =
-        textMatchQuery.trim().length > 0
-            ? { query: textMatchQuery, type: "filter" }
-            : null;
+    const [isEditing, setIsEditing] = React.useState(false);
+    const inputRef = React.useRef<HTMLInputElement>(null);
+    const buttonRef = React.useRef<HTMLButtonElement>(null);
 
-    const handleValueChange = useStableCallback(
-        (nextValue: ThreadSearchOption | null) => {
-            if (!nextValue) {
-                return;
-            }
+    const openSearch = useStableCallback(() => {
+        flushSync(() => {
+            setIsOpen(true);
+            setIsEditing(true);
+        });
+        inputRef.current?.focus();
+    });
 
-            setTextMatchQuery(nextValue.query);
-            setInputValue("");
-            setIsSearchOpen(false);
+    const clearSearch = useStableCallback(() => {
+        flushSync(() => {
+            onClearSearch();
+            setIsEditing(false);
+        });
+        buttonRef.current?.focus();
+    });
+
+    const handleChange = useStableCallback(
+        (event: React.ChangeEvent<HTMLInputElement>) => {
+            setIsEditing(true);
+            setTextMatchQuery(event.target.value);
         }
     );
 
-    const handleOpenChange = useStableCallback((nextOpen: boolean) => {
-        setIsSearchOpen(nextOpen);
-        if (nextOpen) {
-            setIsOpen(true);
+    const handleKeyDown = useStableCallback(
+        (event: React.KeyboardEvent<HTMLInputElement>) => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                clearSearch();
+            }
         }
-    });
+    );
 
-    const handleSearchHotkey = useStableCallback((event: KeyboardEvent) => {
-        event.preventDefault();
-        setIsOpen(true);
-        setIsSearchOpen(true);
-    });
-
-    useHotkeys("mod+f", handleSearchHotkey, {
+    useHotkeys("mod+f", openSearch, {
         description: "Search chats",
-        enabled: !isSearchOpen,
         preventDefault: true,
     });
 
-    return (
-        <Combobox<ThreadSearchOption>
-            autoHighlight
-            filter={null}
-            inputValue={inputValue}
-            isItemEqualToValue={isThreadSearchOptionEqual}
-            items={searchOptions}
-            itemToStringValue={getThreadSearchOptionValue}
-            onInputValueChange={setInputValue}
-            onOpenChange={handleOpenChange}
-            onValueChange={handleValueChange}
-            open={isSearchOpen}
-            value={value}
-        >
-            <ComboboxTrigger
-                {...props}
-                render={
-                    <Button
-                        aria-label={gt("Search chats")}
-                        className={
-                            textMatchQuery.trim().length > 0
-                                ? "text-primary"
-                                : undefined
-                        }
-                        size="icon-xs"
-                        title={`${gt("Search chats")} (${getSystemControlKey()}F)`}
-                        variant="ghost"
-                    />
-                }
-            >
-                <Search aria-hidden className="size-3.5" focusable="false" />
-            </ComboboxTrigger>
-            <ComboboxPopup align="start" positionMethod="fixed" side="bottom">
-                <ComboboxInput
-                    endAddon={
-                        <Kbd>
-                            <CmdKbd />F
-                        </Kbd>
-                    }
-                    placeholder="Filter chat titles…"
+    if (isEditing || textMatchQuery.length > 0) {
+        return (
+            <div className="relative min-w-0 flex-1">
+                <Input
+                    aria-label={gt("Search chats")}
+                    className="[&_input]:pe-7"
+                    onChange={handleChange}
+                    onKeyDown={handleKeyDown}
+                    placeholder={gt("Filter chat titles…")}
+                    ref={inputRef}
+                    size="sm"
+                    type="search"
+                    value={textMatchQuery}
                 />
-                <ComboboxEmpty>
-                    <T>Type a chat title to filter</T>
-                </ComboboxEmpty>
-                <ComboboxList>
-                    {searchOptions.length > 0 ? (
-                        <ComboboxGroup items={searchOptions}>
-                            <ComboboxGroupLabel>
-                                <T>Match chat title</T>
-                            </ComboboxGroupLabel>
-                            <ComboboxCollection>
-                                {(option: ThreadSearchOption) => (
-                                    <ComboboxItem
-                                        key={`${option.type}:${option.query}`}
-                                        shouldShowIndicatorLast
-                                        value={option}
-                                    >
-                                        {option.type === "clear" ? (
-                                            <T>Clear title filter</T>
-                                        ) : (
-                                            `“${option.query}”`
-                                        )}
-                                    </ComboboxItem>
-                                )}
-                            </ComboboxCollection>
-                        </ComboboxGroup>
-                    ) : null}
-                </ComboboxList>
-            </ComboboxPopup>
-        </Combobox>
+                <ThreadsListSearchClear onClick={clearSearch} />
+            </div>
+        );
+    }
+
+    return (
+        <Button
+            aria-label={gt("Search chats")}
+            onClick={openSearch}
+            ref={buttonRef}
+            size="icon-xs"
+            title={
+                controlKey
+                    ? `${gt("Search chats")} (${controlKey}F)`
+                    : gt("Search chats")
+            }
+            variant="ghost"
+        >
+            <Search aria-hidden className="size-3.5" focusable="false" />
+        </Button>
+    );
+}
+
+function ThreadsListSearchClear({
+    onClick,
+}: Pick<React.ComponentProps<typeof Button>, "onClick">) {
+    const gt = useGT();
+
+    return (
+        <Button
+            aria-label={gt("Clear search")}
+            className="absolute inset-e-1 top-1/2 -translate-y-1/2"
+            onClick={onClick}
+            size="icon-xs"
+            title={gt("Clear search")}
+            variant="ghost"
+        >
+            <X aria-hidden className="size-3.5" focusable="false" />
+        </Button>
     );
 }
 

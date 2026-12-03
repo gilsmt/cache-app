@@ -2,11 +2,9 @@
 @import "tailwindcss";
 @import "shadcn/tailwind.css";
 
-/* ── React-medium-image-zoom ── */
 @import "react-medium-image-zoom/dist/styles.css";
 
-/* ── Streamdown ── */
-@source "../node_modules/streamdown/dist/*.js";
+@import "@pierre/words/styles.css" layer(components);
 
 /* ── Dark-mode variant ── */
 @custom-variant dark (&:is(.dark *));
@@ -165,9 +163,10 @@
         min-height: 100dvh;
         padding-inline-start: env(safe-area-inset-left, 0px);
         padding-inline-end: env(safe-area-inset-right, 0px);
+        color: var(--foreground);
         overflow-wrap: anywhere;
+        background-color: var(--background);
         isolation: isolate;
-        @apply bg-background text-foreground;
     }
 
     /* Fixed strips give Mobile Safari a background to extend behind its

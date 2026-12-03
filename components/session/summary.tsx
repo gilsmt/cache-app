@@ -2,14 +2,13 @@
 
 import { cn } from "cn";
 import * as HeatGraph from "heat-graph";
+import type { LucideIcon } from "lucide-react";
 import {
     CalendarDays,
     ChartPie,
     Clock,
     Files,
-    GlobeX,
     Grid2x2,
-    type LucideIcon,
     Star,
 } from "lucide-react";
 import type * as React from "react";
@@ -33,7 +32,7 @@ import {
     PopoverPopup,
     PopoverTrigger,
 } from "@/components/ui/popover";
-import type { LibraryMetricsSnapshot } from "@/lib/collections/metrics";
+import type { Summary as ArtifactSummary } from "@/lib/artifacts/summary";
 import { formatSharePercent } from "@/lib/common/number";
 
 const ACTIVITY_COLOR_SCALE = [
@@ -116,13 +115,13 @@ export function SummaryTrigger({
 }
 
 interface SummaryPopupProps extends React.ComponentProps<typeof PopoverPopup> {
-    metrics: LibraryMetricsSnapshot;
     onClearFilters?: () => void;
+    summary: ArtifactSummary;
 }
 
 export function SummaryPopup({
     className,
-    metrics,
+    summary,
     onClearFilters,
     side = "top",
     align = "start",
@@ -149,7 +148,7 @@ export function SummaryPopup({
                         </PopoverClose>
                     ) : undefined
                 }
-                metrics={metrics}
+                summary={summary}
             />
         </PopoverPopup>
     );
@@ -158,13 +157,13 @@ export function SummaryPopup({
 interface SummaryDataListProps
     extends Omit<React.ComponentProps<typeof DataList>, "children"> {
     actions?: React.ReactNode;
-    metrics: LibraryMetricsSnapshot;
+    summary: ArtifactSummary;
 }
 
 function SummaryDataList({
     actions,
     className,
-    metrics,
+    summary,
     ...props
 }: SummaryDataListProps) {
     const {
@@ -173,9 +172,8 @@ function SummaryDataList({
         duplicateCount,
         favoriteCount,
         itemCount,
-        sourceSegments,
-        unreachableCount,
-    } = metrics;
+        hostSegments,
+    } = summary;
 
     const rows: readonly DataListRow[] = [
         { icon: Star, label: "Favorites", value: favoriteCount },
@@ -189,14 +187,9 @@ function SummaryDataList({
             label: "Duplicates",
             value: duplicateCount,
         },
-        {
-            icon: GlobeX,
-            label: "Unreachable",
-            value: unreachableCount,
-        },
     ];
 
-    const hasSourceSegments = sourceSegments.length > 0;
+    const hasHostSegments = hostSegments.length > 0;
 
     return (
         <DataList {...props} className={cn("-my-2", className)}>
@@ -209,11 +202,11 @@ function SummaryDataList({
             <DataListSection defaultOpen>
                 <DataListSectionTrigger
                     endAddon={
-                        hasSourceSegments ? (
+                        hasHostSegments ? (
                             <DataListBarChart
                                 className="ml-auto max-w-1/3 group-data-open/collapsible:hidden"
                                 isDecorative
-                                segments={sourceSegments}
+                                segments={hostSegments}
                             />
                         ) : null
                     }
@@ -221,14 +214,14 @@ function SummaryDataList({
                     Summary
                 </DataListSectionTrigger>
                 <DataListSectionContent>
-                    {hasSourceSegments ? (
+                    {hasHostSegments ? (
                         <>
                             <DataListBarChart
                                 isDecorative
-                                segments={sourceSegments}
+                                segments={hostSegments}
                             />
                             <DataListGroup>
-                                {sourceSegments.map((segment) => (
+                                {hostSegments.map((segment) => (
                                     <DataListItem
                                         key={segment.key}
                                         segmentKey={segment.key}
@@ -258,9 +251,9 @@ function SummaryDataList({
                         </>
                     ) : (
                         <SummaryEmpty
-                            description="Saved items show up here grouped by source."
+                            description="Saved items show up here grouped by host."
                             icon={ChartPie}
-                            title="No sources yet"
+                            title="No hosts yet"
                         />
                     )}
                 </DataListSectionContent>
@@ -294,7 +287,7 @@ function SummaryDataList({
 }
 
 interface ActivityHeatGraphProps {
-    activity: LibraryMetricsSnapshot["addedActivity"];
+    activity: ArtifactSummary["addedActivity"];
 }
 
 function ActivityHeatGraph({ activity }: ActivityHeatGraphProps) {

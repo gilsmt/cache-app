@@ -1,14 +1,11 @@
 import "server-only";
-
+import type { FilePart, LanguageModel, TextPart } from "ai";
 import {
     APICallError,
-    type FilePart,
     generateText,
-    type LanguageModel,
     LoadAPIKeyError,
     Output,
     RetryError,
-    type TextPart,
 } from "ai";
 import type * as z from "zod";
 import { createLogger } from "@/lib/common/logs/console/logger";
@@ -269,9 +266,9 @@ export async function runGeneration<T>(
         const classification = classifyGenerationError(error);
         log.warn("Generation failed", {
             ...input.logContext,
-            error,
-            errorClassification: classification.message,
             feature: input.feature,
+            operation: input.operation,
+            status: classification.status,
         });
         throw new GenAiGenerationError(
             {

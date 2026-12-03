@@ -31,7 +31,6 @@ export interface RedditAuthenticatedUser {
 
 export interface RedditImportableSavedItem {
     readonly caption: string | null;
-    readonly externalId: string;
     readonly postedAt: Date | null;
     readonly sourceMetadata: Prisma.InputJsonObject;
     readonly url: string;
@@ -199,7 +198,6 @@ function parseSavedItem(
         // Comments carry the parent post in `link_title`; the comment body
         // itself identifies the saved item, so it wins over the parent title.
         caption: title ?? bodyText ?? linkTitle,
-        externalId: record.name,
         postedAt: parseRedditTimestamp(record.created_utc),
         sourceMetadata: {
             reddit: {

@@ -2,8 +2,7 @@ import "server-only";
 
 import { mapConcurrent } from "@/lib/common/array";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { upsertLibraryItemImports } from "@/lib/integrations/import";
-import { LibraryItemSource } from "@/prisma/client/enums";
+import { importArtifactLinks } from "@/lib/integrations/import";
 import { listPinterestBoardPins, listPinterestBoards } from "./api";
 
 const log = createLogger("integrations:pinterest");
@@ -40,47 +39,22 @@ export async function importPinterestBoards(args: {
             4
         );
 
-        const importedExternalIds = new Set<string>();
-        const pinsToImport: {
-            caption: string | null;
-            externalId: string;
-            scrapedAt: Date | null;
-            url: string;
-        }[] = [];
-        let skippedCount = 0;
-
-        for (const pins of boardsWithPins) {
-            for (const pin of pins) {
-                if (importedExternalIds.has(pin.externalId)) {
-                    continue;
-                }
-
-                importedExternalIds.add(pin.externalId);
-                if (!pin.url) {
-                    skippedCount += 1;
-                    continue;
-                }
-                pinsToImport.push(pin);
-            }
-        }
-
-        const upsertResult = await upsertLibraryItemImports({
-            items: pinsToImport,
-            source: LibraryItemSource.pinterest,
+        const result = await importArtifactLinks({
+            items: boardsWithPins.flat(),
             userId,
         });
 
         log.info("Successfully imported Pinterest pins from boards", {
             boardsCount: boards.length,
-            importedCount: upsertResult.upsertedCount,
+            importedCount: result.importedCount,
             userId,
         });
 
         return {
             boardsCount: boards.length,
-            importedCount: upsertResult.upsertedCount,
-            skippedCount: skippedCount + upsertResult.skippedCount,
-            smartCollectionItemIds: upsertResult.smartCollectionItemIds,
+            importedCount: result.importedCount,
+            skippedCount: result.skippedCount,
+            smartCollectionItemIds: result.smartCollectionItemIds,
         };
     } catch (error) {
         log.error("Failed to import Pinterest pins", {

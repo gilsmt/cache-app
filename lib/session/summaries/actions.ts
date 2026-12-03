@@ -2,15 +2,12 @@
 
 import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
 import { getValidationErrorMessage } from "@/lib/common/action";
-import {
-    type GenerationActionStatus,
-    mapGenerationFailure,
-} from "@/lib/session/ai/error";
+import type { GenerationActionStatus } from "@/lib/session/ai/error";
+import { mapGenerationFailure } from "@/lib/session/ai/error";
 import { getCachedCollectionDescription, getCachedOverview } from "./cache";
+import type { CollectionDescriptionRequest, OverviewRequest } from "./schema";
 import {
-    type CollectionDescriptionRequest,
     CollectionDescriptionRequestSchema,
-    type OverviewRequest,
     OverviewRequestSchema,
 } from "./schema";
 import { OVERVIEW_FALLBACK_TEXT } from "./service";

@@ -20,12 +20,8 @@ import {
 import { ErrorMessage } from "@/components/ui/error-message";
 import { Input } from "@/components/ui/input";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import {
-    addFeed,
-    type FeedViewModel,
-    listFeeds,
-    removeFeed,
-} from "@/lib/integrations/rss/actions";
+import type { FeedViewModel } from "@/lib/integrations/rss/actions";
+import { addFeed, listFeeds, removeFeed } from "@/lib/integrations/rss/actions";
 
 const FEEDS_SWR_KEY = "library:rss:feeds";
 

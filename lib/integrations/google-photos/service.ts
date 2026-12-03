@@ -1,11 +1,9 @@
 import "server-only";
 
-import { DEFAULT_BROWSER_PROFILE_ID } from "@/lib/common/constants";
 import { parseDate } from "@/lib/common/date";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { upsertLibraryItemImports } from "@/lib/integrations/import";
+import { importArtifactLinks } from "@/lib/integrations/import";
 import type { Prisma } from "@/prisma/client/client";
-import { LibraryItemSource } from "@/prisma/client/enums";
 import { pickerPollIntervalMs, withPickerAutoclose } from "./api";
 import type {
     GooglePhotosPickedMediaItem,
@@ -43,8 +41,7 @@ export function mapPickerSessionToViewModel(
 
 export interface GooglePhotosImportCandidate {
     readonly caption: string | null;
-    readonly externalId: string;
-    readonly scrapedAt: Date | null;
+    readonly postedAt: Date | null;
     readonly sourceMetadata: Prisma.InputJsonObject;
     readonly url: string;
 }
@@ -83,8 +80,7 @@ export function buildGooglePhotosImportCandidate(
 
     return {
         caption: item.mediaFile?.filename ?? null,
-        externalId: item.id,
-        scrapedAt: parseDate(item.createTime),
+        postedAt: parseDate(item.createTime),
         sourceMetadata: googlePhotosSourceMetadata(item),
         url,
     };
@@ -129,26 +125,23 @@ export async function importGooglePhotosCandidates(args: {
     });
 
     try {
-        const result = await upsertLibraryItemImports({
+        const result = await importArtifactLinks({
             items: candidates.map((candidate) => ({
-                browserProfileId: DEFAULT_BROWSER_PROFILE_ID,
                 caption: candidate.caption,
-                externalId: candidate.externalId,
-                scrapedAt: candidate.scrapedAt,
+                postedAt: candidate.postedAt,
                 sourceMetadata: candidate.sourceMetadata,
                 url: candidate.url,
             })),
-            source: LibraryItemSource.google_photos,
             userId,
         });
 
         log.info("Successfully imported Google Photos candidates", {
-            importedCount: result.upsertedCount,
+            importedCount: result.importedCount,
             userId,
         });
 
         return {
-            importedCount: result.upsertedCount,
+            importedCount: result.importedCount,
             smartCollectionItemIds: result.smartCollectionItemIds,
         };
     } catch (error) {

@@ -51,7 +51,6 @@
         "@lexical/a11y": "0.53.0",
         "@lexical/extension": "0.53.0",
         "@lexical/history": "0.53.0",
-        "@lexical/html": "0.53.0",
         "@lexical/link": "0.53.0",
         "@lexical/list": "0.53.0",
         "@lexical/mdast": "0.53.0",
@@ -105,7 +104,6 @@
         "remark-stringify": "11.0.0",
         "server-only": "0.0.1",
         "stan-js": "1.9.1",
-        "streamdown": "2.8.0",
         "stripe": "23.2.0",
         "swr": "2.5.1",
         "thinking-orbs": "0.3.2",
@@ -133,7 +131,7 @@
         "shadcn": "4.23.0",
         "tailwindcss": "4.3.5",
         "typescript": "7.0.2",
-        "ultracite": "8.3.0"
+        "ultracite": "8.3.1"
     },
     "packageManager": "bun@1.4.5",
     "engines": {

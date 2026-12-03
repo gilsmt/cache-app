@@ -6,21 +6,13 @@ import { parseDate } from "@/lib/common/date";
 import { readResponseJson } from "@/lib/common/http";
 import { fetchWithTimeout } from "@/lib/common/timeout";
 import { IntegrationApiError } from "@/lib/integrations/error";
-import type { Prisma } from "@/prisma/client/client";
+import type { ArtifactImportInput } from "@/lib/integrations/import";
 
 const GITHUB_API_BASE_URL = "https://api.github.com";
 export const GITHUB_API_TIMEOUT_MS = 30_000;
 const GITHUB_API_VERSION = "2022-11-28";
 const GITHUB_PAGE_SIZE = 100;
 const MAX_GITHUB_STARRED_PAGES = 20;
-
-interface GitHubImportableRepository {
-    readonly caption: string | null;
-    readonly externalId: string;
-    readonly postedAt: Date | null;
-    readonly sourceMetadata: Prisma.InputJsonObject;
-    readonly url: string;
-}
 
 interface GitHubAuthenticatedUser {
     readonly avatarUrl: string | null;
@@ -135,9 +127,7 @@ function parseAuthenticatedUser(
     };
 }
 
-function parseRepository(
-    candidate: unknown
-): GitHubImportableRepository | null {
+function parseRepository(candidate: unknown): ArtifactImportInput | null {
     const parsed = GitHubRepositorySchema.safeParse(candidate);
     if (!parsed.success) {
         return null;
@@ -151,7 +141,6 @@ function parseRepository(
 
     return {
         caption: record.description ?? fullName,
-        externalId: String(record.id),
         postedAt: parseDate(record.updated_at),
         sourceMetadata: {
             github: {
@@ -196,11 +185,11 @@ export async function listGitHubStarredRepositories(
 ): Promise<{
     /** True only when a short page ended the walk; a page-cap stop leaves the fetched set partial. */
     complete: boolean;
-    repositories: GitHubImportableRepository[];
+    repositories: ArtifactImportInput[];
     /** True when the page cap stopped pagination before the list ended. */
     truncated: boolean;
 }> {
-    const repositories: GitHubImportableRepository[] = [];
+    const repositories: ArtifactImportInput[] = [];
     let complete = false;
 
     for (let page = 1; page <= MAX_GITHUB_STARRED_PAGES; page += 1) {

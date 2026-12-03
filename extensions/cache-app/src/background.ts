@@ -89,11 +89,15 @@ type YouTubeWatchLaterItem = {
     savedAt: string;
 };
 
+interface AutoSyncMarker {
+    createdAt: number;
+    tabId: number;
+}
+
 const INSTAGRAM_STORAGE_VERSION = 1;
 const TIKTOK_STORAGE_VERSION = 1;
 const YOUTUBE_STORAGE_VERSION = 1;
 const CHROME_SYNC_BATCH_SIZE = 200;
-const DEFAULT_BROWSER_PROFILE_ID = "default";
 
 function formatApiError(body: any, status: any): string {
     if (typeof body?.error === "string" && body.error.trim()) {
@@ -179,14 +183,8 @@ const YOUTUBE_KEYS = {
 };
 
 const CHROME_KEYS = {
-    bookmarkCount: "chromeBookmarkCount",
-    browserProfileId: "chromeBrowserProfileId",
-    deviceId: "chromeDeviceId",
-    deviceName: "chromeDeviceName",
-    lastError: "chromeLastError",
     lastSyncAt: "chromeLastSyncAt",
     pendingEvents: "chromePendingEvents",
-    pendingMode: "chromePendingMode",
     syncEnabled: "chromeSyncEnabled",
 };
 
@@ -224,43 +222,49 @@ function withAutoSyncMarkerLock<T>(
     return promise;
 }
 
-function pruneAutoSyncMarkers(markers: any, now: any) {
-    return markers.filter(
-        (marker) =>
-            typeof marker?.tabId === "number" &&
-            typeof marker?.createdAt === "number" &&
-            now - marker.createdAt < AUTO_SYNC_MARKER_TTL_MS
+function isFreshAutoSyncMarker(
+    marker: unknown,
+    now: number
+): marker is AutoSyncMarker {
+    return (
+        !!marker &&
+        typeof marker === "object" &&
+        "tabId" in marker &&
+        typeof marker.tabId === "number" &&
+        "createdAt" in marker &&
+        typeof marker.createdAt === "number" &&
+        now - marker.createdAt < AUTO_SYNC_MARKER_TTL_MS
     );
 }
 
-async function addPendingAutoSync(tabId: any) {
+async function readAutoSyncMarkers(): Promise<unknown[]> {
+    const stored = await chrome.storage.local.get(STORAGE_KEYS.autoSyncMarkers);
+    const markers: unknown = stored[STORAGE_KEYS.autoSyncMarkers];
+    return Array.isArray(markers) ? markers : [];
+}
+
+async function addPendingAutoSync(tabId: number) {
     await withAutoSyncMarkerLock(async () => {
-        const stored = await chrome.storage.local.get([
-            STORAGE_KEYS.autoSyncMarkers,
-        ]);
-        const existing = Array.isArray(stored[STORAGE_KEYS.autoSyncMarkers])
-            ? stored[STORAGE_KEYS.autoSyncMarkers]
-            : [];
+        const existing = await readAutoSyncMarkers();
         const now = Date.now();
-        const next = pruneAutoSyncMarkers(existing, now)
-            .filter((marker) => marker.tabId !== tabId)
-            .concat({ createdAt: now, tabId });
+        const next = existing.filter(
+            (marker) =>
+                isFreshAutoSyncMarker(marker, now) && marker.tabId !== tabId
+        );
+        next.push({ createdAt: now, tabId });
         await chrome.storage.local.set({
             [STORAGE_KEYS.autoSyncMarkers]: next,
         });
     });
 }
 
-async function consumePendingAutoSync(tabId: any) {
+async function consumePendingAutoSync(tabId: number) {
     return withAutoSyncMarkerLock(async () => {
-        const stored = await chrome.storage.local.get([
-            STORAGE_KEYS.autoSyncMarkers,
-        ]);
-        const existing = Array.isArray(stored[STORAGE_KEYS.autoSyncMarkers])
-            ? stored[STORAGE_KEYS.autoSyncMarkers]
-            : [];
+        const existing = await readAutoSyncMarkers();
         const now = Date.now();
-        const fresh = pruneAutoSyncMarkers(existing, now);
+        const fresh = existing.filter((marker) =>
+            isFreshAutoSyncMarker(marker, now)
+        );
         const matchIndex = fresh.findIndex((marker) => marker.tabId === tabId);
         if (matchIndex === -1) {
             if (fresh.length !== existing.length) {
@@ -349,100 +353,33 @@ function messageSource(msg: any) {
     return "instagram";
 }
 
-function generateClientId(prefix: any) {
-    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-}
+type ChromeBookmark = Partial<
+    Pick<chrome.bookmarks.BookmarkTreeNode, "dateAdded" | "title" | "url">
+>;
 
-async function ensureChromeIdentity() {
-    const stored = await chrome.storage.local.get([
-        CHROME_KEYS.browserProfileId,
-        CHROME_KEYS.deviceId,
-        CHROME_KEYS.deviceName,
-    ]);
-
-    const patch = {};
-    const profileId =
-        typeof stored[CHROME_KEYS.browserProfileId] === "string" &&
-        stored[CHROME_KEYS.browserProfileId]
-            ? stored[CHROME_KEYS.browserProfileId]
-            : generateClientId("chrome_profile");
-    const deviceId =
-        typeof stored[CHROME_KEYS.deviceId] === "string" &&
-        stored[CHROME_KEYS.deviceId]
-            ? stored[CHROME_KEYS.deviceId]
-            : generateClientId("device");
-    if (profileId !== stored[CHROME_KEYS.browserProfileId]) {
-        patch[CHROME_KEYS.browserProfileId] = profileId;
+function mapChromeBookmarkNode(node: ChromeBookmark) {
+    if (!node.url) {
+        return null;
     }
-    if (deviceId !== stored[CHROME_KEYS.deviceId]) {
-        patch[CHROME_KEYS.deviceId] = deviceId;
-    }
-
-    let deviceName =
-        typeof stored[CHROME_KEYS.deviceName] === "string"
-            ? stored[CHROME_KEYS.deviceName]
-            : "";
-    if (!deviceName) {
-        try {
-            const platform = await chrome.runtime.getPlatformInfo();
-            deviceName = `Chrome on ${platform.os}`;
-        } catch {
-            deviceName = "Chrome browser";
-        }
-        patch[CHROME_KEYS.deviceName] = deviceName;
-    }
-
-    if (Object.keys(patch).length > 0) {
-        await chrome.storage.local.set(patch);
-    }
-
-    return { deviceId, deviceName, profileId };
-}
-
-function mapChromeBookmarkNode(node: any, browserProfileId: any) {
     return {
-        dateAdded:
-            typeof node.dateAdded === "number" ? node.dateAdded : undefined,
-        dateGroupModified:
-            typeof node.dateGroupModified === "number"
-                ? node.dateGroupModified
-                : undefined,
-        externalId: String(node.id),
-        index: typeof node.index === "number" ? node.index : undefined,
-        kind: node.url ? "bookmark" : "folder",
-        parentExternalId:
-            typeof node.parentId === "string" && node.parentId
-                ? node.parentId
-                : undefined,
-        title: typeof node.title === "string" ? node.title : "",
-        url:
-            typeof node.url === "string" && node.url
-                ? node.url
-                : `cache://chrome-bookmarks/folder/${encodeURIComponent(browserProfileId)}/${encodeURIComponent(String(node.id))}`,
+        dateAdded: node.dateAdded,
+        kind: "bookmark",
+        title: node.title,
+        url: node.url,
     };
 }
 
 function flattenChromeBookmarkTree(
-    nodes: any,
-    browserProfileId: any,
-    result: any,
-    snapshotIds: any
+    nodes: readonly chrome.bookmarks.BookmarkTreeNode[],
+    bookmarks: NonNullable<ReturnType<typeof mapChromeBookmarkNode>>[]
 ) {
     for (const node of nodes) {
-        const externalId = String(node.id);
-        snapshotIds.push(externalId);
-        result.push({
-            bookmark: mapChromeBookmarkNode(node, browserProfileId),
-            occurredAt: new Date().toISOString(),
-            type: "upsert",
-        });
+        const bookmark = mapChromeBookmarkNode(node);
+        if (bookmark) {
+            bookmarks.push(bookmark);
+        }
         if (node.children) {
-            flattenChromeBookmarkTree(
-                node.children,
-                browserProfileId,
-                result,
-                snapshotIds
-            );
+            flattenChromeBookmarkTree(node.children, bookmarks);
         }
     }
 }
@@ -455,30 +392,8 @@ async function readSyncMetaForUi() {
         TIKTOK_KEYS.lastSyncAt,
         YOUTUBE_KEYS.lastSyncAt,
         YOUTUBE_KEYS.videoCount,
-        CHROME_KEYS.bookmarkCount,
-        CHROME_KEYS.lastError,
-        CHROME_KEYS.lastSyncAt,
-        CHROME_KEYS.pendingEvents,
-        CHROME_KEYS.syncEnabled,
     ]);
-    const chromePending = Array.isArray(data[CHROME_KEYS.pendingEvents])
-        ? data[CHROME_KEYS.pendingEvents].length
-        : 0;
     return {
-        chromeContinuousSync: data[CHROME_KEYS.syncEnabled] !== false,
-        chromeCount:
-            typeof data[CHROME_KEYS.bookmarkCount] === "number"
-                ? data[CHROME_KEYS.bookmarkCount]
-                : 0,
-        chromeLastError:
-            typeof data[CHROME_KEYS.lastError] === "string"
-                ? data[CHROME_KEYS.lastError]
-                : "",
-        chromeLastSyncAt:
-            typeof data[CHROME_KEYS.lastSyncAt] === "string"
-                ? data[CHROME_KEYS.lastSyncAt]
-                : undefined,
-        chromePendingEvents: chromePending,
         instagramCount:
             typeof data[INSTAGRAM_KEYS.bookmarkCount] === "number"
                 ? data[INSTAGRAM_KEYS.bookmarkCount]
@@ -561,8 +476,7 @@ function toIngestItems(items: any) {
             return item;
         }
         const { savedAt: _savedAt, scrapedAt: _scrapedAt, ...rest } = item;
-        // Ingest DTO field name is fixed by the Cache API schema.
-        return { ...rest, scrapedAt: itemSavedAt(item) };
+        return rest;
     });
 }
 
@@ -605,72 +519,55 @@ async function postToOptionalBackend(
     }
 }
 
-async function postYouTubeSnapshot(endpoint: any, apiKey: any, payload: any) {
-    if (!endpoint?.trim()) {
-        throw new Error("Missing YouTube sync endpoint.");
+async function postRequiredSync(
+    source: "chrome" | "youtube",
+    endpoint: string,
+    apiKey: string,
+    payload: unknown
+): Promise<void> {
+    const requestUrl = endpoint.trim();
+    if (!requestUrl) {
+        throw new Error(
+            source === "chrome"
+                ? "Missing Chrome sync endpoint."
+                : "Missing YouTube sync endpoint."
+        );
     }
-    if (!apiKey?.trim()) {
+    const token = apiKey.trim();
+    if (!token) {
         throw new Error(
             "No ingest token found. Open Cache while signed in so the extension can link this browser."
         );
     }
-    const res = await fetch(endpoint.trim(), {
+    const res = await fetch(requestUrl, {
         body: JSON.stringify(payload),
         headers: {
             Accept: "application/json",
-            Authorization: `Bearer ${apiKey.trim()}`,
+            Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
         },
         method: "POST",
     });
     if (!res.ok) {
         const body = await res.text().catch(() => "");
-        throw new Error(
-            `YouTube Watch Later sync failed (${res.status}): ${body}`
-        );
+        const operation =
+            source === "chrome"
+                ? "Chrome bookmark sync"
+                : "YouTube Watch Later sync";
+        throw new Error(`${operation} failed (${res.status}): ${body}`);
     }
-    return res.json().catch(() => null);
-}
-
-async function postChromeSyncBatch(endpoint: any, apiKey: any, payload: any) {
-    if (!endpoint?.trim()) {
-        throw new Error("Missing Chrome sync endpoint.");
-    }
-    if (!apiKey?.trim()) {
-        throw new Error(
-            "No ingest token found. Open Cache while signed in so the extension can link this browser."
-        );
-    }
-    const res = await fetch(endpoint.trim(), {
-        body: JSON.stringify(payload),
-        headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${apiKey.trim()}`,
-            "Content-Type": "application/json",
-        },
-        method: "POST",
-    });
-    if (!res.ok) {
-        const body = await res.text().catch(() => "");
-        throw new Error(`Chrome bookmark sync failed (${res.status}): ${body}`);
-    }
-    return res.json().catch(() => null);
+    await res.json().catch(() => null);
 }
 
 async function readChromeQueueState() {
     const data = await chrome.storage.local.get([
         CHROME_KEYS.pendingEvents,
-        CHROME_KEYS.pendingMode,
         CHROME_KEYS.syncEnabled,
     ]);
     return {
         events: Array.isArray(data[CHROME_KEYS.pendingEvents])
             ? data[CHROME_KEYS.pendingEvents]
             : [],
-        mode:
-            data[CHROME_KEYS.pendingMode] === CHROME_SYNC_MODES.oneTimeImport
-                ? CHROME_SYNC_MODES.oneTimeImport
-                : CHROME_SYNC_MODES.continuous,
         // Opt-in: missing key means disabled until the user links Cache.
         syncEnabled: data[CHROME_KEYS.syncEnabled] === true,
     };
@@ -683,8 +580,6 @@ async function enableChromeContinuousSync() {
 }
 
 async function bootstrapChromeBookmarkSync() {
-    await ensureChromeIdentity();
-
     const data = await chrome.storage.local.get([
         CHROME_KEYS.lastSyncAt,
         CHROME_KEYS.syncEnabled,
@@ -713,13 +608,7 @@ async function bootstrapChromeBookmarkSync() {
     await flushChromeBookmarkQueue();
 }
 
-async function setChromeLastError(message: any) {
-    await chrome.storage.local.set({
-        [CHROME_KEYS.lastError]: message,
-    });
-}
-
-async function enqueueChromeEvents(events: any, mode: any) {
+async function enqueueChromeEvents(events: any) {
     if (!Array.isArray(events) || events.length === 0) {
         return;
     }
@@ -727,7 +616,6 @@ async function enqueueChromeEvents(events: any, mode: any) {
         const current = await readChromeQueueState();
         await chrome.storage.local.set({
             [CHROME_KEYS.pendingEvents]: [...current.events, ...events],
-            [CHROME_KEYS.pendingMode]: mode ?? current.mode,
         });
     });
     await notifySyncProgress("chrome");
@@ -744,9 +632,7 @@ async function flushChromeBookmarkQueue() {
                 const { pendingEvents, settings } = await withQueueLock(
                     async () => {
                         const settings = await chrome.storage.local.get([
-                            CHROME_KEYS.bookmarkCount,
                             CHROME_KEYS.pendingEvents,
-                            CHROME_KEYS.pendingMode,
                             STORAGE_KEYS.syncApiKey,
                             STORAGE_KEYS.syncEndpoint,
                         ]);
@@ -764,7 +650,6 @@ async function flushChromeBookmarkQueue() {
                 }
 
                 try {
-                    const identity = await ensureChromeIdentity();
                     const apiKey =
                         typeof settings[STORAGE_KEYS.syncApiKey] === "string"
                             ? settings[STORAGE_KEYS.syncApiKey]
@@ -776,12 +661,6 @@ async function flushChromeBookmarkQueue() {
                     const endpoint =
                         ingestEndpointForSource(storedEndpoint, "chrome") ||
                         defaultChromeSyncEndpoint();
-                    const mode =
-                        settings[CHROME_KEYS.pendingMode] ===
-                        CHROME_SYNC_MODES.oneTimeImport
-                            ? CHROME_SYNC_MODES.oneTimeImport
-                            : CHROME_SYNC_MODES.continuous;
-
                     await notifySyncProgress("chrome");
 
                     let offset = 0;
@@ -790,42 +669,14 @@ async function flushChromeBookmarkQueue() {
                             offset,
                             offset + CHROME_SYNC_BATCH_SIZE
                         );
-                        await postChromeSyncBatch(endpoint, apiKey, {
-                            browserProfileId:
-                                identity.profileId ||
-                                DEFAULT_BROWSER_PROFILE_ID,
-                            device: {
-                                id: identity.deviceId,
-                                name: identity.deviceName,
-                            },
+                        await postRequiredSync("chrome", endpoint, apiKey, {
                             events: batch,
-                            mode,
-                            syncedAt: new Date().toISOString(),
                         });
                         offset += batch.length;
                     }
 
-                    const bookmarkCount = pendingEvents.reduce(
-                        (count, event) => {
-                            if (
-                                event?.type === "upsert" ||
-                                event?.type === "move"
-                            ) {
-                                return (
-                                    count +
-                                    (event.bookmark?.kind === "bookmark"
-                                        ? 1
-                                        : 0)
-                                );
-                            }
-                            return count;
-                        },
-                        0
-                    );
-
-                    const { remaining } = await withQueueLock(async () => {
+                    const remainingCount = await withQueueLock(async () => {
                         const afterFlush = await chrome.storage.local.get([
-                            CHROME_KEYS.bookmarkCount,
                             CHROME_KEYS.pendingEvents,
                         ]);
                         const afterPending = Array.isArray(
@@ -838,22 +689,14 @@ async function flushChromeBookmarkQueue() {
                         );
 
                         await chrome.storage.local.set({
-                            [CHROME_KEYS.bookmarkCount]: Math.max(
-                                typeof afterFlush[CHROME_KEYS.bookmarkCount] ===
-                                    "number"
-                                    ? afterFlush[CHROME_KEYS.bookmarkCount]
-                                    : 0,
-                                bookmarkCount
-                            ),
-                            [CHROME_KEYS.lastError]: "",
                             [CHROME_KEYS.lastSyncAt]: new Date().toISOString(),
                             [CHROME_KEYS.pendingEvents]: remaining,
                         });
-                        return { remaining };
+                        return remaining.length;
                     });
                     await notifySyncDone("chrome");
 
-                    if (remaining.length === 0) {
+                    if (remainingCount === 0) {
                         break;
                     }
                     // Continue to flush any events that arrived mid-flight.
@@ -864,7 +707,6 @@ async function flushChromeBookmarkQueue() {
                         "[Cache App] Chrome bookmark sync error:",
                         error
                     );
-                    await setChromeLastError(message);
                     await notifySyncError("CHROME_SYNC_FAILED", message);
                     break;
                 }
@@ -877,64 +719,36 @@ async function flushChromeBookmarkQueue() {
     return chromeFlushInFlight;
 }
 
-async function queueChromeBookmarkNode(node: any, type: any) {
-    const identity = await ensureChromeIdentity();
-    const bookmark = mapChromeBookmarkNode(node, identity.profileId);
-    await enqueueChromeEvents(
-        [
-            {
-                bookmark,
-                occurredAt: new Date().toISOString(),
-                type,
-            },
-        ],
-        CHROME_SYNC_MODES.continuous
-    );
-    await flushChromeBookmarkQueue();
-}
+async function queueChromeBookmarkNode(node: ChromeBookmark) {
+    const bookmark = mapChromeBookmarkNode(node);
+    if (!bookmark || !(await readChromeQueueState()).syncEnabled) {
+        return;
+    }
 
-async function queueChromeDelete(externalId: any) {
-    await enqueueChromeEvents(
-        [
-            {
-                externalId: String(externalId),
-                occurredAt: new Date().toISOString(),
-                type: "delete",
-            },
-        ],
-        CHROME_SYNC_MODES.continuous
-    );
+    await enqueueChromeEvents([{ bookmark, type: "upsert" }]);
     await flushChromeBookmarkQueue();
 }
 
 async function runChromeInitialImport(mode: any) {
-    const identity = await ensureChromeIdentity();
     const tree = await chrome.bookmarks.getTree();
-    const events = [];
-    const snapshotExternalIds = [];
-    flattenChromeBookmarkTree(
-        tree,
-        identity.profileId,
-        events,
-        snapshotExternalIds
-    );
-
-    const bookmarkCount = events.reduce(
-        (count, event) => count + (event.bookmark?.kind === "bookmark" ? 1 : 0),
-        0
-    );
-
-    events.push({
-        snapshotExternalIds,
-        type: "import_complete",
-    });
+    if (tree.length === 0) {
+        throw new Error("Chrome returned no bookmark tree.");
+    }
+    const bookmarks: NonNullable<ReturnType<typeof mapChromeBookmarkNode>>[] =
+        [];
+    flattenChromeBookmarkTree(tree, bookmarks);
+    const events = bookmarks.map((bookmark) => ({
+        bookmark,
+        type: "upsert",
+    }));
 
     await chrome.storage.local.set({
-        [CHROME_KEYS.bookmarkCount]: bookmarkCount,
-        [CHROME_KEYS.lastError]: "",
+        ...(events.length === 0
+            ? { [CHROME_KEYS.lastSyncAt]: new Date().toISOString() }
+            : {}),
         [CHROME_KEYS.syncEnabled]: mode === CHROME_SYNC_MODES.continuous,
     });
-    await enqueueChromeEvents(events, mode);
+    await enqueueChromeEvents(events);
     await flushChromeBookmarkQueue();
 }
 
@@ -1094,18 +908,13 @@ function sanitizeYouTubeSnapshotItem(item: any) {
 }
 
 async function syncYouTubeSnapshot(endpoint: any, apiKey: any, items: any) {
-    const identity = await ensureChromeIdentity();
     const payloadItems = toIngestItems(
         items
             .map((item) => sanitizeYouTubeSnapshotItem(item))
             .filter((item) => item !== null)
     );
-    await postYouTubeSnapshot(endpoint, apiKey, {
-        browserProfileId: identity.profileId || DEFAULT_BROWSER_PROFILE_ID,
+    await postRequiredSync("youtube", endpoint, apiKey, {
         items: payloadItems,
-        snapshotComplete: true,
-        sourceDeviceId: identity.deviceId,
-        sourceDeviceName: identity.deviceName,
     });
 }
 
@@ -1217,60 +1026,37 @@ async function persistBookmarkItems(items: any, options: any) {
 }
 
 chrome.bookmarks.onCreated.addListener((_id, node) => {
-    void queueChromeBookmarkNode(node, "upsert");
+    void queueChromeBookmarkNode(node);
 });
 
-chrome.bookmarks.onRemoved.addListener((id) => {
-    void queueChromeDelete(id);
-});
-
-chrome.bookmarks.onChanged.addListener((id) => {
+chrome.bookmarks.onChanged.addListener((id, change) => {
+    if (!change.url) {
+        return;
+    }
     void chrome.bookmarks
         .get(id)
-        .then((nodes) => {
-            if (nodes[0]) {
-                return queueChromeBookmarkNode(nodes[0], "upsert");
-            }
-        })
         .catch((error) => {
-            console.warn(
-                "[Cache App] Could not reload changed bookmark",
-                error
-            );
-        });
-});
-
-chrome.bookmarks.onMoved.addListener((id) => {
-    void chrome.bookmarks
-        .get(id)
-        .then((nodes) => {
-            if (nodes[0]) {
-                return queueChromeBookmarkNode(nodes[0], "move");
-            }
+            console.warn("[Cache App] Could not load changed bookmark", error);
+            return [];
         })
-        .catch((error) => {
-            console.warn("[Cache App] Could not reload moved bookmark", error);
-        });
-});
-
-chrome.bookmarks.onChildrenReordered.addListener((id) => {
-    void chrome.bookmarks
-        .getChildren(id)
-        .then((children) =>
-            Promise.all(
-                children.map((child) => queueChromeBookmarkNode(child, "move"))
-            )
+        .then(([bookmark]) =>
+            queueChromeBookmarkNode({ ...change, dateAdded: bookmark?.dateAdded })
         )
         .catch((error) => {
-            console.warn(
-                "[Cache App] Could not reload reordered folder",
-                error
-            );
+            console.warn("[Cache App] Could not queue changed bookmark", error);
         });
 });
 
 chrome.bookmarks.onImportEnded.addListener(() => {
-    void runChromeInitialImport(CHROME_SYNC_MODES.continuous);
+    void readChromeQueueState()
+        .then(({ syncEnabled }) => {
+            if (syncEnabled) {
+                return runChromeInitialImport(CHROME_SYNC_MODES.continuous);
+            }
+        })
+        .catch((error) => {
+            console.warn("[Cache App] Could not import Chrome bookmarks", error);
+        });
 });
 
 chrome.runtime.onInstalled.addListener(() => {

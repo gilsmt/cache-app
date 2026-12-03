@@ -1,4 +1,3 @@
-import * as z from "zod";
 import { LibraryCollectionError } from "@/lib/collections/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { extensionCreateCollectionBodySchema } from "@/lib/integrations/extension/clip/schema";
@@ -8,17 +7,13 @@ import {
 } from "@/lib/integrations/extension/clip/service";
 import {
     authenticateExtensionIngest,
-    extensionIngestCorsHeaders,
+    extensionIngestPreflight,
+    parseExtensionIngestRequest,
 } from "@/lib/integrations/extension/ingest/adapter";
 
 const log = createLogger("api:integrations:extension:collections");
 
-export function OPTIONS(request: Request) {
-    return new Response(null, {
-        headers: extensionIngestCorsHeaders(request),
-        status: 204,
-    });
-}
+export const OPTIONS = extensionIngestPreflight;
 
 export async function GET(request: Request) {
     const authResult = await authenticateExtensionIngest(request);
@@ -54,36 +49,17 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-    const authResult = await authenticateExtensionIngest(request);
-    if (authResult instanceof Response) {
-        return authResult;
+    const parsed = await parseExtensionIngestRequest(
+        request,
+        extensionCreateCollectionBodySchema
+    );
+    if (parsed instanceof Response) {
+        return parsed;
     }
-    const { cors, userId } = authResult;
-
-    let json: unknown;
-    try {
-        json = await request.json();
-    } catch {
-        return Response.json(
-            { error: "Invalid JSON" },
-            { headers: cors, status: 400 }
-        );
-    }
-
-    const parsed = extensionCreateCollectionBodySchema.safeParse(json);
-    if (!parsed.success) {
-        return Response.json(
-            { error: z.treeifyError(parsed.error) },
-            { headers: cors, status: 400 }
-        );
-    }
+    const { body, cors, userId } = parsed;
 
     try {
-        const result = await createExtensionCollection({
-            description: parsed.data.description,
-            name: parsed.data.name,
-            userId,
-        });
+        const result = await createExtensionCollection({ ...body, userId });
         return Response.json({ ok: true, ...result }, { headers: cors });
     } catch (error) {
         if (

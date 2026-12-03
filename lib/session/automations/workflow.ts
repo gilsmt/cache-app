@@ -1,4 +1,5 @@
-import { type ModelCallStreamPart, WorkflowAgent } from "@ai-sdk/workflow";
+import type { ModelCallStreamPart } from "@ai-sdk/workflow";
+import { WorkflowAgent } from "@ai-sdk/workflow";
 import { isStepCount } from "ai";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import type { AutomationAgentInput } from "@/lib/session/ai/agents";
@@ -49,9 +50,7 @@ export async function prepareAutomationRunForWorkflow(args: {
     return await markAutomationRunRunning(args);
 }
 
-export async function executeReadOnlyAutomationRun(
-    ready: AutomationAgentInput
-) {
+export async function executeAutomationRun(ready: AutomationAgentInput) {
     try {
         const plan = await prepareAutomationAgentRun(ready);
         const denial = await protectAutomationAgentRun({
@@ -192,7 +191,7 @@ async function runAutomationAgentForWorkflow(args: {
     });
 
     return {
-        sources: uniqueSources(state.sources),
+        sources: uniqueHosts(state.sources),
         summaryMarkdown: getFinalStepText(result.steps),
         usage: summarizeStepUsage(result.steps),
     };
@@ -224,7 +223,7 @@ function getFinalStepText(steps: Array<{ text?: string }>): string {
     return "The automation completed, but it did not produce a text summary.";
 }
 
-function uniqueSources(sources: AutomationAgentSource[]) {
+function uniqueHosts(sources: AutomationAgentSource[]) {
     const byKey = new Map<string, AutomationAgentSource>();
     for (const source of sources) {
         const tag = source.type === "library_item" ? source.id : source.url;

@@ -1,4 +1,5 @@
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError, getOAuthState } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { nextCookies } from "better-auth/next-js";
 import { genericOAuth, multiSession, oneTap } from "better-auth/plugins";
@@ -37,8 +38,10 @@ const stripeAuthPlugin = stripePlugin();
 
 export const auth = betterAuth({
     account: {
+        updateAccountOnSignIn: false,
         accountLinking: {
             allowDifferentEmails: true,
+            disableImplicitLinking: true,
             enabled: true,
             trustedProviders,
         },
@@ -46,6 +49,26 @@ export const auth = betterAuth({
     appName: APP_NAME,
     baseURL: BASE_AUTH_URL,
     database: prismaAdapter(prisma, { provider: "postgresql" }),
+    databaseHooks: {
+        account: {
+            create: {
+                before: async (account, ctx) => {
+                    if (account.providerId !== "google") {
+                        return;
+                    }
+                    if (ctx?.path === "/link-social") {
+                        throw new APIError("FORBIDDEN", {
+                            message:
+                                "Use the Google account you signed in with.",
+                        });
+                    }
+                    if ((await getOAuthState())?.link) {
+                        return false;
+                    }
+                },
+            },
+        },
+    },
     plugins: [
         i18nPlugin(),
         multiSession(),
@@ -56,10 +79,7 @@ export const auth = betterAuth({
     ],
     secret: serverEnv.BETTER_AUTH_SECRET,
     session: {
-        cookieCache: {
-            enabled: true,
-            maxAge: 24 * 60 * 60,
-        },
+        cookieCache: { enabled: true, maxAge: 5 * 60 },
         expiresIn: 60 * 60 * 24 * 30,
         freshAge: 60 * 60,
         updateAge: 60 * 60 * 24,
@@ -83,6 +103,15 @@ export const auth = betterAuth({
                 await prepareBillingForAccountDeletion(user.id);
             },
             enabled: true,
+        },
+        validateUserInfo: ({ source }) => {
+            if (
+                source.method === "oauth" &&
+                source.action === "sign-in" &&
+                source.oauth?.providerId !== "google"
+            ) {
+                return { error: "integration_sign_in_disabled" };
+            }
         },
     },
 });

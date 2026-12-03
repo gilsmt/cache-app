@@ -1,4 +1,5 @@
-import { isTextUIPart, type UIMessage } from "ai";
+import type { UIMessage } from "ai";
+import { isTextUIPart } from "ai";
 
 export function getMessageText(message: UIMessage): string {
     let text = "";

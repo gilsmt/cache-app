@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { LibraryItemSource } from "@/prisma/client/enums";
+import { ARTIFACT_HOSTS } from "@/lib/integrations/registry";
 import { AI_INPUT_MAX_LENGTH } from "../ai/constants";
 import {
     DEFAULT_COLLECTION_MEMBERSHIP_FILTER,
@@ -11,23 +11,6 @@ import {
 export const ASSISTANT_DOMAIN_FILTER_MAX_LENGTH = 120;
 /** Cap for search_library domainFilters — each domain expands into many URL predicates. */
 export const ASSISTANT_LIBRARY_SEARCH_DOMAIN_FILTER_COUNT_MAX = 40;
-
-export const ASSISTANT_SOURCE_FILTER_VALUES = [
-    LibraryItemSource.cache_note,
-    LibraryItemSource.chrome_bookmarks,
-    LibraryItemSource.extension_clip,
-    LibraryItemSource.github_starred_repositories,
-    LibraryItemSource.google_photos,
-    LibraryItemSource.instagram,
-    LibraryItemSource.markdown_import,
-    LibraryItemSource.other,
-    LibraryItemSource.pinterest,
-    LibraryItemSource.reddit_saved,
-    LibraryItemSource.rss_feed,
-    LibraryItemSource.tiktok,
-    LibraryItemSource.x_bookmarks,
-    LibraryItemSource.youtube_watch_later,
-] as const;
 
 const ASSISTANT_SEARCH_TERM_MAX_LENGTH = 200;
 export const ASSISTANT_VISIBLE_ITEM_LIMIT = 50;
@@ -44,7 +27,7 @@ const ASSISTANT_TIME_ZONE_MAX_LENGTH = 64;
 
 const ASSISTANT_GROUP_BY_VALUES = [
     "none",
-    "source",
+    "host",
     "domain",
     "collection",
     "month-added",
@@ -59,7 +42,7 @@ const ASSISTANT_SORT_MODE_VALUES = [
     "created-newest",
     "created-oldest",
     "count-desc",
-    "source",
+    "host",
     "title",
     "domain",
 ] as const;
@@ -101,9 +84,7 @@ const AssistantComposerStateSchema = z.strictObject({
         .max(ASSISTANT_SEARCH_TERM_COUNT_MAX),
     selectedCollectionIds: z.array(AssistantCollectionIdSchema).max(50),
     sortMode: z.enum(ASSISTANT_SORT_MODE_VALUES),
-    sourceFilters: z
-        .array(z.enum(ASSISTANT_SOURCE_FILTER_VALUES))
-        .max(ASSISTANT_SOURCE_FILTER_VALUES.length),
+    hostFilters: z.array(z.enum(ARTIFACT_HOSTS)).max(ARTIFACT_HOSTS.length),
 });
 
 const AssistantComposerPatchSchema = z
@@ -129,9 +110,9 @@ const AssistantComposerPatchSchema = z
             .max(50)
             .optional(),
         sortMode: z.enum(ASSISTANT_SORT_MODE_VALUES).optional(),
-        sourceFilters: z
-            .array(z.enum(ASSISTANT_SOURCE_FILTER_VALUES))
-            .max(ASSISTANT_SOURCE_FILTER_VALUES.length)
+        hostFilters: z
+            .array(z.enum(ARTIFACT_HOSTS))
+            .max(ARTIFACT_HOSTS.length)
             .optional(),
     })
     .refine(
@@ -197,6 +178,7 @@ const AssistantRuntimeContextSchema = z.strictObject({
 });
 
 export const AssistantRequestSchema = z.strictObject({
+    requestId: z.uuid(),
     composerState: AssistantComposerStateSchema,
     prompt: z.string().trim().min(1).max(AI_INPUT_MAX_LENGTH),
     runtimeContext: AssistantRuntimeContextSchema,
@@ -222,7 +204,7 @@ export const DEFAULT_ASSISTANT_COMPOSER_STATE = {
     searchTerms: [],
     selectedCollectionIds: [],
     sortMode: DEFAULT_SORT_MODE,
-    sourceFilters: [],
+    hostFilters: [],
 } satisfies AssistantRequest["composerState"];
 
 export const AGENT_VIEW_PAGE_ITEM_LIMIT = 100;
@@ -249,13 +231,13 @@ const AgentViewQuerySchema = z.strictObject({
         .max(ASSISTANT_LIBRARY_SEARCH_DOMAIN_FILTER_COUNT_MAX)
         .optional(),
     favoritedOnly: z.boolean().optional(),
-    kind: z.enum(["bookmark", "note"]).optional(),
+    kind: z.enum(["link", "document"]).optional(),
     membership: z
         .enum(ASSISTANT_COLLECTION_MEMBERSHIP_FILTER_VALUES)
         .optional(),
-    sourceFilters: z
-        .array(z.enum(ASSISTANT_SOURCE_FILTER_VALUES))
-        .max(ASSISTANT_SOURCE_FILTER_VALUES.length)
+    hostFilters: z
+        .array(z.enum(ARTIFACT_HOSTS))
+        .max(ARTIFACT_HOSTS.length)
         .optional(),
     text: z.string().trim().min(1).max(AGENT_VIEW_TEXT_MAX_LENGTH).optional(),
 });
@@ -430,8 +412,8 @@ export function isNoopComposerPatch(
             !arraysEqual(patch.searchTerms, state.searchTerms),
         () => patch.sortMode !== undefined && patch.sortMode !== state.sortMode,
         () =>
-            patch.sourceFilters !== undefined &&
-            !arraysEqual(patch.sourceFilters, state.sourceFilters),
+            patch.hostFilters !== undefined &&
+            !arraysEqual(patch.hostFilters, state.hostFilters),
         () =>
             patch.selectedCollectionIds !== undefined &&
             !arraysEqual(

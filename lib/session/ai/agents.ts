@@ -6,6 +6,7 @@ import {
     AUTOMATION_SYSTEM_PROMPT,
     buildAutomationUserMessage,
 } from "../instructions/automations";
+import { buildArtifactTools } from "../tool/artifact";
 import { buildAutomationPayloadItemsTool } from "../tool/automation-items";
 import { buildAutomationPayloadSummaryTool } from "../tool/automation-summary";
 import type { AssistantRequest } from "../tool/composer";
@@ -27,6 +28,10 @@ export const assistantAgent: AgentDefinition<AssistantRequest> = {
     outputTokenLimit: 8192,
     timeoutMs: 60_000,
     tools: ({ input, state, userId }) => ({
+        ...buildArtifactTools({
+            context: { operationScope: `assistant:${input.requestId}`, userId },
+            state,
+        }),
         define_view: buildDefineViewTool({ input, state, userId }),
         github_repo: buildGitHubRepoTool(state),
         search_library: buildLibrarySearchTool({ userId }),
@@ -52,7 +57,7 @@ export const automationAgent: AgentDefinition<AutomationAgentInput> = {
     id: "automation",
     instructions: AUTOMATION_SYSTEM_PROMPT,
     maxSteps: 6,
-    operation: "executeReadOnlyAutomationRun",
+    operation: "executeAutomationRun",
     outputTokenLimit: 8192,
     temperature: 0.3,
     tools: ({ input, state }) => ({

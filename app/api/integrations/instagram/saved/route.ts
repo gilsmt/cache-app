@@ -1,5 +1,5 @@
 import {
-    extensionIngestCorsHeaders,
+    extensionIngestPreflight,
     runExtensionIngestImport,
 } from "@/lib/integrations/extension/ingest/adapter";
 import {
@@ -8,12 +8,7 @@ import {
 } from "@/lib/integrations/instagram/service";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
-export function OPTIONS(request: Request) {
-    return new Response(null, {
-        headers: extensionIngestCorsHeaders(request),
-        status: 204,
-    });
-}
+export const OPTIONS = extensionIngestPreflight;
 
 export function POST(request: Request) {
     return runExtensionIngestImport(request, {

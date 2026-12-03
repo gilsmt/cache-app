@@ -1,35 +1,38 @@
 "use server";
 
 import { request as getArcjetRequest } from "@arcjet/next";
+import { revalidatePath } from "next/cache";
 import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
 import { getValidationErrorMessage } from "@/lib/common/action";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import {
-    type GenerationActionStatus,
-    mapGenerationFailure,
-} from "@/lib/session/ai/error";
+import type { GenerationActionStatus } from "@/lib/session/ai/error";
+import { mapGenerationFailure } from "@/lib/session/ai/error";
 import { resolveAgentViewPage } from "../tool/agent-view";
+import type {
+    AgentViewPage,
+    AgentViewPageRequest,
+    AssistantComposerPatch,
+    AssistantRequest,
+} from "../tool/composer";
 import {
-    type AgentViewPage,
-    type AgentViewPageRequest,
     AgentViewPageRequestSchema,
-    type AssistantComposerPatch,
-    type AssistantRequest,
     AssistantRequestSchema,
 } from "../tool/composer";
 import { assistantAgent } from "./agents";
-import { runAgent } from "./runner";
+import { createAgentRunState, runAgent } from "./runner";
 
 const log = createLogger("intelligence:assistant");
 
 export type AssistantResult =
     | {
+          changedArtifactIds: string[];
           markdown: string;
           operations: AssistantComposerPatch[];
           status: "SUCCESS";
           view?: AgentViewPage | null;
       }
     | {
+          changedArtifactIds: string[];
           markdown?: string;
           message: string;
           status: GenerationActionStatus;
@@ -41,6 +44,7 @@ export async function runAssistant(
     const parsed = AssistantRequestSchema.safeParse(input);
     if (!parsed.success) {
         return {
+            changedArtifactIds: [],
             message: getValidationErrorMessage(
                 parsed,
                 "Enter a valid assistant request."
@@ -53,18 +57,21 @@ export async function runAssistant(
         "Sign in again to use the assistant."
     );
     if (isUnauthenticated(actor)) {
-        return actor;
+        return { ...actor, changedArtifactIds: [] };
     }
 
+    const state = createAgentRunState();
     try {
         const result = await runAgent({
             agent: assistantAgent,
             input: parsed.data,
+            state,
             request: await getArcjetRequest(),
             userId: actor.userId,
         });
 
         return {
+            changedArtifactIds: [...state.changedArtifactIds],
             markdown: result.markdown,
             operations: result.state.operations,
             status: "SUCCESS",
@@ -78,11 +85,16 @@ export async function runAssistant(
 
         return failure.status === "ERROR"
             ? {
+                  changedArtifactIds: [...state.changedArtifactIds],
                   markdown:
                       "The assistant could not complete that request. Please try again.",
                   ...failure,
               }
-            : failure;
+            : { ...failure, changedArtifactIds: [...state.changedArtifactIds] };
+    } finally {
+        if (state.changedArtifactIds.size > 0) {
+            revalidatePath("/library");
+        }
     }
 }
 

@@ -503,19 +503,20 @@ function PopupPanel({
         };
     }, [isUnsupported, isSocial, tab.url]);
 
+    const dismissOnEscape = isClipping || view.kind === "create" ? null : onClose;
+
     useEffect(() => {
+        if (dismissOnEscape === null) {
+            return;
+        }
         const handler = (event: KeyboardEvent) => {
-            if (event.key !== "Escape" || isClipping) {
-                return;
+            if (event.key === "Escape") {
+                dismissOnEscape();
             }
-            if (view.kind === "create") {
-                return;
-            }
-            onClose();
         };
         document.addEventListener("keydown", handler);
         return () => document.removeEventListener("keydown", handler);
-    }, [isClipping, onClose, view.kind]);
+    }, [dismissOnEscape]);
 
     const toggleSelection = (id: string) => {
         setSelectedIds((prev) => {

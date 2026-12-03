@@ -9,12 +9,14 @@ import { getTarget } from "@base-ui/utils/shadowDom";
 import { useRefWithInit } from "@base-ui/utils/useRefWithInit";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
+import { Markdown } from "@pierre/words/react";
 import { cn } from "cn";
 import { T, useGT, Var } from "gt-next";
 import {
     ArrowDownWideNarrow,
     ArrowUpRight,
     Astroid,
+    Bookmark,
     ChevronDown,
     ChevronRight,
     ChevronsDown,
@@ -26,6 +28,7 @@ import {
     DownloadIcon,
     Ellipsis,
     FileSpreadsheetIcon,
+    FileText,
     FolderOpen,
     Funnel,
     Globe,
@@ -42,10 +45,12 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { Streamdown } from "streamdown";
 import { ThinkingOrb } from "thinking-orbs";
+import type {
+    EditorDraft,
+    EditorSaveContext,
+} from "@/components/artifact/panel";
 import {
-    type EditorDraft,
     openSideNote,
     openSidePanel,
     SidePanel,
@@ -59,18 +64,17 @@ import {
 import { useSubscriptionAccess } from "@/components/billing/subscription";
 import { SuccessfulUpgradeDialog } from "@/components/billing/success";
 import { useOverview } from "@/components/hooks/queries/use-overview";
-import {
-    type CollectionMembershipFilter,
-    type ColumnCountMode,
-    type GroupByMode,
-    type SortMode,
-    useComposerFilters,
+import type {
+    CollectionMembershipFilter,
+    ColumnCountMode,
+    GroupByMode,
+    SortMode,
 } from "@/components/hooks/use-composer-filters";
+import { useComposerFilters } from "@/components/hooks/use-composer-filters";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useIsExtensionInstalled } from "@/components/hooks/use-extension-installed";
 import { useHistory } from "@/components/hooks/use-history";
 import { useLastVisited } from "@/components/hooks/use-last-visited";
-import { AssistantViewAttachment } from "@/components/session/assistant-view-attachment";
 import {
     ItemCollectionsCombobox,
     reconcileCollectionTags,
@@ -78,15 +82,16 @@ import {
     sortCollections,
     useCollectionsContext,
 } from "@/components/session/collections";
+import type { ComposerAttachment } from "@/components/session/composer";
 import {
     Composer,
-    type ComposerAttachment,
     ComposerAttachmentChip,
     ComposerChip,
     ComposerInput,
     CopyResponseButton,
     ReadAloudResponseButton,
 } from "@/components/session/composer";
+import type { ItemPeekPlaceholder } from "@/components/session/item";
 import {
     ItemCard,
     ItemCardControls,
@@ -94,11 +99,11 @@ import {
     ItemCardSkeleton,
     ItemCardSurface,
     ItemCardTrigger,
-    type ItemPeekPlaceholder,
 } from "@/components/session/item";
 import {
     ItemsActionsContext,
     ItemsContext,
+    reconcileArtifactRead,
     useItemsActionsContext,
     useItemsStateContext,
 } from "@/components/session/items";
@@ -147,11 +152,11 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { GradientWaveText } from "@/components/ui/gradient-wave-text";
-import {
-    type HoverHotkeyRegion,
-    type HoverHotkeySurface,
-    useHoverHotkeySurface,
+import type {
+    HoverHotkeyRegion,
+    HoverHotkeySurface,
 } from "@/components/ui/hover-hotkey-surface";
+import { useHoverHotkeySurface } from "@/components/ui/hover-hotkey-surface";
 import { ChevronDownFilledIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { CmdKbd, Kbd } from "@/components/ui/kbd";
@@ -163,52 +168,60 @@ import {
     MenuSeparator,
     MenuTrigger,
 } from "@/components/ui/menu";
+import {
+    PreviewCard,
+    PreviewCardDescription,
+    PreviewCardPopup,
+    PreviewCardTitle,
+    PreviewCardTrigger,
+} from "@/components/ui/preview-card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import type {
+    ArtifactDeleteResult,
+    ArtifactFavoriteToggleResult,
+    ArtifactLinkCheckResult,
+    ArtifactsDeleteResult,
+    NoteMutationResult,
+    SaveLinkResult,
+} from "@/lib/artifacts/actions";
 import {
-    type CollectionCreateFromItemsResult,
-    createCollectionFromItems,
+    checkArtifactLinks,
+    createNote,
+    deleteArtifact,
+    deleteArtifacts,
+    readArtifacts,
+    saveLink,
+    toggleArtifactFavorite,
+    updateNote,
+} from "@/lib/artifacts/actions";
+import { getArtifactLabel } from "@/lib/artifacts/display";
+import { collectDuplicateArtifactIds } from "@/lib/artifacts/duplicates";
+import { buildCsvExport } from "@/lib/artifacts/export";
+import {
+    canCheckArtifactLink,
+    LINK_CHECK_BATCH_MAX,
+} from "@/lib/artifacts/link";
+import type { ArtifactWithCollections } from "@/lib/artifacts/service";
+import { buildSummary } from "@/lib/artifacts/summary";
+import type {
+    ArtifactCollectionsUpdateResult,
+    ArtifactsCollectionsUpdateResult,
+    CollectionCreateFromItemsResult,
 } from "@/lib/collections/actions";
 import {
-    buildLibraryItemIndexes,
-    type LibraryItemIndexes,
-} from "@/lib/collections/indexes";
-import {
-    deleteLibraryItem,
-    deleteLibraryItems,
-    type LibraryItemCollectionsUpdateResult,
-    type LibraryItemDeleteResult,
-    type LibraryItemFavoriteToggleResult,
-    type LibraryItemsCollectionsUpdateResult,
-    type LibraryItemsDeleteResult,
-    type LibraryItemsReachabilityProbeResult,
-    probeLibraryItemsReachabilityAction,
-    toggleLibraryItemFavorite,
-    updateLibraryItemCollections,
-    updateLibraryItemsCollections,
-} from "@/lib/collections/items";
-import {
-    collectDuplicateBookmarkItemIds,
-    isLinkProbeCandidate,
-    itemCanonicalGroupKey,
-    LINK_PROBE_MAX_RETRIES,
-    LINK_PROBE_RETRY_BACKOFF_BASE_MS,
-    LINK_REACHABILITY_BATCH_MAX,
-    needsLinkReachabilityProbe,
-} from "@/lib/collections/library-quality";
-import { buildComposerMetrics } from "@/lib/collections/metrics";
-import {
-    buildItemsCsv,
-    getLibraryItemPrimaryText,
-    getLibraryItemTitle,
-    getNoteExcerpt,
-    type LibraryCollectionSummary,
-    type LibraryCollectionTag,
-    type LibraryItemWithCollections,
-    truncateLabel,
+    createCollectionFromItems,
+    updateArtifactCollections,
+    updateArtifactsCollections,
+} from "@/lib/collections/actions";
+import type {
+    LibraryCollectionSummary,
+    LibraryCollectionTag,
 } from "@/lib/collections/utils";
 import {
+    chunk,
+    keyBy,
     mergeById,
     removeValue,
     toggleValue,
@@ -217,36 +230,37 @@ import {
 import { getColorGradientFromName } from "@/lib/common/color";
 import {
     ACTION_STATUS,
+    ARTIFACT_READ_BATCH_SIZE,
     BATCH_UPDATE_MAX_ITEMS,
     CACHE_EXTENSION_DOWNLOAD_URL,
     FALLBACK_URL,
-    ITEM_KIND_BOOKMARK,
-    ITEM_KIND_NOTE,
-    MIME_TYPES,
+    ITEM_KIND_DOCUMENT,
+    ITEM_KIND_LINK,
 } from "@/lib/common/constants";
 import { parseDate } from "@/lib/common/date";
 import { isTextEntryTarget } from "@/lib/common/dom";
 import { revokeFileAttachmentObjectUrl, saveFile } from "@/lib/common/file";
+import { fnv1aHash } from "@/lib/common/hash";
 import { filterValidImageUrls } from "@/lib/common/image";
 import { isSubmitKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { NAME_COLLATOR, slugify, truncateText } from "@/lib/common/string";
 import {
+    NAME_COLLATOR,
+    normalizeAndTruncateText,
+    splitWords,
+    truncateText,
+} from "@/lib/common/string";
+import {
+    canonicalLinkUrl,
     normalizeURL,
     openExternalUrl,
     parseDisplayUrl,
     toValidUrl,
 } from "@/lib/common/url";
-import {
-    type CreateChromeBookmarkFromUrlResult,
-    createChromeBookmarkFromUrl,
-} from "@/lib/integrations/chrome/actions";
-import { getSourceIcon, getSourceLabel } from "@/lib/integrations/resolver";
-import {
-    createNote,
-    type NoteMutationResult,
-    updateNote,
-} from "@/lib/notes/actions";
+import type { ArtifactHost } from "@/lib/integrations/registry";
+import { ARTIFACT_HOSTS, getHostLabel } from "@/lib/integrations/registry";
+import { getHostIcon } from "@/lib/integrations/resolver";
+import { getImagePreviewUrl } from "@/lib/preview/url";
 import type { AssistantResult } from "@/lib/session/ai/actions";
 import { getAgentViewPage, runAssistant } from "@/lib/session/ai/actions";
 import {
@@ -254,13 +268,13 @@ import {
     DEFAULT_COLUMN_COUNT_MODE,
     DEFAULT_SORT_MODE,
 } from "@/lib/session/composer/defaults";
+import type { OverviewContextItem } from "@/lib/session/summaries/schema";
 import {
     OVERVIEW_CONTEXT_ITEMS_LIMIT,
     OVERVIEW_DOMAIN_MAX_LENGTH,
     OVERVIEW_TEXT_MAX_LENGTH,
     OVERVIEW_TITLE_MAX_LENGTH,
     OVERVIEW_URL_MAX_LENGTH,
-    type OverviewContextItem,
 } from "@/lib/session/summaries/schema";
 import { createThreadFromAssistant } from "@/lib/session/threads/actions";
 import type {
@@ -277,13 +291,13 @@ import {
     ASSISTANT_VISIBLE_ITEM_LIMIT,
     ASSISTANT_VISIBLE_ITEM_URL_MAX_LENGTH,
 } from "@/lib/session/tool/composer";
-import { LibraryItemSource } from "@/prisma/client/enums";
 import AppIconSmall from "@/public/cache-icon-small.png";
 
-const DOMAIN_RELATED_SOURCES = new Set<LibraryItemSource>([
-    LibraryItemSource.chrome_bookmarks,
-    LibraryItemSource.other,
-]);
+const VIEW_ATTACHMENT_PREVIEW_ITEM_LIMIT = 4;
+const VIEW_ATTACHMENT_TRIGGER_PREVIEW_LIMIT = 3;
+
+const LINK_CHECK_MAX_RETRIES = 5;
+const LINK_CHECK_RETRY_BACKOFF_BASE_MS = 3000;
 
 const EMPTY_PEEK_PLACEHOLDERS = [
     { aspect: "aspect-[3/4]", id: "library-empty-peek-0" },
@@ -310,7 +324,7 @@ const LOCKED_PEEK_ASPECT_CYCLE = [
 const LOCKED_PEEK_PLACEHOLDERS_MAX = 24;
 
 interface ItemsGroup {
-    items: LibraryItemWithCollections[];
+    items: ArtifactWithCollections[];
     key: string;
     title: string | null;
 }
@@ -335,7 +349,7 @@ interface ItemsListContext {
     onExpandAllSections: () => void;
     onExportSectionResults: (
         sectionTitle: string,
-        items: LibraryItemWithCollections[]
+        items: ArtifactWithCollections[]
     ) => void;
     onToggleSection: (key: string) => void;
     openPickerItemId: string | null;
@@ -350,7 +364,7 @@ interface ItemsGroupContext {
     accentKey: string;
     collapsed: boolean;
     isMainResults: boolean;
-    items: LibraryItemWithCollections[];
+    items: ArtifactWithCollections[];
     onToggle: () => void;
     title: string;
 }
@@ -358,9 +372,9 @@ interface ItemsGroupContext {
 interface SimilarItemFilterState {
     collectionMembershipFilter: CollectionMembershipFilter;
     domainFilters: string[];
+    hostFilters: ArtifactHost[];
     searchTerms: string[];
     selectedCollectionIds: string[];
-    sourceFilters: LibraryItemSource[];
 }
 
 interface FilterItemsInput {
@@ -368,27 +382,40 @@ interface FilterItemsInput {
     domainFilters: string[];
     duplicateItemIds: ReadonlySet<string>;
     duplicatesFilterEnabled: boolean;
+    hostFilters: ArtifactHost[];
     lastVisitedItemIds: string[];
     searchTerms: string[];
     selectedCollectionIds: string[];
-    sourceFilters: LibraryItemSource[];
     unreachableFilterEnabled: boolean;
     unreachableItemIds: ReadonlySet<string>;
 }
 
 interface SimilarItemFilterOptions {
     domain: string;
-    source: LibraryItemSource;
+    host: ArtifactHost;
+}
+
+interface PreviewEntry {
+    orderSeed: number;
+    url: string;
+}
+
+interface ArtifactIndexes {
+    collectionPreviewThumbnailUrlsById: Map<string, string[]>;
+    favoriteItems: ArtifactWithCollections[];
+    itemsByCollectionId: Map<string, ArtifactWithCollections[]>;
+    itemsById: ReadonlyMap<string, ArtifactWithCollections>;
 }
 
 interface ItemIndexesCache {
-    indexes: LibraryItemIndexes;
-    items: LibraryItemWithCollections[];
+    indexes: ArtifactIndexes;
+    items: ArtifactWithCollections[];
 }
 
 const ALL_DOMAIN_FILTER = "__all_domains__";
 const UNSPECIFIC_LIBRARY_DOMAIN = "Other";
 const COLLECTION_NAME_MAX_LENGTH = 64;
+const COLLECTION_PREVIEW_THUMBNAIL_LIMIT = 5;
 const SEARCH_HISTORY_LIMIT = 15;
 /**
  * Keep pasted search terms from using too much local storage or space in the
@@ -408,22 +435,6 @@ const SEARCH_HISTORY_OPTIONS = {
     },
     storageKey: "cache:searchHistory:v1",
 };
-
-const FILTERABLE_LIBRARY_SOURCES = [
-    LibraryItemSource.cache_note,
-    LibraryItemSource.chrome_bookmarks,
-    LibraryItemSource.extension_clip,
-    LibraryItemSource.github_starred_repositories,
-    LibraryItemSource.google_photos,
-    LibraryItemSource.instagram,
-    LibraryItemSource.markdown_import,
-    LibraryItemSource.pinterest,
-    LibraryItemSource.reddit_saved,
-    LibraryItemSource.rss_feed,
-    LibraryItemSource.tiktok,
-    LibraryItemSource.x_bookmarks,
-    LibraryItemSource.youtube_watch_later,
-] as const satisfies LibraryItemSource[];
 
 const MATCH_WORD_SEPARATOR_PATTERN = /[\s:./_-]+/u;
 
@@ -455,14 +466,14 @@ const PALETTE_SORT_OPTIONS = [
     { label: "Created: Newest first", value: "created-newest" },
     { label: "Created: Oldest first", value: "created-oldest" },
     { label: "Count: Most items first", value: "count-desc" },
-    { label: "Source", value: "source" },
+    { label: "Host", value: "host" },
     { label: "Domain", value: "domain" },
     { label: "Title", value: "title" },
 ] satisfies readonly { label: string; value: SortMode }[];
 
 const PALETTE_GROUP_OPTIONS = [
     { label: "No grouping", value: "none" },
-    { label: "Source", value: "source" },
+    { label: "Host", value: "host" },
     { label: "Domain", value: "domain" },
     { label: "Collection", value: "collection" },
     { label: "Year Added", value: "year-added" },
@@ -480,24 +491,20 @@ const PALETTE_COLUMN_OPTIONS = [
     { label: "6 columns", value: "6" },
 ] satisfies readonly { label: string; value: ColumnCountMode }[];
 
-const PALETTE_SOURCE_OPTIONS = [
-    { label: "All sources", value: "all" },
-    ...FILTERABLE_LIBRARY_SOURCES.map((source) => ({
-        label: getSourceLabel(source),
-        value: source,
+const PALETTE_HOST_OPTIONS = [
+    { label: "All hosts", value: "all" },
+    ...ARTIFACT_HOSTS.map((host) => ({
+        label: getHostLabel(host),
+        value: host,
     })),
-    {
-        label: getSourceLabel(LibraryItemSource.other),
-        value: LibraryItemSource.other,
-    },
-] satisfies readonly { label: string; value: LibraryItemSource | "all" }[];
+] satisfies readonly { label: string; value: ArtifactHost | "all" }[];
 
-const PALETTE_SOURCE_FILTER_OPTIONS = PALETTE_SOURCE_OPTIONS.filter(
+const PALETTE_HOST_FILTER_OPTIONS = PALETTE_HOST_OPTIONS.filter(
     (
         option
     ): option is {
         label: string;
-        value: Exclude<(typeof PALETTE_SOURCE_OPTIONS)[number]["value"], "all">;
+        value: Exclude<(typeof PALETTE_HOST_OPTIONS)[number]["value"], "all">;
     } => option.value !== "all"
 );
 
@@ -509,9 +516,9 @@ type ComposerSortMode = Exclude<SortMode, "count-desc">;
 
 interface DecoratedSortableItem {
     domain: string;
-    item: LibraryItemWithCollections;
+    item: ArtifactWithCollections;
     primaryText: string;
-    sourceLabel: string;
+    siteHost: string;
     timestamp: number;
 }
 
@@ -559,7 +566,7 @@ interface ComposerSuggestion {
 interface ItemFacetCounts {
     collectionCounts: Map<string, number>;
     domainCounts: Map<string, number>;
-    sourceCounts: Map<LibraryItemSource, number>;
+    hostCounts: Map<ArtifactHost, number>;
 }
 
 interface TopFacet<TValue> {
@@ -586,9 +593,10 @@ interface BuildComposerSuggestionsInput {
     effectiveGroupBy: EffectiveGroupByMode;
     groupBy: GroupByMode;
     hasAnyRefinements: boolean;
+    hostFilters: ArtifactHost[];
     isEmpty: boolean;
     isExtensionInstalled: boolean;
-    items: LibraryItemWithCollections[];
+    items: ArtifactWithCollections[];
     onClearCollectionFilters: () => void;
     onCreateCollection: () => void;
     onToggleCollectionSelection: (id: string) => void;
@@ -599,17 +607,14 @@ interface BuildComposerSuggestionsInput {
         value: string[] | ((value: string[]) => string[])
     ) => void;
     setGroupBy: (value: GroupByMode) => void;
+    setHostFilters: (
+        value: ArtifactHost[] | ((value: ArtifactHost[]) => ArtifactHost[])
+    ) => void;
     setIsComposerOpen: (value: boolean) => void;
     setQuery: (value: string) => void;
     setSearchTerms: (value: string[] | ((value: string[]) => string[])) => void;
     setSortMode: (value: SortMode) => void;
-    setSourceFilters: (
-        value:
-            | LibraryItemSource[]
-            | ((value: LibraryItemSource[]) => LibraryItemSource[])
-    ) => void;
     sortMode: SortMode;
-    sourceFilters: LibraryItemSource[];
 }
 
 interface BuildComposerStackEntriesInput {
@@ -621,6 +626,7 @@ interface BuildComposerStackEntriesInput {
     domainFilters: string[];
     duplicatesFilterEnabled: boolean;
     groupBy: GroupByMode;
+    hostFilters: ArtifactHost[];
     lastVisitedFilterEnabled: boolean;
     onDismissAgentView: () => void;
     onRemoveCollectionFilter: (id: string) => void;
@@ -634,17 +640,14 @@ interface BuildComposerStackEntriesInput {
     ) => void;
     setDuplicatesFilterEnabled: (value: boolean) => void;
     setGroupBy: (value: GroupByMode) => void;
+    setHostFilters: (
+        value: ArtifactHost[] | ((value: ArtifactHost[]) => ArtifactHost[])
+    ) => void;
     setLastVisitedFilterEnabled: (value: boolean) => void;
     setSearchTerms: (value: string[] | ((value: string[]) => string[])) => void;
     setSortMode: (value: SortMode) => void;
-    setSourceFilters: (
-        value:
-            | LibraryItemSource[]
-            | ((value: LibraryItemSource[]) => LibraryItemSource[])
-    ) => void;
     setUnreachableFilterEnabled: (value: boolean) => void;
     sortMode: SortMode;
-    sourceFilters: LibraryItemSource[];
     unreachableFilterEnabled: boolean;
 }
 
@@ -664,6 +667,7 @@ interface BuildComposerCommandsInput {
     duplicateItemCount: number;
     duplicatesFilterEnabled: boolean;
     groupBy: GroupByMode;
+    hostFilters: ArtifactHost[];
     lastVisitedFilterEnabled: boolean;
     lastVisitedItemIds: string[];
     onAssistantSubmit: (prompt: string) => void | Promise<void>;
@@ -687,19 +691,16 @@ interface BuildComposerCommandsInput {
     ) => void;
     setDuplicatesFilterEnabled: (value: boolean) => void;
     setGroupBy: (value: GroupByMode) => void;
+    setHostFilters: (
+        value: ArtifactHost[] | ((value: ArtifactHost[]) => ArtifactHost[])
+    ) => void;
     setIsComposerOpen: (value: boolean) => void;
     setLastVisitedFilterEnabled: (value: boolean) => void;
     setQuery: (value: string) => void;
     setSearchTerms: (value: string[] | ((value: string[]) => string[])) => void;
     setSortMode: (value: SortMode) => void;
-    setSourceFilters: (
-        value:
-            | LibraryItemSource[]
-            | ((value: LibraryItemSource[]) => LibraryItemSource[])
-    ) => void;
     setUnreachableFilterEnabled: (value: boolean) => void;
     sortMode: SortMode;
-    sourceFilters: LibraryItemSource[];
     unreachableFilterEnabled: boolean;
 }
 
@@ -846,32 +847,32 @@ function useItemsGroupCollapse({
 }
 
 function useItemActions(args: {
+    onDeleteStarted: (itemIds: readonly string[]) => void;
     onDeleteSuccess: (collectionSummaries: LibraryCollectionSummary[]) => void;
-    setItems: React.Dispatch<
-        React.SetStateAction<LibraryItemWithCollections[]>
-    >;
+    setItems: React.Dispatch<React.SetStateAction<ArtifactWithCollections[]>>;
 }) {
     const [pendingDeleteItem, setPendingDeleteItem] =
-        React.useState<LibraryItemWithCollections | null>(null);
+        React.useState<ArtifactWithCollections | null>(null);
     const [deleteErrorMessage, setDeleteErrorMessage] = React.useState<
         string | null
     >(null);
     const { copyToClipboard } = useCopyToClipboard();
+    const deletingItemIds = useRefWithInit(() => new Set<string>()).current;
 
     const handleOpenInNewTab = useStableCallback(
-        (item: LibraryItemWithCollections) => {
+        (item: ArtifactWithCollections) => {
             openExternalUrl(normalizeURL(item.url));
         }
     );
 
     const handleCopyLink = useStableCallback(
-        async (item: LibraryItemWithCollections) => {
+        async (item: ArtifactWithCollections) => {
             await copyToClipboard(normalizeURL(item.url));
         }
     );
 
     const handleRequestDelete = useStableCallback(
-        (item: LibraryItemWithCollections) => {
+        (item: ArtifactWithCollections) => {
             setDeleteErrorMessage(null);
             setPendingDeleteItem(item);
         }
@@ -886,19 +887,21 @@ function useItemActions(args: {
 
     const handleConfirmDelete = useStableCallback(async () => {
         const targetItem = pendingDeleteItem;
-        if (!targetItem) {
+        if (!targetItem || deletingItemIds.has(targetItem.id)) {
             return;
         }
 
+        deletingItemIds.add(targetItem.id);
+        args.onDeleteStarted([targetItem.id]);
         setDeleteErrorMessage(null);
         setPendingDeleteItem(null);
         args.setItems((current) =>
             current.filter((item) => item.id !== targetItem.id)
         );
 
-        let result: LibraryItemDeleteResult;
+        let result: ArtifactDeleteResult;
         try {
-            result = await deleteLibraryItem(targetItem.id);
+            result = await deleteArtifact(targetItem.id);
         } catch (error) {
             log.error("Failed to delete library item", error, {
                 itemId: targetItem.id,
@@ -907,6 +910,8 @@ function useItemActions(args: {
                 message: "We couldn't delete this saved item right now.",
                 status: ACTION_STATUS.ERROR,
             };
+        } finally {
+            deletingItemIds.delete(targetItem.id);
         }
 
         if (result.status === ACTION_STATUS.DELETED) {
@@ -926,6 +931,7 @@ function useItemActions(args: {
     });
 
     return {
+        deletingItemIds,
         deleteErrorMessage,
         handleConfirmDelete,
         handleCopyLink,
@@ -946,9 +952,9 @@ function useItemHoverHotkeys({
 }: {
     hoverHotkeySurface: HoverHotkeySurface<HoverHotkeyRegion>;
     hoveredItemIdRef: React.RefObject<string | null>;
-    itemsById: ReadonlyMap<string, LibraryItemWithCollections>;
-    onDelete: (item: LibraryItemWithCollections) => void;
-    onItemFavoriteToggle: (item: LibraryItemWithCollections) => void;
+    itemsById: ReadonlyMap<string, ArtifactWithCollections>;
+    onDelete: (item: ArtifactWithCollections) => void;
+    onItemFavoriteToggle: (item: ArtifactWithCollections) => void;
     pendingDeleteItemId: string | null;
 }) {
     const resolveHoveredItem = useStableCallback(() => {
@@ -984,7 +990,7 @@ function useItemHoverHotkeys({
         "alt+e",
         (event: KeyboardEvent) => {
             const item = resolveHoveredItem();
-            if (!item || item.kind === ITEM_KIND_NOTE) {
+            if (!item || item.kind === ITEM_KIND_DOCUMENT) {
                 return;
             }
             const href = normalizeURL(item.url);
@@ -993,7 +999,7 @@ function useItemHoverHotkeys({
             }
             event.preventDefault();
             openSidePanel({
-                title: getLibraryItemTitle(item),
+                title: getArtifactLabel(item, "full"),
                 url: item.url,
             });
         },
@@ -1024,17 +1030,115 @@ function useItemHoverHotkeys({
     );
 }
 
-function useItemIndexes(
-    items: LibraryItemWithCollections[]
-): LibraryItemIndexes {
+function useItemIndexes(items: ArtifactWithCollections[]): ArtifactIndexes {
     const cacheRef = useRefWithInit<ItemIndexesCache | null>(() => null);
     const cached = cacheRef.current;
     if (cached?.items === items) {
         return cached.indexes;
     }
-    const indexes = buildLibraryItemIndexes(items);
+    const indexes = buildArtifactIndexes(items);
     cacheRef.current = { indexes, items };
     return indexes;
+}
+
+function buildArtifactIndexes(
+    items: readonly ArtifactWithCollections[]
+): ArtifactIndexes {
+    const itemsByCollectionId = new Map<string, ArtifactWithCollections[]>();
+    const itemsById = new Map<string, ArtifactWithCollections>();
+    const previewEntriesByCollectionId = new Map<string, PreviewEntry[]>();
+    const favoriteItems: Array<
+        ArtifactWithCollections & { favoritedAt: Date }
+    > = [];
+
+    for (const item of items) {
+        itemsById.set(item.id, item);
+
+        if (isFavorited(item)) {
+            favoriteItems.push(item);
+        }
+
+        let previewUrl: string | null = null;
+        if (item.collections.length > 0) {
+            previewUrl = getImagePreviewUrl(item.url);
+        }
+
+        for (const collection of item.collections) {
+            const entries = itemsByCollectionId.get(collection.id);
+            if (entries) {
+                entries.push(item);
+            } else {
+                itemsByCollectionId.set(collection.id, [item]);
+            }
+
+            let previewEntries = previewEntriesByCollectionId.get(
+                collection.id
+            );
+            if (!previewEntries) {
+                previewEntries = [];
+                previewEntriesByCollectionId.set(collection.id, previewEntries);
+            }
+
+            if (previewUrl !== null) {
+                insertRankedPreview(previewEntries, {
+                    orderSeed: fnv1aHash(`${collection.id}:${item.id}`),
+                    url: previewUrl,
+                });
+            }
+        }
+    }
+
+    const collectionPreviewThumbnailUrlsById = new Map<string, string[]>();
+    for (const [collectionId, previewEntries] of previewEntriesByCollectionId) {
+        collectionPreviewThumbnailUrlsById.set(
+            collectionId,
+            previewEntries.map((entry) => entry.url)
+        );
+    }
+
+    favoriteItems.sort(
+        (left, right) =>
+            right.favoritedAt.getTime() - left.favoritedAt.getTime()
+    );
+
+    return {
+        collectionPreviewThumbnailUrlsById,
+        favoriteItems,
+        itemsByCollectionId,
+        itemsById,
+    };
+}
+
+function insertRankedPreview(
+    entries: PreviewEntry[],
+    candidate: PreviewEntry
+): void {
+    let insertionIndex = entries.length;
+    while (insertionIndex > 0) {
+        const previousEntry = entries[insertionIndex - 1];
+        if (
+            previousEntry === undefined ||
+            previousEntry.orderSeed <= candidate.orderSeed
+        ) {
+            break;
+        }
+        insertionIndex -= 1;
+    }
+
+    if (insertionIndex >= COLLECTION_PREVIEW_THUMBNAIL_LIMIT) {
+        return;
+    }
+
+    entries.splice(insertionIndex, 0, candidate);
+    if (entries.length > COLLECTION_PREVIEW_THUMBNAIL_LIMIT) {
+        entries.pop();
+    }
+}
+
+function isFavorited(
+    item: ArtifactWithCollections
+): item is ArtifactWithCollections & { favoritedAt: Date } {
+    return item.favoritedAt !== null;
 }
 
 function useCollectionMutations({
@@ -1045,11 +1149,9 @@ function useCollectionMutations({
     syncCollectionCreated,
 }: {
     allCollections: LibraryCollectionSummary[];
-    itemsById: ReadonlyMap<string, LibraryItemWithCollections>;
+    itemsById: ReadonlyMap<string, ArtifactWithCollections>;
     mergeCollectionSummaries: (s: LibraryCollectionSummary[]) => void;
-    setItems: React.Dispatch<
-        React.SetStateAction<LibraryItemWithCollections[]>
-    >;
+    setItems: React.Dispatch<React.SetStateAction<ArtifactWithCollections[]>>;
     syncCollectionCreated: (p: {
         assignedItemIds: string[];
         collection: LibraryCollectionSummary;
@@ -1066,7 +1168,7 @@ function useCollectionMutations({
         async (
             itemId: string,
             collectionIds: string[]
-        ): Promise<LibraryItemCollectionsUpdateResult> => {
+        ): Promise<ArtifactCollectionsUpdateResult> => {
             const requestToken = Symbol(itemId);
             collectionUpdateRequestTokenByItemId.set(itemId, requestToken);
             const existingItem = itemsById.get(itemId);
@@ -1090,9 +1192,9 @@ function useCollectionMutations({
                     collections: optimisticCollections,
                 }))
             );
-            let result: LibraryItemCollectionsUpdateResult;
+            let result: ArtifactCollectionsUpdateResult;
             try {
-                result = await updateLibraryItemCollections({
+                result = await updateArtifactCollections({
                     collectionIds,
                     itemId,
                 });
@@ -1140,10 +1242,10 @@ function useCollectionMutations({
             itemIds: string[];
             nextSharedCollectionIds: string[];
             previousSharedCollectionIds: string[];
-        }): Promise<LibraryItemsCollectionsUpdateResult> => {
+        }): Promise<ArtifactsCollectionsUpdateResult> => {
             const requestedItemIds = new Set(input.itemIds);
             const previousItemCollections: {
-                collections: LibraryItemWithCollections["collections"];
+                collections: ArtifactWithCollections["collections"];
                 itemId: string;
             }[] = [];
             for (const itemId of requestedItemIds) {
@@ -1193,9 +1295,9 @@ function useCollectionMutations({
                     optimisticItemCollections
                 )
             );
-            let result: LibraryItemsCollectionsUpdateResult;
+            let result: ArtifactsCollectionsUpdateResult;
             try {
-                result = await updateLibraryItemsCollections(input);
+                result = await updateArtifactsCollections(input);
             } catch (error) {
                 log.error("Failed to update items collections", error, {
                     itemIds: input.itemIds,
@@ -1259,8 +1361,8 @@ function useCollectionMutations({
 
     const handleToggleItemFavorite = useStableCallback(
         async (
-            item: LibraryItemWithCollections
-        ): Promise<LibraryItemFavoriteToggleResult> => {
+            item: ArtifactWithCollections
+        ): Promise<ArtifactFavoriteToggleResult> => {
             const requestToken = Symbol(item.id);
             itemFavoriteToggleRequestTokenByItemId.set(item.id, requestToken);
             const currentItem = itemsById.get(item.id);
@@ -1281,9 +1383,9 @@ function useCollectionMutations({
                     favoritedAt: optimisticFavoritedAt,
                 }))
             );
-            let result: LibraryItemFavoriteToggleResult;
+            let result: ArtifactFavoriteToggleResult;
             try {
-                result = await toggleLibraryItemFavorite(item.id);
+                result = await toggleArtifactFavorite(item.id);
             } catch (error) {
                 log.error("Failed to toggle item favorite", error, {
                     itemId: item.id,
@@ -1352,13 +1454,9 @@ function useCollectionMutations({
 function useUnreachableItemProbe({
     isEnabled,
     itemsRef,
-    setItems,
 }: {
     isEnabled: boolean;
-    itemsRef: React.RefObject<LibraryItemWithCollections[]>;
-    setItems: React.Dispatch<
-        React.SetStateAction<LibraryItemWithCollections[]>
-    >;
+    itemsRef: React.RefObject<ArtifactWithCollections[]>;
 }) {
     const timeout = useTimeout();
     const [state, setState] = React.useState({
@@ -1367,11 +1465,15 @@ function useUnreachableItemProbe({
         probeFailed: false,
         total: 0,
     });
+    const [unreachableUrls, setUnreachableUrls] = React.useState<
+        ReadonlySet<string>
+    >(new Set());
     const versionRef = React.useRef(0);
 
     React.useEffect(() => {
         if (!isEnabled) {
             versionRef.current += 1;
+            setUnreachableUrls(new Set());
             setState({
                 checked: 0,
                 isActive: false,
@@ -1385,7 +1487,7 @@ function useUnreachableItemProbe({
         versionRef.current = version;
 
         const pendingSleepResolvers = new Set<() => void>();
-        const probedItemIds = new Set<string>();
+        const probedUrls = new Set<string>();
 
         const sleep = (ms: number) =>
             new Promise<void>((resolve) => {
@@ -1402,7 +1504,7 @@ function useUnreachableItemProbe({
             while (versionRef.current === version) {
                 const currentItems = itemsRef.current;
                 const { batch, checked, totalProbeable } =
-                    getUnreachableProbeBatch(currentItems, probedItemIds);
+                    getUnreachableProbeBatch(currentItems, probedUrls);
 
                 if (batch.length === 0) {
                     setState({
@@ -1442,7 +1544,7 @@ function useUnreachableItemProbe({
                         log.error("Link reachability probe threw", thrownError);
                     }
                     consecutiveFailures += 1;
-                    if (consecutiveFailures > LINK_PROBE_MAX_RETRIES) {
+                    if (consecutiveFailures > LINK_CHECK_MAX_RETRIES) {
                         setState({
                             checked,
                             isActive: false,
@@ -1469,12 +1571,20 @@ function useUnreachableItemProbe({
                 consecutiveFailures = 0;
 
                 for (const item of batch) {
-                    probedItemIds.add(item.id);
+                    if (item.url !== null) {
+                        probedUrls.add(item.url);
+                    }
                 }
 
-                setItems((previous) =>
-                    updateItemsWithProbeSuccess(previous, result)
-                );
+                setUnreachableUrls((previous) => {
+                    const next = new Set(previous);
+                    for (const entry of result.results) {
+                        if (entry.status === "unreachable") {
+                            next.add(entry.url);
+                        }
+                    }
+                    return next;
+                });
             }
         };
 
@@ -1489,23 +1599,23 @@ function useUnreachableItemProbe({
                 resolve();
             }
         };
-    }, [isEnabled, itemsRef, setItems, timeout]);
+    }, [isEnabled, itemsRef, timeout]);
 
-    return state;
+    return { ...state, unreachableUrls };
 }
 
 function useDuplicateRemoval({
     mergeCollectionSummaries,
+    markDeletedItems,
     removableItemIds,
     setDuplicatesFilterEnabled,
     setItems,
 }: {
     mergeCollectionSummaries: (summaries: LibraryCollectionSummary[]) => void;
+    markDeletedItems: (itemIds: readonly string[]) => void;
     removableItemIds: string[];
     setDuplicatesFilterEnabled: (enabled: boolean) => void;
-    setItems: React.Dispatch<
-        React.SetStateAction<LibraryItemWithCollections[]>
-    >;
+    setItems: React.Dispatch<React.SetStateAction<ArtifactWithCollections[]>>;
 }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [pendingItemIds, setPendingItemIds] = React.useState<string[]>([]);
@@ -1551,9 +1661,9 @@ function useDuplicateRemoval({
                     offset,
                     offset + BATCH_UPDATE_MAX_ITEMS
                 );
-                let result: LibraryItemsDeleteResult;
+                let result: ArtifactsDeleteResult;
                 try {
-                    result = await deleteLibraryItems({ itemIds: batchIds });
+                    result = await deleteArtifacts({ itemIds: batchIds });
                 } catch (error) {
                     log.error("Failed to remove duplicate bookmarks", error, {
                         batchSize: batchIds.length,
@@ -1577,6 +1687,7 @@ function useDuplicateRemoval({
             }
 
             if (deletedIds.length > 0) {
+                markDeletedItems(deletedIds);
                 const deletedIdSet = new Set(deletedIds);
                 setItems((current) =>
                     current.filter((item) => !deletedIdSet.has(item.id))
@@ -1612,14 +1723,14 @@ function useDuplicateRemoval({
 }
 
 function resolveAgentViewDisplayItems(
-    items: LibraryItemWithCollections[],
+    items: ArtifactWithCollections[],
     agentView: AgentViewPage | null
-): LibraryItemWithCollections[] {
+): ArtifactWithCollections[] {
     if (!agentView) {
         return [];
     }
-    const itemsById = new Map(items.map((item) => [item.id, item] as const));
-    const resolved: LibraryItemWithCollections[] = [];
+    const itemsById = keyBy(items, (item) => item.id);
+    const resolved: ArtifactWithCollections[] = [];
     for (const id of agentView.itemIds) {
         const item = itemsById.get(id);
         if (item) {
@@ -1630,9 +1741,9 @@ function resolveAgentViewDisplayItems(
 }
 
 function filterItemsToAgentView(
-    items: LibraryItemWithCollections[],
+    items: ArtifactWithCollections[],
     agentView: AgentViewPage | null
-): LibraryItemWithCollections[] {
+): ArtifactWithCollections[] {
     if (!agentView) {
         return items;
     }
@@ -1642,7 +1753,7 @@ function filterItemsToAgentView(
 
 function countAgentViewMissingIds(
     agentView: AgentViewPage | null,
-    resolvedItems: LibraryItemWithCollections[]
+    resolvedItems: ArtifactWithCollections[]
 ): number {
     return (agentView?.itemIds.length ?? 0) - resolvedItems.length;
 }
@@ -1658,15 +1769,17 @@ function getAgentViewCollectionDialogName(
 }
 
 function buildAssistantVisibleItems(
-    items: LibraryItemWithCollections[]
+    items: ArtifactWithCollections[]
 ): AssistantVisibleItem[] {
     return items.slice(0, ASSISTANT_VISIBLE_ITEM_LIMIT).map((item) => ({
-        domain: getLibraryItemDomain(item.url),
-        label: truncateLabel(
-            getLibraryItemPrimaryText(item),
+        id: item.id,
+        domain: getArtifactDomain(item.url),
+        label: truncateText(
+            getArtifactLabel(item, "full"),
             ASSISTANT_VISIBLE_ITEM_LABEL_MAX_LENGTH
         ),
-        ...(item.url.length <= ASSISTANT_VISIBLE_ITEM_URL_MAX_LENGTH
+        ...(item.url !== null &&
+        item.url.length <= ASSISTANT_VISIBLE_ITEM_URL_MAX_LENGTH
             ? { url: item.url }
             : {}),
     }));
@@ -1682,7 +1795,7 @@ function isEqualAgentViewQuery(
         left.favoritedOnly === right.favoritedOnly &&
         left.kind === right.kind &&
         left.membership === right.membership &&
-        areArraysEqual(left.sourceFilters ?? [], right.sourceFilters ?? []) &&
+        areArraysEqual(left.hostFilters ?? [], right.hostFilters ?? []) &&
         left.text === right.text
     );
 }
@@ -1728,62 +1841,70 @@ function toIsoTimestamp(value: Date | string | null | undefined) {
 }
 
 function buildOverviewContextItem(
-    item: LibraryItemWithCollections
+    item: ArtifactWithCollections
 ): OverviewContextItem {
     const title =
-        getNoteExcerpt(getLibraryItemTitle(item), OVERVIEW_TITLE_MAX_LENGTH) ||
-        "Untitled";
+        item.kind === ITEM_KIND_DOCUMENT
+            ? "Untitled"
+            : normalizeAndTruncateText(
+                  getArtifactLabel(item, "full"),
+                  OVERVIEW_TITLE_MAX_LENGTH
+              ) || "Untitled";
 
     const noteExcerpt =
-        item.kind === "note"
-            ? getNoteExcerpt(item.noteContentText, OVERVIEW_TEXT_MAX_LENGTH) ||
-              undefined
+        item.kind === "document"
+            ? normalizeAndTruncateText(
+                  item.contentText,
+                  OVERVIEW_TEXT_MAX_LENGTH
+              ) || undefined
             : undefined;
 
     const primaryText =
         noteExcerpt ??
-        (getNoteExcerpt(
-            getLibraryItemPrimaryText(item),
+        (normalizeAndTruncateText(
+            getArtifactLabel(item, "full"),
             OVERVIEW_TEXT_MAX_LENGTH
         ) ||
             title);
 
     const normalizedUrl =
-        item.kind === "note"
+        item.kind === "document"
             ? undefined
-            : getNoteExcerpt(normalizeURL(item.url), OVERVIEW_URL_MAX_LENGTH) ||
-              undefined;
+            : normalizeAndTruncateText(
+                  normalizeURL(item.url),
+                  OVERVIEW_URL_MAX_LENGTH
+              ) || undefined;
 
     const domain =
-        item.kind === "note"
+        item.kind === "document"
             ? undefined
-            : getNoteExcerpt(
-                  getLibraryItemDomain(item.url),
+            : normalizeAndTruncateText(
+                  getArtifactDomain(item.url),
                   OVERVIEW_DOMAIN_MAX_LENGTH
               ) || undefined;
 
     return {
-        addedAt: toIsoTimestamp(item.scrapedAt ?? item.createdAt),
-        createdAt: toIsoTimestamp(
-            item.postedAt ?? item.scrapedAt ?? item.createdAt
-        ),
+        addedAt: toIsoTimestamp(item.createdAt),
+        createdAt: toIsoTimestamp(item.postedAt ?? item.createdAt),
         domain,
-        kind: item.kind === "note" ? "note" : "bookmark",
+        kind: item.kind,
         noteExcerpt,
         primaryText,
-        source: item.source,
+        host: item.host,
         title,
         url: normalizedUrl,
     };
 }
 
-function getItemsGroupExportFileName(sectionTitle: string): string {
-    const slug = slugify(sectionTitle);
-    return slug.length > 0 ? `${slug}-links` : "results-links";
+function artifactLinkGroupKey(item: {
+    id: string;
+    url: string | null;
+}): string {
+    return canonicalLinkUrl(item.url, { includeFragment: true }) ?? item.id;
 }
 
 function collectVisibleDuplicateExcessItemIds(
-    allItems: LibraryItemWithCollections[],
+    allItems: ArtifactWithCollections[],
     visibleItemIds: ReadonlySet<string>
 ): string[] {
     interface KeptCandidate {
@@ -1793,10 +1914,10 @@ function collectVisibleDuplicateExcessItemIds(
     const keepByCanonical = new Map<string, KeptCandidate>();
 
     for (const item of allItems) {
-        if (item.kind !== ITEM_KIND_BOOKMARK) {
+        if (item.kind !== ITEM_KIND_LINK) {
             continue;
         }
-        const canonical = itemCanonicalGroupKey(item);
+        const canonical = artifactLinkGroupKey(item);
         const timestamp = itemTimestamp(item, "added");
         const existing = keepByCanonical.get(canonical);
         if (!existing || timestamp < existing.timestamp) {
@@ -1811,7 +1932,7 @@ function collectVisibleDuplicateExcessItemIds(
 
     const excessIds: string[] = [];
     for (const item of allItems) {
-        if (item.kind !== ITEM_KIND_BOOKMARK) {
+        if (item.kind !== ITEM_KIND_LINK) {
             continue;
         }
         if (keepIds.has(item.id) || !visibleItemIds.has(item.id)) {
@@ -1828,9 +1949,9 @@ function buildRemovableDuplicateItemIds({
     duplicatesFilterEnabled,
     filteredItems,
 }: {
-    allItems: LibraryItemWithCollections[];
+    allItems: ArtifactWithCollections[];
     duplicatesFilterEnabled: boolean;
-    filteredItems: LibraryItemWithCollections[];
+    filteredItems: ArtifactWithCollections[];
 }): string[] {
     const filteredItemIdSet = new Set(filteredItems.map((item) => item.id));
     return duplicatesFilterEnabled
@@ -1839,70 +1960,47 @@ function buildRemovableDuplicateItemIds({
 }
 
 function getUnreachableProbeBatch(
-    currentItems: LibraryItemWithCollections[],
-    probedItemIds: ReadonlySet<string>
+    currentItems: ArtifactWithCollections[],
+    probedUrls: ReadonlySet<string>
 ) {
-    const candidates: LibraryItemWithCollections[] = [];
+    const candidates: ArtifactWithCollections[] = [];
     let totalProbeable = 0;
     for (const item of currentItems) {
-        if (!isLinkProbeCandidate(item)) {
+        if (!canCheckArtifactLink(item)) {
             continue;
         }
         totalProbeable += 1;
-        if (probedItemIds.has(item.id) || !needsLinkReachabilityProbe(item)) {
+        if (item.url === null || probedUrls.has(item.url)) {
             continue;
         }
         candidates.push(item);
     }
 
     return {
-        batch: candidates.slice(0, LINK_REACHABILITY_BATCH_MAX),
+        batch: candidates.slice(0, LINK_CHECK_BATCH_MAX),
         checked: totalProbeable - candidates.length,
         totalProbeable,
     };
 }
 
 function getProbeRetryDelayMs(consecutiveFailures: number): number {
-    return LINK_PROBE_RETRY_BACKOFF_BASE_MS * 2 ** (consecutiveFailures - 1);
+    return LINK_CHECK_RETRY_BACKOFF_BASE_MS * 2 ** (consecutiveFailures - 1);
 }
 
 async function probeUnreachableBatch(
-    batch: LibraryItemWithCollections[]
+    batch: ArtifactWithCollections[]
 ): Promise<{
-    result: LibraryItemsReachabilityProbeResult | null;
+    result: ArtifactLinkCheckResult | null;
     thrownError: unknown;
 }> {
     try {
-        const result = await probeLibraryItemsReachabilityAction({
+        const result = await checkArtifactLinks({
             itemIds: batch.map((item) => item.id),
         });
         return { result, thrownError: null };
     } catch (thrownError) {
         return { result: null, thrownError };
     }
-}
-
-function updateItemsWithProbeSuccess(
-    previous: LibraryItemWithCollections[],
-    result: Extract<
-        LibraryItemsReachabilityProbeResult,
-        { status: typeof ACTION_STATUS.SUCCESS }
-    >
-): LibraryItemWithCollections[] {
-    const resultById = new Map(
-        result.results.map((entry) => [entry.itemId, entry] as const)
-    );
-    return previous.map((item) => {
-        const entry = resultById.get(item.id);
-        if (!entry) {
-            return item;
-        }
-        return {
-            ...item,
-            linkCheckedAt: new Date(entry.checkedAt),
-            linkReachability: entry.status,
-        };
-    });
 }
 
 function buildResultsCollectionName(searchTerms: string[]): string {
@@ -1922,9 +2020,9 @@ function buildResultsCollectionName(searchTerms: string[]): string {
 }
 
 function filterItems(
-    items: LibraryItemWithCollections[],
+    items: ArtifactWithCollections[],
     input: FilterItemsInput
-): LibraryItemWithCollections[] {
+): ArtifactWithCollections[] {
     if (
         !hasActiveComposerFilters({
             collectionMembershipFilter: input.collectionMembershipFilter,
@@ -1933,7 +2031,7 @@ function filterItems(
             lastVisitedFilterEnabled: input.lastVisitedItemIds.length > 0,
             searchTerms: input.searchTerms,
             selectedCollectionIds: input.selectedCollectionIds,
-            sourceFilters: input.sourceFilters,
+            hostFilters: input.hostFilters,
             unreachableFilterEnabled: input.unreachableFilterEnabled,
         })
     ) {
@@ -1941,9 +2039,6 @@ function filterItems(
     }
 
     let filteredItems = items;
-    const normalizedSearchTerms = input.searchTerms.map((term) =>
-        term.trim().toLowerCase()
-    );
 
     if (input.lastVisitedItemIds.length > 0) {
         const lastVisitedItemIdSet = new Set(input.lastVisitedItemIds);
@@ -1990,31 +2085,36 @@ function filterItems(
         );
     }
 
-    if (normalizedSearchTerms.length > 0) {
+    if (input.searchTerms.length > 0) {
+        const queries = input.searchTerms.map((query) =>
+            splitWords(query.toLowerCase())
+        );
         filteredItems = filteredItems.filter((item) => {
             const caption = item.caption?.toLowerCase() ?? "";
-            const noteText = item.noteContentText?.toLowerCase() ?? "";
-            const url = item.url.toLowerCase();
-            return normalizedSearchTerms.some(
-                (term) =>
-                    caption.includes(term) ||
-                    noteText.includes(term) ||
-                    url.includes(term)
+            const noteText = item.contentText?.toLowerCase() ?? "";
+            const url = item.url?.toLowerCase() ?? "";
+            return queries.some((words) =>
+                words.every(
+                    (word) =>
+                        caption.includes(word) ||
+                        noteText.includes(word) ||
+                        url.includes(word)
+                )
             );
         });
     }
 
-    if (input.sourceFilters.length > 0) {
-        const sourceFilterSet = new Set(input.sourceFilters);
+    if (input.hostFilters.length > 0) {
+        const hostFilterSet = new Set(input.hostFilters);
         filteredItems = filteredItems.filter((item) =>
-            sourceFilterSet.has(item.source)
+            hostFilterSet.has(item.host)
         );
     }
 
     if (input.domainFilters.length > 0) {
         const domainFilterSet = new Set(input.domainFilters);
         filteredItems = filteredItems.filter((item) =>
-            domainFilterSet.has(getLibraryItemDomain(item.url))
+            domainFilterSet.has(getArtifactDomain(item.url))
         );
     }
 
@@ -2032,11 +2132,12 @@ function formatGroupHeading(
         }
         return collectionNames?.get(key) ?? key;
     }
-    if (mode === "source") {
-        return getSourceLabel(key);
+    if (mode === "host") {
+        const host = ARTIFACT_HOSTS.find((candidate) => candidate === key);
+        return host ? getHostLabel(host) : key;
     }
     if (mode === "canonical-url") {
-        return truncateLabel(key, 64);
+        return truncateText(key, 64);
     }
     if (mode === "month-added" || mode === "month-created") {
         const [ys, ms] = key.split("-");
@@ -2054,7 +2155,7 @@ function formatGroupHeading(
 }
 
 function decorateSortableItem(
-    item: LibraryItemWithCollections,
+    item: ArtifactWithCollections,
     sortMode: ComposerSortMode
 ): DecoratedSortableItem {
     const timestampMode =
@@ -2062,10 +2163,10 @@ function decorateSortableItem(
             ? "created"
             : "added";
     return {
-        domain: getLibraryItemDomain(item.url),
+        domain: getArtifactDomain(item.url),
         item,
-        primaryText: getLibraryItemPrimaryText(item),
-        sourceLabel: getSourceLabel(item.source),
+        primaryText: getArtifactLabel(item, "full"),
+        siteHost: getHostLabel(item.host),
         timestamp: itemTimestamp(item, timestampMode),
     };
 }
@@ -2086,8 +2187,8 @@ function compareSortableItems(
         if (sortMode === "added-oldest" || sortMode === "created-oldest") {
             return a.timestamp - b.timestamp;
         }
-        if (sortMode === "source") {
-            return NAME_COLLATOR.compare(a.sourceLabel, b.sourceLabel);
+        if (sortMode === "host") {
+            return NAME_COLLATOR.compare(a.siteHost, b.siteHost);
         }
         return NAME_COLLATOR.compare(a.domain, b.domain);
     })();
@@ -2112,7 +2213,7 @@ function compareSectionKeys(
             sortMode === "added-oldest" || sortMode === "created-oldest";
         return isOldest ? a.localeCompare(b) : b.localeCompare(a);
     }
-    if (groupBy === "source") {
+    if (groupBy === "host") {
         return NAME_COLLATOR.compare(
             formatGroupHeading(groupBy, a),
             formatGroupHeading(groupBy, b)
@@ -2127,9 +2228,9 @@ function compareSectionKeys(
 }
 
 function sortItems(
-    filteredItems: LibraryItemWithCollections[],
+    filteredItems: ArtifactWithCollections[],
     sortMode: SortMode
-): LibraryItemWithCollections[] {
+): ArtifactWithCollections[] {
     const itemSortMode =
         sortMode === "count-desc" ? DEFAULT_SORT_MODE : sortMode;
     return filteredItems
@@ -2139,7 +2240,7 @@ function sortItems(
 }
 
 function buildItemsGroups(
-    sortedItems: LibraryItemWithCollections[],
+    sortedItems: ArtifactWithCollections[],
     groupBy: EffectiveGroupByMode,
     sortMode: SortMode,
     collections?: LibraryCollectionSummary[]
@@ -2156,7 +2257,7 @@ function buildItemsGroups(
 
     const collectionNames = new Map(collections?.map((c) => [c.id, c.name]));
 
-    const buckets = new Map<string, LibraryItemWithCollections[]>();
+    const buckets = new Map<string, ArtifactWithCollections[]>();
     for (const item of sortedItems) {
         for (const key of getItemGroupKeys(item, groupBy)) {
             const bucket = buckets.get(key) ?? [];
@@ -2185,26 +2286,31 @@ function buildItemsGroups(
 
 async function saveLibraryNoteDraft({
     activeNoteId,
+    expectedUpdatedAt,
+    createKey,
     collectionIds = [],
     draft,
 }: {
     activeNoteId: string | null;
+    expectedUpdatedAt: string | null;
+    createKey: string;
     collectionIds?: string[];
     draft: EditorDraft;
 }): Promise<NoteMutationResult> {
     try {
         return activeNoteId
             ? await updateNote({
-                  contentHtml: draft.contentHtml,
-                  contentState: draft.contentState ?? undefined,
+                  contentMarkdown: draft.contentMarkdown,
                   itemId: activeNoteId,
+                  expectedUpdatedAt,
               })
             : await createNote({
+                  createKey,
                   collectionIds,
-                  contentHtml: draft.contentHtml,
-                  contentState: draft.contentState ?? undefined,
+                  contentMarkdown: draft.contentMarkdown,
               });
-    } catch {
+    } catch (error) {
+        log.error("Failed to save note draft", { error, activeNoteId });
         return {
             message: activeNoteId
                 ? "We couldn't save this note right now."
@@ -2218,9 +2324,9 @@ async function createLibraryBookmarkFromPastedUrl({
     url,
 }: {
     url: string;
-}): Promise<CreateChromeBookmarkFromUrlResult> {
+}): Promise<SaveLinkResult> {
     try {
-        return await createChromeBookmarkFromUrl({
+        return await saveLink({
             url,
         });
     } catch {
@@ -2236,7 +2342,7 @@ function buildSimilarItemFilterState(
     options: SimilarItemFilterOptions
 ): SimilarItemFilterState {
     const shouldUseDomainFilter =
-        DOMAIN_RELATED_SOURCES.has(options.source) &&
+        options.host === "other" &&
         options.domain !== UNSPECIFIC_LIBRARY_DOMAIN;
 
     return {
@@ -2245,20 +2351,23 @@ function buildSimilarItemFilterState(
         domainFilters: shouldUseDomainFilter ? [options.domain] : [],
         searchTerms: [],
         selectedCollectionIds: [],
-        sourceFilters: shouldUseDomainFilter ? [] : [options.source],
+        hostFilters: shouldUseDomainFilter ? [] : [options.host],
     };
 }
 
-function getLibraryItemDomain(url: string): string {
+function getArtifactDomain(url: string | null): string {
+    if (url === null) {
+        return UNSPECIFIC_LIBRARY_DOMAIN;
+    }
     return parseDisplayUrl(url) || UNSPECIFIC_LIBRARY_DOMAIN;
 }
 
 function buildDomainPaletteOptions(
-    items: { url: string }[]
+    items: { url: string | null }[]
 ): { itemCount: number; label: string; value: string }[] {
     const counts = new Map<string, number>();
     for (const item of items) {
-        const domain = getLibraryItemDomain(item.url);
+        const domain = getArtifactDomain(item.url);
         counts.set(domain, (counts.get(domain) ?? 0) + 1);
     }
     const dynamicDomains = Array.from(counts.entries())
@@ -2288,7 +2397,7 @@ function hasActiveComposerFilters({
     lastVisitedFilterEnabled,
     searchTerms,
     selectedCollectionIds,
-    sourceFilters,
+    hostFilters,
     unreachableFilterEnabled,
 }: {
     collectionMembershipFilter: CollectionMembershipFilter;
@@ -2297,13 +2406,13 @@ function hasActiveComposerFilters({
     lastVisitedFilterEnabled: boolean;
     searchTerms: string[];
     selectedCollectionIds: string[];
-    sourceFilters: LibraryItemSource[];
+    hostFilters: ArtifactHost[];
     unreachableFilterEnabled: boolean;
 }): boolean {
     return (
         searchTerms.length > 0 ||
         selectedCollectionIds.length > 0 ||
-        sourceFilters.length > 0 ||
+        hostFilters.length > 0 ||
         domainFilters.length > 0 ||
         collectionMembershipFilter !== DEFAULT_COLLECTION_MEMBERSHIP_FILTER ||
         lastVisitedFilterEnabled ||
@@ -2313,13 +2422,11 @@ function hasActiveComposerFilters({
 }
 
 function itemDate(
-    item: LibraryItemWithCollections,
+    item: ArtifactWithCollections,
     mode: "added" | "created" = "added"
 ): Date {
     const candidates =
-        mode === "created"
-            ? [item.postedAt, item.scrapedAt, item.createdAt]
-            : [item.scrapedAt, item.createdAt];
+        mode === "created" ? [item.postedAt, item.createdAt] : [item.createdAt];
     for (const candidate of candidates) {
         if (candidate === null || candidate === undefined) {
             continue;
@@ -2334,14 +2441,14 @@ function itemDate(
 }
 
 function itemTimestamp(
-    item: LibraryItemWithCollections,
+    item: ArtifactWithCollections,
     mode: "added" | "created" = "added"
 ): number {
     return itemDate(item, mode).getTime();
 }
 
 function itemMonthKey(
-    item: LibraryItemWithCollections,
+    item: ArtifactWithCollections,
     mode: "added" | "created" = "added"
 ): string {
     const date = itemDate(item, mode);
@@ -2351,7 +2458,7 @@ function itemMonthKey(
 }
 
 function itemYearKey(
-    item: LibraryItemWithCollections,
+    item: ArtifactWithCollections,
     mode: "added" | "created" = "added"
 ): string {
     const date = itemDate(item, mode);
@@ -2359,17 +2466,17 @@ function itemYearKey(
 }
 
 function getItemGroupKey(
-    item: LibraryItemWithCollections,
+    item: ArtifactWithCollections,
     groupBy: Exclude<EffectiveGroupByMode, "none" | "collection">
 ): string {
-    if (groupBy === "source") {
-        return item.source;
+    if (groupBy === "host") {
+        return item.host;
     }
     if (groupBy === "domain") {
-        return getLibraryItemDomain(item.url);
+        return getArtifactDomain(item.url);
     }
     if (groupBy === "canonical-url") {
-        return itemCanonicalGroupKey(item);
+        return artifactLinkGroupKey(item);
     }
     if (groupBy === "month-added") {
         return itemMonthKey(item, "added");
@@ -2388,7 +2495,7 @@ function getItemGroupKey(
 }
 
 function getItemGroupKeys(
-    item: LibraryItemWithCollections,
+    item: ArtifactWithCollections,
     groupBy: Exclude<EffectiveGroupByMode, "none">
 ): string[] {
     if (groupBy === "collection") {
@@ -2401,7 +2508,7 @@ function getItemGroupKeys(
 }
 
 function countItemGroupKeys(
-    items: LibraryItemWithCollections[],
+    items: ArtifactWithCollections[],
     groupBy: Exclude<EffectiveGroupByMode, "none">
 ): number {
     const keys = new Set<string>();
@@ -2555,8 +2662,8 @@ function buildCollectionCommandDescription(
     isActive: boolean
 ): string {
     const details = [collectionItemCountLabel(collection.itemCount)];
-    if (collection.sources.length > 0) {
-        details.push(collection.sources.map(getSourceLabel).join(", "));
+    if (collection.hosts.length > 0) {
+        details.push(collection.hosts.map(getHostLabel).join(", "));
     }
     return isActive
         ? `Active collection filter. ${details.join(". ")}`
@@ -2684,9 +2791,9 @@ function buildComposerSuggestions({
     setQuery,
     setSearchTerms,
     setSortMode,
-    setSourceFilters,
+    setHostFilters,
     sortMode,
-    sourceFilters,
+    hostFilters,
 }: BuildComposerSuggestionsInput): ComposerSuggestion[] {
     const commitSelection = (fn: () => void) => () => {
         fn();
@@ -2697,17 +2804,17 @@ function buildComposerSuggestions({
     const collectionNames = new Map(
         collections.map((collection) => [collection.id, collection.name])
     );
-    const { collectionCounts, domainCounts, sourceCounts } =
+    const { collectionCounts, domainCounts, hostCounts } =
         countItemFacets(items);
     const topCollection = pickTopFacet(
         collectionCounts,
         (collectionId) => !selectedCollectionIds.includes(collectionId),
         (collectionId) => collectionNames.get(collectionId) ?? collectionId
     );
-    const topSource = pickTopFacet(
-        sourceCounts,
-        (source) => !sourceFilters.includes(source),
-        getSourceLabel
+    const topHost = pickTopFacet(
+        hostCounts,
+        (host) => !hostFilters.includes(host),
+        getHostLabel
     );
     const topDomain = pickTopFacet(
         domainCounts,
@@ -2719,7 +2826,7 @@ function buildComposerSuggestions({
     const isGroupingLocked = effectiveGroupBy === "canonical-url";
     const nextGroupBy = isGroupingLocked
         ? null
-        : findNextGroupBy(items, groupBy, sourceFilters, domainFilters);
+        : findNextGroupBy(items, groupBy, hostFilters, domainFilters);
     const groupKeyCount =
         effectiveGroupBy === "none"
             ? 0
@@ -2752,12 +2859,12 @@ function buildComposerSuggestions({
         });
     }
 
-    if (sourceFilters.length > 0) {
+    if (hostFilters.length > 0) {
         suggestions.push({
             icon: <Funnel className={SUGGESTION_ICON_CLASS} />,
-            id: "show-all-sources",
-            label: "Show all sources",
-            onSelect: commitSelection(() => setSourceFilters([])),
+            id: "show-all-hosts",
+            label: "Show all hosts",
+            onSelect: commitSelection(() => setHostFilters([])),
         });
     }
 
@@ -2805,7 +2912,7 @@ function buildComposerSuggestions({
     }
 
     if (topCollection !== null) {
-        const collectionName = truncateLabel(topCollection.label, 24);
+        const collectionName = truncateText(topCollection.label, 24);
         suggestions.push({
             icon: <FolderOpen className={SUGGESTION_ICON_CLASS} />,
             id: `collection:${topCollection.value}`,
@@ -2819,15 +2926,13 @@ function buildComposerSuggestions({
         });
     }
 
-    if (topSource !== null) {
+    if (topHost !== null) {
         suggestions.push({
             icon: <Funnel className={SUGGESTION_ICON_CLASS} />,
-            id: `source:${topSource.value}`,
-            label: `Filter by ${topSource.label}`,
+            id: `host:${topHost.value}`,
+            label: `Filter by ${topHost.label}`,
             onSelect: commitSelection(() =>
-                setSourceFilters((current) =>
-                    toggleValue(current, topSource.value)
-                )
+                setHostFilters((current) => toggleValue(current, topHost.value))
             ),
         });
     }
@@ -2849,7 +2954,7 @@ function buildComposerSuggestions({
         suggestions.push({
             icon: <Globe className={SUGGESTION_ICON_CLASS} />,
             id: `domain:${topDomain.value}`,
-            label: `Filter to ${truncateLabel(topDomain.label, 24)}`,
+            label: `Filter to ${truncateText(topDomain.label, 24)}`,
             onSelect: commitSelection(() =>
                 setDomainFilters((current) =>
                     toggleValue(current, topDomain.value)
@@ -2905,15 +3010,15 @@ function buildComposerSuggestions({
     return visible;
 }
 
-function countItemFacets(items: LibraryItemWithCollections[]): ItemFacetCounts {
+function countItemFacets(items: ArtifactWithCollections[]): ItemFacetCounts {
     const collectionCounts = new Map<string, number>();
     const domainCounts = new Map<string, number>();
-    const sourceCounts = new Map<LibraryItemSource, number>();
+    const hostCounts = new Map<ArtifactHost, number>();
 
     for (const item of items) {
-        sourceCounts.set(item.source, (sourceCounts.get(item.source) ?? 0) + 1);
+        hostCounts.set(item.host, (hostCounts.get(item.host) ?? 0) + 1);
 
-        const domain = getLibraryItemDomain(item.url);
+        const domain = getArtifactDomain(item.url);
         domainCounts.set(domain, (domainCounts.get(domain) ?? 0) + 1);
 
         for (const collectionId of new Set(
@@ -2926,7 +3031,7 @@ function countItemFacets(items: LibraryItemWithCollections[]): ItemFacetCounts {
         }
     }
 
-    return { collectionCounts, domainCounts, sourceCounts };
+    return { collectionCounts, domainCounts, hostCounts };
 }
 
 function pickTopFacet<TValue>(
@@ -2951,17 +3056,17 @@ function pickTopFacet<TValue>(
 }
 
 function findNextGroupBy(
-    items: LibraryItemWithCollections[],
+    items: ArtifactWithCollections[],
     currentGroupBy: GroupByMode,
-    sourceFilters: LibraryItemSource[],
+    hostFilters: ArtifactHost[],
     domainFilters: string[]
 ): GroupByMode | null {
     const groupingModes: GroupByMode[] = PALETTE_GROUP_OPTIONS.map(
         (option) => option.value
     );
     const filteredAxes = new Set<GroupByMode>();
-    if (sourceFilters.length > 0) {
-        filteredAxes.add("source");
+    if (hostFilters.length > 0) {
+        filteredAxes.add("host");
     }
     if (domainFilters.length > 0) {
         filteredAxes.add("domain");
@@ -3019,10 +3124,10 @@ function buildComposerCommandGroups({
     setQuery,
     setSearchTerms,
     setSortMode,
-    setSourceFilters,
+    setHostFilters,
     setUnreachableFilterEnabled,
     sortMode,
-    sourceFilters,
+    hostFilters,
     unreachableFilterEnabled,
 }: BuildComposerCommandsInput): ComposerCommandGroup[] {
     const draft = query.trim();
@@ -3064,7 +3169,7 @@ function buildComposerCommandGroups({
             lastVisitedFilterEnabled,
             searchTerms,
             selectedCollectionIds,
-            sourceFilters,
+            hostFilters,
             unreachableFilterEnabled,
         }) ||
         groupBy !== "none" ||
@@ -3139,22 +3244,22 @@ function buildComposerCommandGroups({
         groups.push({
             items: [
                 {
-                    description: "Show every source",
-                    isActive: sourceFilters.length === 0,
-                    label: "Source: All sources",
-                    onSelect: applyAndStay(() => setSourceFilters([])),
-                    value: "filter source all",
+                    description: "Show every host",
+                    isActive: hostFilters.length === 0,
+                    label: "Host: All hosts",
+                    onSelect: applyAndStay(() => setHostFilters([])),
+                    value: "filter host all",
                 },
-                ...PALETTE_SOURCE_FILTER_OPTIONS.map((option) => ({
-                    description: "Toggle this source in the filter stack",
-                    isActive: sourceFilters.includes(option.value),
-                    label: `Source: ${option.label}`,
+                ...PALETTE_HOST_FILTER_OPTIONS.map((option) => ({
+                    description: "Toggle this host in the filter stack",
+                    isActive: hostFilters.includes(option.value),
+                    label: `Host: ${option.label}`,
                     onSelect: applyAndStay(() =>
-                        setSourceFilters((current) =>
+                        setHostFilters((current) =>
                             toggleValue(current, option.value)
                         )
                     ),
-                    value: `filter source ${option.value}`,
+                    value: `filter host ${option.value}`,
                 })),
             ],
             label: "Conditions",
@@ -3369,7 +3474,7 @@ function buildSearchCommands({
                 ...searchTerms.map((term) => ({
                     description: "Active stacked search term",
                     isActive: true,
-                    label: `Search: ${truncateLabel(term, 28)}`,
+                    label: `Search: ${truncateText(term, 28)}`,
                     onSelect: () =>
                         setSearchTerms((current) => removeValue(current, term)),
                     value: `remove search ${term}`,
@@ -3594,10 +3699,10 @@ function buildComposerStackEntries({
     setLastVisitedFilterEnabled,
     setSearchTerms,
     setSortMode,
-    setSourceFilters,
+    setHostFilters,
     setUnreachableFilterEnabled,
     sortMode,
-    sourceFilters,
+    hostFilters,
     unreachableFilterEnabled,
 }: BuildComposerStackEntriesInput): ComposerStackEntry[] {
     const entries: ComposerStackEntry[] = [];
@@ -3610,7 +3715,7 @@ function buildComposerStackEntries({
     if (agentViewTitle) {
         pushChip(
             "agent-view",
-            `Agent: ${truncateLabel(agentViewTitle)}`,
+            `Agent: ${truncateText(agentViewTitle, 22)}`,
             onDismissAgentView
         );
     }
@@ -3620,7 +3725,7 @@ function buildComposerStackEntries({
         if (collection) {
             pushChip(
                 `collection-${collectionId}`,
-                `Collection: ${truncateLabel(collection.name)}`,
+                `Collection: ${truncateText(collection.name, 22)}`,
                 () => onRemoveCollectionFilter(collectionId)
             );
         }
@@ -3637,21 +3742,21 @@ function buildComposerStackEntries({
     }
 
     for (const term of searchTerms) {
-        pushChip(`search-${term}`, `Search: ${truncateLabel(term)}`, () =>
+        pushChip(`search-${term}`, `Search: ${truncateText(term, 22)}`, () =>
             setSearchTerms((current) => removeValue(current, term))
         );
     }
 
-    for (const source of sourceFilters) {
-        pushChip(`source-${source}`, `Source: ${getSourceLabel(source)}`, () =>
-            setSourceFilters((current) => removeValue(current, source))
+    for (const host of hostFilters) {
+        pushChip(`host-${host}`, `Host: ${getHostLabel(host)}`, () =>
+            setHostFilters((current) => removeValue(current, host))
         );
     }
 
     for (const domainFilter of domainFilters) {
         pushChip(
             `domain-${domainFilter}`,
-            `Domain: ${truncateLabel(domainFilter)}`,
+            `Domain: ${truncateText(domainFilter, 22)}`,
             () =>
                 setDomainFilters((current) =>
                     removeValue(current, domainFilter)
@@ -3712,14 +3817,14 @@ function buildComposerStackEntries({
 }
 
 interface ItemsListProps extends React.PropsWithChildren {
-    connectedIntegrationCount: number;
+    hasUsedIntegration: boolean;
     lockedItemCount: number;
     totalItemCount: number;
 }
 
 export function ItemsList({
     children,
-    connectedIntegrationCount,
+    hasUsedIntegration,
     lockedItemCount,
     totalItemCount,
 }: ItemsListProps) {
@@ -3737,6 +3842,7 @@ export function ItemsList({
         requestCreate,
         selectedCollectionIds,
         syncCollectionCreated,
+        syncCollectionItemStats,
     } = useCollectionsContext();
     const {
         collectionPreviewThumbnailUrlsById,
@@ -3777,10 +3883,10 @@ export function ItemsList({
         setLastVisitedFilterEnabled,
         setSearchTerms,
         setSortMode,
-        setSourceFilters,
+        setHostFilters,
         setUnreachableFilterEnabled,
         sortMode,
-        sourceFilters,
+        hostFilters,
         unreachableFilterEnabled,
     } = useComposerFilters();
     const { lastVisitedItemIds, markVisited } = useLastVisited();
@@ -3814,8 +3920,19 @@ export function ItemsList({
     const [isComposerOpen, setIsComposerOpen] = React.useState(false);
     const composerAttachmentsRef = React.useRef<ComposerAttachment[]>([]);
     const assistantRequestVersionRef = React.useRef(0);
+    const deletedIdsByPendingRead = useRefWithInit(
+        () => new Set<Set<string>>()
+    ).current;
+    const markDeletedItems = useStableCallback((itemIds: readonly string[]) => {
+        for (const deletedIds of deletedIdsByPendingRead) {
+            for (const itemId of itemIds) {
+                deletedIds.add(itemId);
+            }
+        }
+    });
 
     const {
+        deletingItemIds,
         deleteErrorMessage,
         handleConfirmDelete,
         handleCopyLink,
@@ -3824,6 +3941,7 @@ export function ItemsList({
         handleRequestDelete,
         pendingDeleteItem,
     } = useItemActions({
+        onDeleteStarted: markDeletedItems,
         onDeleteSuccess: mergeCollectionSummaries,
         setItems,
     });
@@ -3838,7 +3956,6 @@ export function ItemsList({
     const unreachableProbe = useUnreachableItemProbe({
         isEnabled: unreachableFilterEnabled,
         itemsRef,
-        setItems,
     });
 
     const prevSearchTermsRef = React.useRef<string[]>([]);
@@ -3873,12 +3990,15 @@ export function ItemsList({
         setAgentView(null);
     });
 
-    const duplicateItemIds = collectDuplicateBookmarkItemIds(items);
+    const duplicateItemIds = collectDuplicateArtifactIds(items);
 
     const unreachableItemIds = (() => {
         const ids = new Set<string>();
         for (const item of items) {
-            if (item.linkReachability === "unreachable") {
+            if (
+                item.url !== null &&
+                unreachableProbe.unreachableUrls.has(item.url)
+            ) {
                 ids.add(item.id);
             }
         }
@@ -3899,7 +4019,7 @@ export function ItemsList({
         lastVisitedItemIds: activeLastVisitedItemIds,
         searchTerms,
         selectedCollectionIds,
-        sourceFilters,
+        hostFilters,
         unreachableFilterEnabled,
         unreachableItemIds,
     });
@@ -3919,9 +4039,10 @@ export function ItemsList({
                 searchTerms,
                 selectedCollectionIds,
                 sortMode,
-                sourceFilters,
+                hostFilters,
             },
             prompt,
+            requestId: crypto.randomUUID(),
             runtimeContext: {
                 clientLocale: navigator.language,
                 clientTimeZone:
@@ -3958,8 +4079,8 @@ export function ItemsList({
             if (patch.searchTerms) {
                 setSearchTerms(patch.searchTerms);
             }
-            if (patch.sourceFilters) {
-                setSourceFilters(patch.sourceFilters);
+            if (patch.hostFilters) {
+                setHostFilters(patch.hostFilters);
             }
             if (patch.domainFilters) {
                 setDomainFilters(patch.domainFilters);
@@ -4037,6 +4158,46 @@ export function ItemsList({
                 const result = await runAssistant(
                     buildAssistantRequest(prompt)
                 );
+                for (const itemIds of chunk(
+                    result.changedArtifactIds,
+                    ARTIFACT_READ_BATCH_SIZE
+                )) {
+                    const itemsBeforeRead = keyBy(
+                        itemsRef.current,
+                        (item) => item.id
+                    );
+                    const deletedIds = new Set(deletingItemIds);
+                    deletedIdsByPendingRead.add(deletedIds);
+                    try {
+                        const refreshed = await readArtifacts({
+                            includeCollectionItemStats: true,
+                            itemIds,
+                        });
+                        if (refreshed.status !== ACTION_STATUS.SUCCESS) {
+                            log.error("Failed to reconcile assistant writes", {
+                                status: refreshed.status,
+                                message: refreshed.message,
+                            });
+                            continue;
+                        }
+                        syncCollectionItemStats(refreshed.collectionItemStats);
+                        setItems((current) =>
+                            reconcileArtifactRead(
+                                current,
+                                refreshed.items,
+                                itemsBeforeRead,
+                                deletedIds
+                            )
+                        );
+                    } catch (error) {
+                        log.error(
+                            "Failed to reconcile assistant writes",
+                            error
+                        );
+                    } finally {
+                        deletedIdsByPendingRead.delete(deletedIds);
+                    }
+                }
                 if (assistantRequestVersionRef.current !== requestVersion) {
                     return;
                 }
@@ -4138,10 +4299,10 @@ export function ItemsList({
         setQuery,
         setSearchTerms,
         setSortMode,
-        setSourceFilters,
+        setHostFilters,
         setUnreachableFilterEnabled,
         sortMode,
-        sourceFilters,
+        hostFilters,
         unreachableFilterEnabled,
     });
 
@@ -4164,6 +4325,7 @@ export function ItemsList({
         onRequestRemoval: handleRemoveDuplicates,
     } = useDuplicateRemoval({
         mergeCollectionSummaries,
+        markDeletedItems,
         removableItemIds: removableDuplicateIds,
         setDuplicatesFilterEnabled,
         setItems,
@@ -4187,7 +4349,7 @@ export function ItemsList({
         lastVisitedFilterEnabled: activeLastVisitedItemIds.length > 0,
         searchTerms,
         selectedCollectionIds,
-        sourceFilters,
+        hostFilters,
         unreachableFilterEnabled,
     });
 
@@ -4195,7 +4357,7 @@ export function ItemsList({
         groupBy !== "none" ||
         sortMode !== DEFAULT_SORT_MODE ||
         columnCountMode !== DEFAULT_COLUMN_COUNT_MODE ||
-        sourceFilters.length > 0;
+        hostFilters.length > 0;
 
     const shouldShowEmptyLibraryPeek =
         items.length === 0 && filteredItems.length === 0 && !hasActiveFilters;
@@ -4307,29 +4469,10 @@ export function ItemsList({
         setQuery,
         setSearchTerms,
         setSortMode,
-        setSourceFilters,
+        setHostFilters,
         sortMode,
-        sourceFilters,
+        hostFilters,
     });
-
-    const [isSuggestionsOpen, setIsSuggestionsOpen] = React.useState(true);
-
-    const suggestionKey = suggestions
-        .map((suggestion) => suggestion.id)
-        .join("\0");
-
-    const prevSuggestionKeyRef = React.useRef(suggestionKey);
-    React.useEffect(() => {
-        // Resurface the row when a new suggestion set arrives.
-        // Dismissal persists while the set stays identical.
-        if (
-            prevSuggestionKeyRef.current !== suggestionKey &&
-            suggestionKey !== ""
-        ) {
-            setIsSuggestionsOpen(true);
-        }
-        prevSuggestionKeyRef.current = suggestionKey;
-    }, [suggestionKey]);
 
     const handleComposerOpenChange = useStableCallback(
         (
@@ -4383,32 +4526,6 @@ export function ItemsList({
                 event.preventDefault();
                 focusPaletteInput();
                 return;
-            }
-
-            if (
-                !(event.shiftKey || event.altKey) &&
-                (event.metaKey || event.ctrlKey)
-            ) {
-                const index = Number.parseInt(event.key, 10) - 1;
-                if (
-                    index >= 0 &&
-                    index <= suggestions.length &&
-                    isSuggestionsOpen
-                ) {
-                    if (index < suggestions.length) {
-                        const suggestion = suggestions[index];
-                        if (suggestion) {
-                            event.preventDefault();
-                            suggestion.onSelect();
-                            return;
-                        }
-                    }
-                    if (index === suggestions.length) {
-                        event.preventDefault();
-                        setIsSuggestionsOpen(false);
-                        return;
-                    }
-                }
             }
 
             if (
@@ -4498,10 +4615,10 @@ export function ItemsList({
         setLastVisitedFilterEnabled,
         setSearchTerms,
         setSortMode,
-        setSourceFilters,
+        setHostFilters,
         setUnreachableFilterEnabled,
         sortMode,
-        sourceFilters,
+        hostFilters,
         unreachableFilterEnabled,
     });
 
@@ -4571,7 +4688,7 @@ export function ItemsList({
     const handleExportSectionResults = useStableCallback(
         async (
             sectionTitle: string,
-            sectionItems: LibraryItemWithCollections[]
+            sectionItems: ArtifactWithCollections[]
         ) => {
             if (sectionItems.length === 0) {
                 log.warn("Skipped empty browser section export", {
@@ -4581,17 +4698,16 @@ export function ItemsList({
             }
 
             try {
-                await saveFile(
-                    new Blob(
-                        [buildItemsCsv("Section", sectionTitle, sectionItems)],
-                        { type: MIME_TYPES.csv }
-                    ),
-                    {
-                        description: "CSV file",
-                        extension: "csv",
-                        name: getItemsGroupExportFileName(sectionTitle),
-                    }
+                const { blob, name } = buildCsvExport(
+                    "Section",
+                    sectionTitle,
+                    sectionItems
                 );
+                await saveFile(blob, {
+                    description: "CSV file",
+                    extension: "csv",
+                    name,
+                });
             } catch (error) {
                 log.error("Failed to export browser section results", error, {
                     itemCount: sectionItems.length,
@@ -4602,14 +4718,14 @@ export function ItemsList({
     );
 
     const handleOpenNote = useStableCallback(
-        (item: LibraryItemWithCollections) => {
+        (item: ArtifactWithCollections) => {
             openSideNote(item);
         }
     );
 
     const handleOpenFavoriteItem = useStableCallback(
-        (item: LibraryItemWithCollections) => {
-            if (item.kind === ITEM_KIND_NOTE) {
+        (item: ArtifactWithCollections) => {
+            if (item.kind === ITEM_KIND_DOCUMENT) {
                 openSideNote(item);
                 return;
             }
@@ -4618,7 +4734,7 @@ export function ItemsList({
     );
 
     const handleItemFavoriteToggle = useStableCallback(
-        (item: LibraryItemWithCollections) => {
+        (item: ArtifactWithCollections) => {
             handleToggleItemFavorite(item).catch((error) => {
                 log.error("Failed to toggle item favorite", {
                     error,
@@ -4638,23 +4754,23 @@ export function ItemsList({
     });
 
     const handleFindSimilar = useStableCallback(
-        (item: LibraryItemWithCollections) => {
-            const similarDomain = getLibraryItemDomain(item.url);
+        (item: ArtifactWithCollections) => {
+            const similarDomain = getArtifactDomain(item.url);
             const nextFilters = buildSimilarItemFilterState(
                 {
                     collectionMembershipFilter,
                     domainFilters,
                     searchTerms,
                     selectedCollectionIds,
-                    sourceFilters,
+                    hostFilters,
                 },
-                { domain: similarDomain, source: item.source }
+                { domain: similarDomain, host: item.host }
             );
 
             setQuery("");
             setPaletteSection("search");
             setSearchTerms(nextFilters.searchTerms);
-            setSourceFilters(nextFilters.sourceFilters);
+            setHostFilters(nextFilters.hostFilters);
             setDomainFilters(nextFilters.domainFilters);
             setCollectionMembershipFilter(
                 nextFilters.collectionMembershipFilter
@@ -4664,7 +4780,11 @@ export function ItemsList({
     );
 
     const handleSaveNote = useStableCallback(
-        async (draft: EditorDraft, noteId: string | null) => {
+        async (
+            draft: EditorDraft,
+            noteId: string | null,
+            context: EditorSaveContext
+        ) => {
             // A first save files a new note into the collections the
             // composer is currently filtered by. The "not in collections"
             // filter suspends that selection, so the note stays unassigned.
@@ -4676,24 +4796,19 @@ export function ItemsList({
 
             const result = await saveLibraryNoteDraft({
                 activeNoteId: noteId,
+                expectedUpdatedAt: context.expectedUpdatedAt,
+                createKey: context.createKey,
                 collectionIds,
                 draft,
             });
 
             if (result.status !== ACTION_STATUS.SUCCESS) {
-                return null;
-            }
-
-            if (result.collectionSummaries.length !== collectionIds.length) {
-                log.warn("Some selected collections no longer exist", {
-                    requestedCollectionCount: collectionIds.length,
-                    savedCollectionCount: result.collectionSummaries.length,
-                });
+                return result;
             }
 
             mergeCollectionSummaries(result.collectionSummaries);
             setItems((current) => mergeById(current, [result.item]));
-            return result.item;
+            return result;
         }
     );
 
@@ -4723,8 +4838,8 @@ export function ItemsList({
         setIsCreateResultsDialogOpen(true)
     );
 
-    const mergeImportedLibraryItems = useStableCallback(
-        (imported: LibraryItemWithCollections[]) => {
+    const mergeImportedArtifacts = useStableCallback(
+        (imported: ArtifactWithCollections[]) => {
             setItems((current) => mergeById(current, imported));
         }
     );
@@ -4736,7 +4851,7 @@ export function ItemsList({
     };
 
     const itemsActionsContextValue: ItemsActionsContext = {
-        mergeImportedItems: mergeImportedLibraryItems,
+        mergeImportedItems: mergeImportedArtifacts,
         onCopyLink: handleCopyLink,
         onDelete: handleRequestDelete,
         onFindSimilar: handleFindSimilar,
@@ -4926,22 +5041,19 @@ export function ItemsList({
                                                         }
                                                     />
                                                     <SummaryPopup
-                                                        metrics={buildComposerMetrics(
-                                                            {
-                                                                getSourceLabel,
-                                                                items: filteredItems,
-                                                            }
-                                                        )}
                                                         onClearFilters={
                                                             canClear
                                                                 ? clearLibraryPalette
                                                                 : undefined
                                                         }
+                                                        summary={buildSummary(
+                                                            filteredItems
+                                                        )}
                                                     />
                                                 </Summary>
                                                 <OnboardingMenu
-                                                    connectedIntegrationCount={
-                                                        connectedIntegrationCount
+                                                    hasUsedIntegration={
+                                                        hasUsedIntegration
                                                     }
                                                     onCreateCollection={
                                                         requestCreate
@@ -4965,8 +5077,6 @@ export function ItemsList({
                                     </div>
                                 </Composer>
                                 <PaletteSuggestionsList
-                                    isOpen={isSuggestionsOpen}
-                                    onOpenChange={setIsSuggestionsOpen}
                                     suggestions={suggestions}
                                 >
                                     {(suggestion, index) => (
@@ -5381,25 +5491,25 @@ function ItemsGroupHeader({
     );
 }
 
-interface ItemsGroupSourceIconsProps {
-    items: LibraryItemWithCollections[];
+interface ItemsGroupHostIconsProps {
+    items: ArtifactWithCollections[];
 }
 
-function ItemsGroupSourceIcons({ items }: ItemsGroupSourceIconsProps) {
-    const seenSources = new Set<LibraryItemSource>();
+function ItemsGroupHostIcons({ items }: ItemsGroupHostIconsProps) {
+    const seenHosts = new Set<ArtifactHost>();
     for (const item of items) {
-        seenSources.add(item.source);
+        seenHosts.add(item.host);
     }
 
     const entries: {
         label: string;
-        SourceIcon: NonNullable<ReturnType<typeof getSourceIcon>>;
-        source: LibraryItemSource;
+        HostIcon: NonNullable<ReturnType<typeof getHostIcon>>;
+        host: ArtifactHost;
     }[] = [];
-    for (const source of seenSources) {
-        const SourceIcon = getSourceIcon(source);
-        if (SourceIcon) {
-            entries.push({ label: getSourceLabel(source), SourceIcon, source });
+    for (const host of seenHosts) {
+        const HostIcon = getHostIcon(host);
+        if (HostIcon) {
+            entries.push({ label: getHostLabel(host), HostIcon, host });
         }
     }
 
@@ -5410,14 +5520,14 @@ function ItemsGroupSourceIcons({ items }: ItemsGroupSourceIconsProps) {
             }
             className="ml-2.5 gap-1.5"
         >
-            {entries.map(({ SourceIcon, label, source }) => (
+            {entries.map(({ HostIcon, label, host }) => (
                 <span
                     aria-label={label}
                     className="inline-flex items-center"
-                    key={source}
+                    key={host}
                     role="img"
                 >
-                    <SourceIcon aria-hidden className="size-3" />
+                    <HostIcon aria-hidden className="size-3" />
                 </span>
             ))}
         </CollapsibleListHorizontal>
@@ -5612,7 +5722,7 @@ function ItemsGroupOverview({
                 >
                     Overview
                 </GradientWaveText>
-                <ItemsGroupSourceIcons items={items} />
+                <ItemsGroupHostIcons items={items} />
             </div>
             {children}
         </ItemsGroupHeader>
@@ -5657,17 +5767,18 @@ function ItemsGroupOverviewContent() {
             className="flex w-full items-start gap-1 text-xs leading-snug"
             id={contentId}
         >
-            <Streamdown
+            <Markdown
                 className={cn("min-w-0 flex-1 pt-1.5 whitespace-pre-line", {
                     "shimmer shimmer-duration-1000 text-muted-foreground":
                         isPending,
                 })}
+                mode="static"
             >
                 {summary ||
                     (isPending
                         ? t("Loading overview…")
                         : t("Overview is unavailable right now."))}
-            </Streamdown>
+            </Markdown>
             &nbsp;
             {summary && summary.length > 0 ? (
                 <>
@@ -5693,7 +5804,7 @@ function ItemsGroupOverviewContent() {
 
 interface ItemsMasonryProps {
     children: (
-        data: LibraryItemWithCollections,
+        data: ArtifactWithCollections,
         index: number
     ) => React.ReactElement;
 }
@@ -5761,7 +5872,7 @@ interface DeleteItemDialogProps {
     onConfirmDelete: () => void;
     onOpenChange: (open: boolean) => void;
     open: boolean;
-    pendingDeleteItem: LibraryItemWithCollections | null;
+    pendingDeleteItem: ArtifactWithCollections | null;
 }
 
 function DeleteItemDialog({
@@ -5782,7 +5893,7 @@ function DeleteItemDialog({
                         <T>
                             <Var>
                                 {truncateText(
-                                    pendingDeleteItem?.noteContentText?.trim() ||
+                                    pendingDeleteItem?.contentText?.trim() ||
                                         pendingDeleteItem?.caption?.trim() ||
                                         pendingDeleteItem?.url ||
                                         "This saved item",
@@ -5875,9 +5986,9 @@ interface CreateFromResultsCollectionDialogProps {
         itemIds: string[];
         nextSharedCollectionIds: string[];
         previousSharedCollectionIds: string[];
-    }) => Promise<LibraryItemsCollectionsUpdateResult>;
+    }) => Promise<ArtifactsCollectionsUpdateResult>;
     open: boolean;
-    resultItems: LibraryItemWithCollections[];
+    resultItems: ArtifactWithCollections[];
 }
 
 function CreateFromResultsCollectionDialog({
@@ -6087,7 +6198,7 @@ function AssistantResponseShell({
             {prompt ? (
                 <Bubble align="end" variant="muted">
                     <BubbleContent>
-                        <Streamdown mode="static">{prompt}</Streamdown>
+                        <Markdown mode="static">{prompt}</Markdown>
                     </BubbleContent>
                 </Bubble>
             ) : null}
@@ -6109,9 +6220,12 @@ function AssistantResponseSuccessPanel({
         <AssistantResponseShell prompt={prompt}>
             <div className="flex min-w-0 flex-1 flex-col py-1">
                 <AssistantMessageBody>
-                    <Streamdown className="text-sm leading-relaxed whitespace-pre-line">
+                    <Markdown
+                        className="text-sm leading-relaxed whitespace-pre-line"
+                        mode="static"
+                    >
                         {markdown}
-                    </Streamdown>
+                    </Markdown>
                     {view ? <AssistantViewAttachment view={view} /> : null}
                     <AssistantMessageActions>
                         <CopyResponseButton value={markdown} />
@@ -6124,6 +6238,204 @@ function AssistantResponseSuccessPanel({
                 </AssistantMessageBody>
             </div>
         </AssistantResponseShell>
+    );
+}
+
+interface AssistantViewAttachmentProps {
+    view: AgentViewPage;
+}
+
+function AssistantViewAttachment({ view }: AssistantViewAttachmentProps) {
+    const { items } = useItemsStateContext();
+    const resolvedItems = resolveAgentViewDisplayItems(items, view);
+    const previewItems = resolvedItems.slice(
+        0,
+        VIEW_ATTACHMENT_PREVIEW_ITEM_LIMIT
+    );
+    const hasUnloadedItems = countAgentViewMissingIds(view, resolvedItems) > 0;
+
+    return (
+        <PreviewCard>
+            <PreviewCardTrigger
+                closeDelay={160}
+                delay={350}
+                render={
+                    <button
+                        className="border-border/70 bg-background hover:bg-muted/50 focus-visible:ring-ring flex max-w-full min-w-0 items-center gap-2 rounded-xl border px-2 py-1.5 text-left shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        type="button"
+                    />
+                }
+            >
+                <AssistantViewAttachmentThumbnails items={previewItems} />
+                <span className="min-w-0">
+                    <span className="block truncate text-xs font-medium">
+                        {view.title}
+                    </span>
+                    <span className="text-muted-foreground block text-[11px]">
+                        {view.itemIds.length}
+                        {view.truncated ? "+" : ""}{" "}
+                        {view.itemIds.length === 1 ? (
+                            <T>match</T>
+                        ) : (
+                            <T>matches</T>
+                        )}
+                    </span>
+                </span>
+                <ChevronDown
+                    aria-hidden
+                    className="text-muted-foreground size-3.5 shrink-0"
+                    focusable="false"
+                />
+            </PreviewCardTrigger>
+            <PreviewCardPopup
+                align="start"
+                className="w-80 p-3"
+                positionMethod="fixed"
+                side="top"
+            >
+                <div className="space-y-3">
+                    <div className="space-y-1">
+                        <PreviewCardTitle className="truncate">
+                            {view.title}
+                        </PreviewCardTitle>
+                        <PreviewCardDescription className="line-clamp-3">
+                            {view.explanation}
+                        </PreviewCardDescription>
+                    </div>
+                    {previewItems.length > 0 ? (
+                        <>
+                            <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto">
+                                {previewItems.map((item) => (
+                                    <AssistantViewItemPreview
+                                        item={item}
+                                        key={item.id}
+                                    />
+                                ))}
+                            </div>
+                            {hasUnloadedItems ? (
+                                <p className="text-muted-foreground text-xs">
+                                    <T>
+                                        Some matching items are outside the
+                                        loaded preview.
+                                    </T>
+                                </p>
+                            ) : null}
+                        </>
+                    ) : (
+                        <p className="text-muted-foreground text-xs">
+                            {view.itemIds.length === 0 ? (
+                                <T>No matches in this view.</T>
+                            ) : (
+                                <T>
+                                    No matching items are available in the
+                                    loaded preview.
+                                </T>
+                            )}
+                        </p>
+                    )}
+                </div>
+            </PreviewCardPopup>
+        </PreviewCard>
+    );
+}
+
+interface AssistantViewAttachmentThumbnailsProps {
+    items: ArtifactWithCollections[];
+}
+
+function AssistantViewAttachmentThumbnails({
+    items,
+}: AssistantViewAttachmentThumbnailsProps) {
+    if (items.length === 0) {
+        return (
+            <span
+                aria-hidden="true"
+                className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md"
+            >
+                <FolderOpen className="size-4" focusable="false" />
+            </span>
+        );
+    }
+
+    return (
+        <span aria-hidden="true" className="flex shrink-0 -space-x-2 ps-1">
+            {items
+                .slice(0, VIEW_ATTACHMENT_TRIGGER_PREVIEW_LIMIT)
+                .map((item) => (
+                    <AssistantViewItemThumbnail
+                        className="border-background size-9 rounded-md border-2 shadow-xs"
+                        item={item}
+                        key={item.id}
+                    />
+                ))}
+        </span>
+    );
+}
+
+interface AssistantViewItemPreviewProps {
+    item: ArtifactWithCollections;
+}
+
+function AssistantViewItemPreview({ item }: AssistantViewItemPreviewProps) {
+    return (
+        <div className="bg-background min-w-0 overflow-hidden rounded-lg border">
+            <AssistantViewItemThumbnail
+                className="aspect-[4/3] w-full"
+                item={item}
+            />
+            <p className="line-clamp-2 px-2 py-1.5 text-xs font-medium">
+                {getArtifactLabel(item, "full")}
+            </p>
+        </div>
+    );
+}
+
+interface AssistantViewItemThumbnailProps {
+    className: string;
+    item: ArtifactWithCollections;
+}
+
+function AssistantViewItemThumbnail({
+    className,
+    item,
+}: AssistantViewItemThumbnailProps) {
+    const imageUrl = getImagePreviewUrl(item.url);
+    const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
+        null
+    );
+    const handleError = useStableCallback(
+        (event: React.SyntheticEvent<HTMLImageElement>) => {
+            setFailedImageUrl(event.currentTarget.getAttribute("src"));
+        }
+    );
+
+    if (!imageUrl || failedImageUrl === imageUrl) {
+        const Icon = item.kind === ITEM_KIND_DOCUMENT ? FileText : Bookmark;
+
+        return (
+            <span
+                aria-hidden="true"
+                className={`bg-muted text-muted-foreground flex items-center justify-center ${className}`}
+            >
+                <Icon className="size-4" focusable="false" />
+            </span>
+        );
+    }
+
+    return (
+        // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Image load errors switch to the fallback preview tile.
+        <img
+            alt=""
+            className={`block object-cover ${className}`}
+            decoding="async"
+            height={120}
+            key={imageUrl}
+            loading="lazy"
+            onError={handleError}
+            referrerPolicy="no-referrer"
+            src={imageUrl}
+            width={160}
+        />
     );
 }
 
@@ -6427,8 +6739,6 @@ interface PaletteSuggestionsListProps
         suggestion: ComposerSuggestion,
         index: number
     ) => React.ReactNode;
-    isOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
     suggestions: ComposerSuggestion[];
 }
 
@@ -6461,35 +6771,63 @@ function PaletteSuggestionsList({
     children,
     suggestions,
     className,
-    isOpen: isOpenProp,
-    onOpenChange: onOpenChangeProp,
     ...props
 }: PaletteSuggestionsListProps) {
-    const [internalOpen, setInternalOpen] = React.useState(true);
+    const [dismissedSuggestionKey, setDismissedSuggestionKey] = React.useState<
+        string | null
+    >(null);
 
-    const isOpen = isOpenProp ?? internalOpen;
+    const suggestionKey = suggestions
+        .map((suggestion) => suggestion.id)
+        .join("\0");
+    const isOpen = dismissedSuggestionKey !== suggestionKey;
 
-    const setIsOpen = useStableCallback((open: boolean) => {
-        onOpenChangeProp?.(open);
-        if (isOpenProp === undefined) {
-            setInternalOpen(open);
-        }
+    if (dismissedSuggestionKey !== null && isOpen) {
+        setDismissedSuggestionKey(null);
+    }
+
+    const handleOpenChange = useStableCallback((open: boolean) => {
+        setDismissedSuggestionKey(open ? null : suggestionKey);
     });
-
-    const handleDismiss = useStableCallback(() => setIsOpen(false));
 
     const dismissSuggestion: ComposerSuggestion = {
         id: "dismiss",
         label: "Dismiss",
-        onSelect: handleDismiss,
+        onSelect: () => handleOpenChange(false),
     };
+
+    const handleSuggestionShortcut = useStableCallback(
+        (event: KeyboardEvent) => {
+            if (
+                !isOpen ||
+                suggestions.length === 0 ||
+                event.shiftKey ||
+                event.altKey ||
+                !(event.metaKey || event.ctrlKey)
+            ) {
+                return;
+            }
+
+            const index = Number.parseInt(event.key, 10) - 1;
+            const suggestion =
+                index === suggestions.length
+                    ? dismissSuggestion
+                    : suggestions[index];
+            if (suggestion) {
+                event.preventDefault();
+                suggestion.onSelect();
+            }
+        }
+    );
+
+    useHotkeys("*", handleSuggestionShortcut);
 
     if (!suggestions.length) {
         return null;
     }
 
     return (
-        <Collapsible onOpenChange={setIsOpen} open={isOpen}>
+        <Collapsible onOpenChange={handleOpenChange} open={isOpen}>
             <CollapsiblePanel
                 {...props}
                 className={cn("px-3", className)}

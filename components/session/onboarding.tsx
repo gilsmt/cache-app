@@ -41,13 +41,11 @@ import {
 } from "@/components/ui/menu";
 import { ProgressCircle } from "@/components/ui/progress-circle";
 import { useSidebarContext } from "@/components/ui/sidebar";
+import type { ArtifactWithCollections } from "@/lib/artifacts/service";
 import { buildPublicCollectionShareUrl } from "@/lib/collections/share/url";
-import type {
-    LibraryCollectionSummary,
-    LibraryItemWithCollections,
-} from "@/lib/collections/utils";
+import type { LibraryCollectionSummary } from "@/lib/collections/utils";
 import { addUnique } from "@/lib/common/array";
-import { ITEM_KIND_NOTE } from "@/lib/common/constants";
+import { ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
 
 const ONBOARDING_TASK_META = [
     {
@@ -140,8 +138,8 @@ type StoredOnboardingTaskId = Extract<
 interface CompletedTaskInput {
     collections: LibraryCollectionSummary[];
     completedOnboardingTaskIds: StoredOnboardingTaskId[];
-    connectedIntegrationCount: number;
-    items: LibraryItemWithCollections[];
+    hasUsedIntegration: boolean;
+    items: ArtifactWithCollections[];
     smartCollectionsEnabled: boolean;
 }
 
@@ -152,19 +150,19 @@ const { useStore: useLibraryOnboardingStore } = createStore({
 function getCompletedTaskIdSet({
     completedOnboardingTaskIds,
     collections,
-    connectedIntegrationCount,
+    hasUsedIntegration,
     items,
     smartCollectionsEnabled,
 }: CompletedTaskInput): Set<OnboardingTaskId> {
     const completed = new Set<OnboardingTaskId>();
 
-    if (connectedIntegrationCount > 0) {
+    if (hasUsedIntegration) {
         completed.add("integration");
     }
     if (collections.length > 0) {
         completed.add("collection");
     }
-    if (items.some((item) => item.kind === ITEM_KIND_NOTE)) {
+    if (items.some((item) => item.kind === ITEM_KIND_DOCUMENT)) {
         completed.add("note");
     }
     if (completedOnboardingTaskIds.includes("composer")) {
@@ -190,7 +188,7 @@ function isSharedCollection(
 }
 
 interface OnboardingMenuProps {
-    connectedIntegrationCount: number;
+    hasUsedIntegration: boolean;
     onCreateCollection: () => void;
     onCreateNote: () => void;
     onOpenComposer: () => void;
@@ -198,7 +196,7 @@ interface OnboardingMenuProps {
 }
 
 export function OnboardingMenu({
-    connectedIntegrationCount,
+    hasUsedIntegration,
     onCreateCollection,
     onCreateNote,
     onOpenComposer,
@@ -239,7 +237,7 @@ export function OnboardingMenu({
     const completedTaskIdSet = getCompletedTaskIdSet({
         collections,
         completedOnboardingTaskIds,
-        connectedIntegrationCount,
+        hasUsedIntegration,
         items,
         smartCollectionsEnabled: isSmartCollectionsEnabled ?? false,
     });

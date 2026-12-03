@@ -1,9 +1,12 @@
+import { truncateText } from "@/lib/common/string";
+
+const SMART_COLLECTIONS_DOCUMENT_EXCERPT_LENGTH_MAX = 12_000;
 export const SMART_COLLECTIONS_APPLY_COLLECTION_COUNT_MAX = 4;
 export const SMART_COLLECTIONS_NEW_COLLECTION_COUNT_MAX = 1;
 export const SMART_COLLECTIONS_NEW_COLLECTION_WORD_COUNT_MAX = 3;
 
 export const SMART_COLLECTIONS_SYSTEM_INSTRUCTION =
-    "You organize a user's saved media into focused collections. Be conservative, prefer existing collections, and create new collections only when there is a strong reusable theme. When a collection has a description, use that description as the membership criteria for what belongs in it.";
+    "You organize a user's saved items into focused collections. Be conservative, prefer existing collections, and create new collections only when there is a strong reusable theme. When a collection has a description, use that description as the membership criteria for what belongs in it.";
 
 interface SmartCollectionPromptCatalogEntry {
     description?: string | null;
@@ -13,11 +16,16 @@ interface SmartCollectionPromptCatalogEntry {
 export function buildSmartCollectionPrompt(args: {
     caption: string | null;
     collectionCatalog: SmartCollectionPromptCatalogEntry[];
-    currentCollectionNames: string[];
-    sourceLabel: string;
-    sourceMetadata: unknown;
-    url: string;
+    contentMarkdown: string | null;
+    collectionNames: string[];
+    siteHost: string;
+    sourceMetadata: string;
+    url: string | null;
 }): string {
+    const documentExcerpt = truncateText(
+        args.contentMarkdown ?? "",
+        SMART_COLLECTIONS_DOCUMENT_EXCERPT_LENGTH_MAX
+    );
     return [
         "Classify this single saved library item into user collections.",
         "Return strict JSON only.",
@@ -33,10 +41,12 @@ export function buildSmartCollectionPrompt(args: {
         "When uncertain, return empty arrays.",
         "Avoid vague names like Misc, Random, or Interesting.",
         "",
-        `Item source: ${args.sourceLabel}`,
-        `Item URL: ${args.url}`,
-        `Item caption: ${args.caption ?? "None"}`,
-        `Already assigned collections: ${args.currentCollectionNames.length > 0 ? args.currentCollectionNames.join(", ") : "None"}`,
+        args.url !== null && `Item host: ${args.siteHost}`,
+        args.url !== null && `Item URL: ${args.url}`,
+        args.url !== null && `Item caption: ${args.caption ?? "None"}`,
+        args.contentMarkdown !== null &&
+            `Note excerpt:\n${documentExcerpt || "Empty note"}`,
+        `Already assigned collections: ${args.collectionNames.length > 0 ? args.collectionNames.join(", ") : "None"}`,
         args.sourceMetadata && `Item source metadata: ${args.sourceMetadata}`,
         "",
         "AVAILABLE_COLLECTIONS:",

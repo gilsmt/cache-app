@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { FileState, GoogleGenAI } from "@google/genai";
 import type { FilePart, TextPart } from "ai";
-import { decodeHTML } from "entities";
 import mime from "mime";
 import { serverEnv } from "@/env/server";
 import { abortAfter } from "@/lib/common/abort";
@@ -14,11 +13,13 @@ import { unique } from "@/lib/common/array";
 import { MIME_TYPES } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { fetchPublicRedirect } from "@/lib/common/security/fetch";
-import { normalizeWhitespace } from "@/lib/common/string";
-import { isHttpUrl } from "@/lib/common/url";
+import { isHttpUrl, tryParseUrl } from "@/lib/common/url";
 import { resolveCobaltDownloadUrl } from "@/lib/integrations/cobalt/service";
+import { isCobaltHost } from "@/lib/integrations/cobalt/utils";
+import { getArtifactHost, getHostLabel } from "@/lib/integrations/registry";
 import type { GenerationContent } from "@/lib/session/ai/generate";
-import { type LibraryItemKind, LibraryItemSource } from "@/prisma/client/enums";
+import type { Artifact } from "@/prisma/client/client";
+import { extractAttachmentText } from "./attachment-text";
 
 const log = createLogger("intelligence:smart-collections:attachments");
 
@@ -31,22 +32,9 @@ const ATTACHMENT_FETCH_TIMEOUT_MS = 20_000;
 const ATTACHMENT_FETCH_MAX_REDIRECTS = 5;
 const ATTACHMENT_DISPLAY_NAME_MAX_LENGTH = 128;
 
-const PATTERN_HTML_TITLE = /<title[^>]*>([\s\S]*?)<\/title>/iu;
-const PATTERN_HTML_DESCRIPTION =
-    /<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["'][^>]*>/iu;
-
-export interface SmartCollectionItem {
-    caption: string | null;
-    collections: Array<{
-        id: string;
-        name: string;
-    }>;
-    id: string;
-    kind: LibraryItemKind;
-    source: LibraryItemSource;
-    sourceMetadata: unknown;
+type AttachmentArtifact = Pick<Artifact, "caption" | "id" | "kind"> & {
     url: string;
-}
+};
 
 export interface SmartCollectionAttachment {
     cleanup?: () => Promise<void>;
@@ -68,37 +56,6 @@ function getGoogleGenAi(): GoogleGenAI {
     return googleGenAi;
 }
 
-export function sourceLabel(source: LibraryItemSource): string {
-    switch (source) {
-        case LibraryItemSource.cache_note:
-            return "Note";
-        case LibraryItemSource.chrome_bookmarks:
-            return "Chrome bookmark";
-        case LibraryItemSource.extension_clip:
-            return "Extension clip";
-        case LibraryItemSource.github_starred_repositories:
-            return "GitHub repository";
-        case LibraryItemSource.google_photos:
-            return "Google Photos item";
-        case LibraryItemSource.instagram:
-            return "Instagram save";
-        case LibraryItemSource.other:
-            return "Saved item";
-        case LibraryItemSource.pinterest:
-            return "Pinterest pin";
-        case LibraryItemSource.reddit_saved:
-            return "Reddit save";
-        case LibraryItemSource.tiktok:
-            return "TikTok favorite";
-        case LibraryItemSource.x_bookmarks:
-            return "X bookmark";
-        case LibraryItemSource.youtube_watch_later:
-            return "YouTube video";
-        default:
-            return "Saved item";
-    }
-}
-
 function inferDownloadAssetType(
     contentTypeHeader: string | null,
     url: string
@@ -118,41 +75,6 @@ function inferDownloadAssetType(
         return { extension: pathExt, mimeType: lookupType };
     }
     return { extension: ".bin", mimeType: MIME_TYPES.binary };
-}
-
-function extractHtmlContent(input: string): string {
-    const title = input.match(PATTERN_HTML_TITLE)?.[1]?.trim();
-    const description = input.match(PATTERN_HTML_DESCRIPTION)?.[1]?.trim();
-    const body = input
-        .replace(/<script[\s\S]*?<\/script>/giu, " ")
-        .replace(/<style[\s\S]*?<\/style>/giu, " ")
-        .replace(/<noscript[\s\S]*?<\/noscript>/giu, " ")
-        .replace(/<!--[\s\S]*?-->/gu, " ")
-        .replace(/<[^>]+>/gu, " ");
-
-    return normalizeWhitespace(
-        decodeHTML(
-            [
-                title && `Title: ${title}`,
-                description && `Description: ${description}`,
-                body,
-            ]
-                .filter(Boolean)
-                .join("\n")
-        )
-    );
-}
-
-function extractTextContent(input: string, mimeType: string): string {
-    if (
-        mimeType === MIME_TYPES.html ||
-        mimeType === MIME_TYPES.xhtml ||
-        mimeType === MIME_TYPES.xml
-    ) {
-        return extractHtmlContent(input);
-    }
-
-    return normalizeWhitespace(input);
 }
 
 function isTextLikeMimeType(mimeType: string): boolean {
@@ -399,55 +321,34 @@ async function uploadRemoteAsset(
     return { cleanup, filePart };
 }
 
-function displayNameForItem(item: SmartCollectionItem, url: string): string {
+function displayNameForItem(item: AttachmentArtifact, url: string): string {
     const base =
         item.caption?.trim() ||
         basename(new URL(url).pathname) ||
-        `${sourceLabel(item.source)}-${item.id}`;
+        `${getHostLabel(getArtifactHost(item))}-${item.id}`;
 
     return base.slice(0, ATTACHMENT_DISPLAY_NAME_MAX_LENGTH);
 }
 
-async function resolveContentCandidates(
-    item: SmartCollectionItem
-): Promise<string[]> {
-    const candidates: string[] = [];
-    const addUrl = (url: string | null | undefined) => {
-        if (isHttpUrl(url)) {
-            candidates.push(url);
-        }
-    };
-
-    switch (item.source) {
-        case LibraryItemSource.google_photos:
-        case LibraryItemSource.github_starred_repositories:
-        case LibraryItemSource.pinterest:
-        case LibraryItemSource.chrome_bookmarks:
-        case LibraryItemSource.extension_clip:
-            addUrl(item.url);
-            break;
-        default:
-            if (isHttpUrl(item.url)) {
-                const cobaltResult = await resolveCobaltDownloadUrl(item.url);
-                if (cobaltResult.status === "SUCCESS") {
-                    candidates.push(cobaltResult.downloadUrl);
-                }
-            }
-            if (item.source === LibraryItemSource.other) {
-                addUrl(item.url);
-            }
+async function resolveContentCandidates(url: string): Promise<string[]> {
+    if (!isHttpUrl(url)) {
+        return [];
     }
-
-    return unique(candidates);
+    if (!isCobaltHost(url)) {
+        return [url];
+    }
+    const resolved = await resolveCobaltDownloadUrl(url);
+    return resolved.status === "SUCCESS"
+        ? unique([resolved.downloadUrl, url])
+        : [url];
 }
 
 export async function createAttachmentForItem(
-    item: SmartCollectionItem
+    item: AttachmentArtifact
 ): Promise<SmartCollectionAttachment | null> {
-    if (
-        item.source === LibraryItemSource.youtube_watch_later &&
-        isHttpUrl(item.url)
-    ) {
+    const youtubeUrl =
+        getArtifactHost(item) === "youtube" ? tryParseUrl(item.url) : null;
+    if (youtubeUrl?.pathname === "/watch" && youtubeUrl.searchParams.get("v")) {
         return {
             content: [
                 {
@@ -459,7 +360,7 @@ export async function createAttachmentForItem(
         };
     }
 
-    const candidates = await resolveContentCandidates(item);
+    const candidates = await resolveContentCandidates(item.url);
     for (const candidateUrl of candidates) {
         const asset = await downloadRemoteAsset(candidateUrl);
         if (!asset) {
@@ -469,7 +370,7 @@ export async function createAttachmentForItem(
         if (isTextLikeMimeType(asset.mimeType)) {
             try {
                 const rawText = await readTextFilePrefix(asset.path);
-                const extractedText = extractTextContent(
+                const extractedText = extractAttachmentText(
                     rawText,
                     asset.mimeType
                 );
@@ -506,7 +407,7 @@ export async function createAttachmentForItem(
                     "Skipping smart collections asset upload: GEMINI_API_KEY is not configured",
                     {
                         itemId: item.id,
-                        source: item.source,
+                        host: getArtifactHost(item),
                         url: candidateUrl,
                     }
                 );
@@ -531,7 +432,7 @@ export async function createAttachmentForItem(
                         ? error.message
                         : "Unknown upload error",
                 itemId: item.id,
-                source: item.source,
+                host: getArtifactHost(item),
                 url: candidateUrl,
             });
         }

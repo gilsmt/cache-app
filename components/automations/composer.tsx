@@ -4,13 +4,8 @@ import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { parseDate } from "chrono-node";
 import { useLocale } from "gt-next";
-import {
-    CalendarDays,
-    ChevronRight,
-    Clock,
-    FolderOpen,
-    type LucideIcon,
-} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, FolderOpen } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -44,6 +39,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { getMonthDayLabel } from "@/lib/common/date";
 import { isSubmitKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import type { TimeOfDayOption } from "@/lib/common/time";
 import {
     DEFAULT_TIME_OF_DAY_MINUTES,
     formatTimeOfDayMinutes,
@@ -52,7 +48,6 @@ import {
     getTimeOfDayOptions,
     parseTimeOfDayMinutes,
     roundTimeOfDayMinutes,
-    type TimeOfDayOption,
 } from "@/lib/common/time";
 import {
     createAutomation,

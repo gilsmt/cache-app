@@ -8,8 +8,8 @@ import { buildPageMetadata } from "@/app/metadata";
 import { RecentlyDeletedList } from "@/components/recently-deleted/list";
 import { SidebarPanel } from "@/components/session/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { listRecentlyDeletedItems } from "@/lib/artifacts/service";
 import { getSessionUserId } from "@/lib/auth/session";
-import { listRecentlyDeletedItems } from "@/lib/collections/service";
 
 const RECENTLY_DELETED_SKELETON_KEYS = [
     "rd0",

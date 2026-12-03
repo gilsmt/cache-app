@@ -15,27 +15,25 @@ import { buildIntegrationOAuthConfig } from "./oauth";
 const NOTION_ACCESS_TOKEN_EXPIRES_IN_SECONDS = 30 * 60;
 
 const PinterestUserAccountSchema = z.object({
-    id: z.string().optional(),
-    profile_image: z.string().nullable().optional(),
+    id: z.string().regex(/^\d+$/u),
+    profile_image: z.string().optional(),
     username: z.string().optional(),
 });
 
 const XUserAccountSchema = z.object({
-    data: z
-        .object({
-            id: z.string().optional(),
-            name: z.string().optional(),
-            profile_image_url: z.string().optional(),
-            username: z.string().optional(),
-        })
-        .optional(),
+    data: z.object({
+        id: z.string().min(1),
+        name: z.string().optional(),
+        profile_image_url: z.string().optional(),
+        username: z.string().optional(),
+    }),
 });
 
 const GitHubUserAccountSchema = z.object({
-    avatar_url: z.string().optional(),
-    id: z.number().optional(),
-    login: z.string().optional(),
-    name: z.string().optional(),
+    avatar_url: z.string(),
+    id: z.int(),
+    login: z.string(),
+    name: z.string().nullable(),
 });
 
 /**
@@ -46,9 +44,9 @@ const NotionUserSchema = z.object({
     bot: z.object({
         owner: z.object({
             user: z.object({
-                avatar_url: z.string().nullable().optional(),
-                id: z.string(),
-                name: z.string().nullable().optional(),
+                avatar_url: z.string().nullish(),
+                id: z.uuid(),
+                name: z.string().nullish(),
             }),
         }),
     }),
@@ -60,8 +58,8 @@ const NotionUserSchema = z.object({
  * mints a placeholder email so account linking stays keyed on that id.
  */
 const RedditUserAccountSchema = z.object({
-    icon_img: z.string().nullable().optional(),
-    id: z.string(),
+    icon_img: z.string().nullish(),
+    id: z.string().min(1),
     name: z.string(),
 });
 
@@ -87,17 +85,11 @@ export const genericOAuthConfig = [
         authorizationUrl: "https://www.pinterest.com/oauth/",
         clientId: serverEnv.PINTEREST_CLIENT_ID,
         clientSecret: serverEnv.PINTEREST_CLIENT_SECRET,
-        mapUser: (data) => {
-            const id = data.id;
-            if (!id) {
-                return null;
-            }
-            return {
-                id,
-                image: data.profile_image ?? undefined,
-                name: data.username ?? id,
-            };
-        },
+        mapUser: (data) => ({
+            id: data.id,
+            image: data.profile_image,
+            name: data.username ?? data.id,
+        }),
         providerId: INTEGRATION_OAUTH_PROVIDER_IDS.pinterest,
         schema: PinterestUserAccountSchema,
         scopes: ["user_accounts:read", "boards:read", "pins:read"],
@@ -143,17 +135,11 @@ export const genericOAuthConfig = [
         clientId: serverEnv.X_CLIENT_ID,
         clientSecret: serverEnv.X_CLIENT_SECRET,
         extraHeaders: { Accept: "application/json" },
-        mapUser: (data) => {
-            const id = data.data?.id;
-            if (!id) {
-                return null;
-            }
-            return {
-                id,
-                image: data.data?.profile_image_url,
-                name: data.data?.name ?? data.data?.username ?? id,
-            };
-        },
+        mapUser: ({ data }) => ({
+            id: data.id,
+            image: data.profile_image_url,
+            name: data.name ?? data.username ?? data.id,
+        }),
         providerId: INTEGRATION_OAUTH_PROVIDER_IDS.x,
         schema: XUserAccountSchema,
         scopes: ["bookmark.read", "offline.access", "tweet.read", "users.read"],
@@ -172,17 +158,11 @@ export const genericOAuthConfig = [
             Accept: "application/vnd.github+json",
             "User-Agent": APP_NAME,
         },
-        mapUser: (data) => {
-            if (typeof data.id !== "number") {
-                return null;
-            }
-            const id = String(data.id);
-            return {
-                id,
-                image: data.avatar_url,
-                name: data.name ?? data.login ?? id,
-            };
-        },
+        mapUser: (data) => ({
+            id: String(data.id),
+            image: data.avatar_url,
+            name: data.name ?? data.login,
+        }),
         providerId: INTEGRATION_OAUTH_PROVIDER_IDS.github,
         schema: GitHubUserAccountSchema,
         scopes: ["read:user"],

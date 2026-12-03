@@ -30,7 +30,7 @@ interface IntegrationOAuthDef<T> {
     clientId?: string;
     clientSecret?: string;
     extraHeaders?: Record<string, string>;
-    mapUser: (data: T) => { id: string; image?: string; name?: string } | null;
+    mapUser: (data: T) => { id: string; image?: string; name?: string };
     providerId: string;
     schema: z.ZodType<T>;
     scopes?: string[];
@@ -47,7 +47,7 @@ async function fetchOAuthUser<T>(
     providerId: string,
     url: string,
     schema: z.ZodType<T>,
-    mapUser: (data: T) => OAuthUserProfile | null,
+    mapUser: (data: T) => OAuthUserProfile,
     extraHeaders: Record<string, string> = {}
 ): Promise<GenericOAuthUserInfo | null> {
     if (!tokens.accessToken) {
@@ -124,9 +124,6 @@ export function buildIntegrationOAuthConfig<T>(
                 def.schema,
                 (data) => {
                     const profile = def.mapUser(data);
-                    if (!profile) {
-                        return null;
-                    }
                     return {
                         ...profile,
                         email: integrationPlaceholderEmail(

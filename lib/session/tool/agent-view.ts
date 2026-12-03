@@ -1,16 +1,13 @@
 import {
-    buildLibraryDomainCondition,
-    buildLibraryTextSearchConditions,
-} from "@/lib/collections/search";
-import { ITEM_KIND_FOLDER, SORT_DESC } from "@/lib/common/constants";
+    buildDomainCondition,
+    buildHostCondition,
+} from "@/lib/artifacts/search";
+import { SORT_DESC } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import { splitWords } from "@/lib/common/string";
 import type { Prisma } from "@/prisma/client/client";
-import {
-    AGENT_VIEW_OFFSET_MAX,
-    AGENT_VIEW_PAGE_ITEM_LIMIT,
-    AGENT_VIEW_TEXT_MAX_LENGTH,
-    type AgentViewQuery,
-} from "./composer";
+import type { AgentViewQuery } from "./composer";
+import { AGENT_VIEW_OFFSET_MAX, AGENT_VIEW_PAGE_ITEM_LIMIT } from "./composer";
 
 const log = createLogger("intelligence:composer");
 
@@ -36,31 +33,17 @@ export async function resolveAgentViewPage(
     input: ResolveAgentViewPageInput
 ): Promise<AgentViewPageResult & { previewLimited: boolean }> {
     const { userHasProAccess } = await import("@/lib/billing/service");
-    const { prisma } = await import("@/prisma");
-
     const offset = Math.min(
         Math.max(input.offset ?? 0, 0),
         AGENT_VIEW_OFFSET_MAX
     );
-    const [hasAccess, rows] = await Promise.all([
+    const [hasAccess, ids] = await Promise.all([
         userHasProAccess(input.userId),
-        prisma.libraryItem.findMany({
-            orderBy: [
-                { scrapedAt: SORT_DESC },
-                { updatedAt: SORT_DESC },
-                { id: SORT_DESC },
-            ],
-            select: { id: true },
-            skip: offset,
-            take: AGENT_VIEW_PAGE_ITEM_LIMIT + 1,
-            where: compileAgentViewQueryToWhere(input.userId, input.query),
-        }),
+        findAgentViewItemIds(input.userId, input.query, offset),
     ]);
 
-    const truncated = rows.length > AGENT_VIEW_PAGE_ITEM_LIMIT;
-    const itemIds = rows
-        .slice(0, AGENT_VIEW_PAGE_ITEM_LIMIT)
-        .map((row) => row.id);
+    const truncated = ids.length > AGENT_VIEW_PAGE_ITEM_LIMIT;
+    const itemIds = ids.slice(0, AGENT_VIEW_PAGE_ITEM_LIMIT);
 
     log.debug("Resolved agent view page", {
         itemCount: itemIds.length,
@@ -82,20 +65,42 @@ export async function resolveAgentViewPage(
     };
 }
 
+async function findAgentViewItemIds(
+    userId: string,
+    query: AgentViewQuery,
+    offset: number
+) {
+    const where = compileAgentViewQueryToWhere(userId, query);
+    const take = AGENT_VIEW_PAGE_ITEM_LIMIT + 1;
+    const terms = splitWords(query.text ?? "");
+    if (terms.length > 0) {
+        const { searchArtifactIds } = await import("@/lib/artifacts/service");
+        const result = await searchArtifactIds({ offset, take, terms, where });
+        return result.itemIds;
+    }
+
+    const { prisma } = await import("@/prisma");
+    const rows = await prisma.artifact.findMany({
+        orderBy: [{ createdAt: SORT_DESC }, { id: SORT_DESC }],
+        select: { id: true },
+        skip: offset,
+        take,
+        where,
+    });
+    return rows.map((row) => row.id);
+}
+
 function compileAgentViewQueryToWhere(
     userId: string,
     query: AgentViewQuery
-): Prisma.LibraryItemWhereInput {
-    const where: Prisma.LibraryItemWhereInput = {
+): Prisma.ArtifactWhereInput & { userId: string } {
+    const where: Prisma.ArtifactWhereInput & { userId: string } = {
         deletedAt: null,
-        kind:
-            query.kind === undefined
-                ? { not: ITEM_KIND_FOLDER }
-                : { equals: query.kind },
+        kind: query.kind === undefined ? undefined : { equals: query.kind },
         userId,
     };
 
-    const conditions: Prisma.LibraryItemWhereInput[] = [];
+    const conditions: Prisma.ArtifactWhereInput[] = [];
 
     if (query.favoritedOnly) {
         conditions.push({ favoritedAt: { not: null } });
@@ -103,35 +108,26 @@ function compileAgentViewQueryToWhere(
 
     if (query.collectionIds !== undefined) {
         conditions.push({
-            collections: { some: { id: { in: query.collectionIds } } },
+            memberships: {
+                some: { collectionId: { in: query.collectionIds } },
+            },
         });
     }
 
     if (query.membership === "in-collections") {
-        conditions.push({ collections: { some: {} } });
+        conditions.push({ memberships: { some: {} } });
     }
 
     if (query.membership === "not-in-collections") {
-        conditions.push({ collections: { none: {} } });
+        conditions.push({ memberships: { none: {} } });
     }
 
-    if ((query.sourceFilters ?? []).length > 0) {
-        conditions.push({ source: { in: query.sourceFilters } });
+    const hostCondition = buildHostCondition(query.hostFilters ?? []);
+    if (hostCondition) {
+        conditions.push(hostCondition);
     }
 
-    const text = query.text?.trim();
-    if (text) {
-        conditions.push(
-            ...buildLibraryTextSearchConditions(
-                text,
-                AGENT_VIEW_TEXT_MAX_LENGTH
-            )
-        );
-    }
-
-    const domainCondition = buildLibraryDomainCondition(
-        query.domainFilters ?? []
-    );
+    const domainCondition = buildDomainCondition(query.domainFilters ?? []);
     if (domainCondition) {
         conditions.push(domainCondition);
     }

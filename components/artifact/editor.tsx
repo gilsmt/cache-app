@@ -10,13 +10,25 @@ import {
     HistoryAnnounceExtension,
     RovingTabIndexExtension,
 } from "@lexical/a11y";
+import type { InitialEditorStateType } from "@lexical/extension";
 import {
     configExtension,
     defineExtension,
-    type InitialEditorStateType,
+    HorizontalRuleNode,
 } from "@lexical/extension";
 import { HistoryExtension } from "@lexical/history";
-import { $generateNodesFromDOM } from "@lexical/html";
+import { LinkExtension } from "@lexical/link";
+import { ListExtension } from "@lexical/list";
+import {
+    $convertFromMarkdownString,
+    $convertToMarkdownString,
+    MdastAutolinkLiteralExtension,
+    MdastCommonMarkExtension,
+    MdastExtension,
+    MdastShadowRootQuoteExtension,
+    MdastShortcutsExtension,
+    MdastStrikethroughExtension,
+} from "@lexical/mdast";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalExtensionComposer } from "@lexical/react/LexicalExtensionComposer";
@@ -34,23 +46,27 @@ import {
 import { $setBlocksType } from "@lexical/selection";
 import { cn } from "cn";
 import { T, useGT, Var } from "gt-next";
+import type {
+    EditorState,
+    LexicalEditor,
+    PasteCommandType,
+    RangeSelection,
+} from "lexical";
 import {
     $createParagraphNode,
     $getRoot,
     $getSelection,
     $isRangeSelection,
     $isRootNode,
+    $nodesOfType,
     COMMAND_PRIORITY_LOW,
-    type EditorState,
     FORMAT_TEXT_COMMAND,
-    type LexicalEditor,
+    LineBreakNode,
     mergeRegister,
     PASTE_COMMAND,
-    type PasteCommandType,
-    type RangeSelection,
     SELECTION_CHANGE_COMMAND,
-    type SerializedEditorState,
 } from "lexical";
+import type { LucideIcon } from "lucide-react";
 import {
     BoldIcon,
     CheckIcon,
@@ -60,17 +76,13 @@ import {
     ExternalLinkIcon,
     FileTextIcon,
     ItalicIcon,
-    type LucideIcon,
     MessageCircleIcon,
     StrikethroughIcon,
-    UnderlineIcon,
 } from "lucide-react";
 import type * as React from "react";
+import type { ComponentType, ReactNode, SVGProps } from "react";
 import {
-    type ComponentType,
     createContext,
-    type ReactNode,
-    type SVGProps,
     use,
     useEffect,
     useRef,
@@ -83,10 +95,8 @@ import type {
     EditorSaveHandler,
     SidePanelNote,
 } from "@/components/artifact/panel";
-import {
-    type AutosaveStatus,
-    useAutosave,
-} from "@/components/hooks/use-autosave";
+import type { AutosaveStatus } from "@/components/hooks/use-autosave";
+import { useAutosave } from "@/components/hooks/use-autosave";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { ItemCollectionsCombobox } from "@/components/session/collections";
 import { useItemsStateContext } from "@/components/session/items";
@@ -99,6 +109,7 @@ import {
     OpenAIIcon,
     V0Icon,
 } from "@/components/ui/icons";
+import { CmdKbd } from "@/components/ui/kbd";
 import {
     Menu,
     MenuItem,
@@ -107,21 +118,13 @@ import {
     MenuTrigger,
 } from "@/components/ui/menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { buildMarkdownExport, getExportTitle } from "@/lib/artifacts/export";
 import { getOwnerDocument } from "@/lib/common/dom";
 import { saveFile } from "@/lib/common/file";
-import { getSystemControlKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { slugify } from "@/lib/common/string";
+import { getMarkdownTextMetrics } from "@/lib/common/markdown";
 import { openExternalUrl, parseStandaloneUrl } from "@/lib/common/url";
 import { sendNoteToNotion } from "@/lib/integrations/notion/actions";
-import {
-    convertNoteHtmlToMarkdown,
-    extractNoteText,
-    isSerializedEditorState,
-    NOTE_EMPTY_HTML,
-    normalizeHtml,
-    serializeEditorStateToHtml,
-} from "@/lib/notes/utils";
 
 const EDITOR_NAMESPACE = "cache-library-note";
 const EDITOR_READING_WORDS_PER_MINUTE = 250;
@@ -133,9 +136,6 @@ const EDITOR_HISTORY_ANNOUNCE_REDONE = "Redone";
 const EDITOR_HEADING_ANNOUNCE_CREATED = "Heading level %s";
 const EDITOR_HEADING_ANNOUNCE_DESTROYED = "Heading level %s removed";
 
-const EDITOR_NON_EMPTY_BLOCK_TAG_REGEX =
-    /<(h[1-3]|p)>(?!(?:\s|<br\s*\/?>)*<\/\1>)[\s\S]*?<\/\1>/giu;
-
 const EDITOR_THEME = {
     heading: {
         h1: "mb-3 mt-0 text-[2rem] font-semibold leading-tight tracking-tight",
@@ -143,12 +143,16 @@ const EDITOR_THEME = {
         h3: "mb-2 mt-5 text-[1.2rem] font-semibold leading-tight tracking-tight",
     },
     paragraph: "my-0 min-h-[1.75rem] leading-7",
+    link: "text-primary underline underline-offset-2",
+    list: {
+        ul: "my-2 list-disc pl-6",
+        ol: "my-2 list-decimal pl-6",
+        listitem: "leading-7",
+    },
     text: {
         bold: "font-semibold",
-        highlight: "rounded-sm bg-amber-200/90 px-0.5",
         italic: "italic",
         strikethrough: "line-through",
-        underline: "underline",
     },
 };
 
@@ -157,7 +161,6 @@ interface EditorFormatState {
     bold: boolean;
     italic: boolean;
     strikethrough: boolean;
-    underline: boolean;
 }
 
 interface EditorTextMetrics {
@@ -168,17 +171,27 @@ interface EditorTextMetrics {
     wordCount: number;
 }
 
+interface EditorDraftSnapshot extends EditorDraft {
+    canCreateNote: boolean;
+}
+
+interface EditorSavedDraft extends EditorDraft {
+    noteId: string | null;
+    updatedAt: string | null;
+}
+
 interface EditorActionsContext {
     contentEditableRef: React.RefObject<HTMLDivElement | null>;
-    onDraftChange: (draft: EditorDraft) => void;
+    onDraftChange: (draft: EditorDraftSnapshot) => void;
     onUrlPaste: (url: string) => Promise<void> | void;
     shouldCreateBookmarkFromUrlPaste: () => boolean;
 }
 
 interface EditorDraftContext {
-    contentHtml: string;
+    contentMarkdown: string;
     isDirty: boolean;
     noteId: string | null;
+    saveError: string | null;
     saveStatus: AutosaveStatus;
     textMetrics: EditorTextMetrics;
 }
@@ -207,7 +220,6 @@ const INITIAL_FORMAT_STATE: EditorFormatState = {
     bold: false,
     italic: false,
     strikethrough: false,
-    underline: false,
 };
 
 const EDITOR_BLOCK_VALUES = [
@@ -225,10 +237,6 @@ const EDITOR_TEXT_FORMAT_OPTIONS = [
     {
         format: "italic",
         icon: ItalicIcon,
-    },
-    {
-        format: "underline",
-        icon: UnderlineIcon,
     },
     {
         format: "strikethrough",
@@ -286,6 +294,32 @@ const EXPORT_CONTENT_PROVIDERS: readonly EditorExportProvider[] = [
 const EDITOR_EXTENSION = defineExtension({
     dependencies: [
         RichTextExtension,
+        LinkExtension,
+        MdastCommonMarkExtension,
+        MdastShadowRootQuoteExtension,
+        MdastAutolinkLiteralExtension,
+        MdastStrikethroughExtension,
+        configExtension(MdastExtension, {
+            exportRules: [
+                {
+                    type: LineBreakNode,
+                    $export: (_node, context) => {
+                        const nodes = context.next();
+                        for (const node of nodes) {
+                            if (
+                                node.type === "break" &&
+                                !node.data?.mdastBreak
+                            ) {
+                                node.data = { ...node.data, mdastBreak: "\\" };
+                            }
+                        }
+                        return nodes;
+                    },
+                },
+            ],
+        }),
+        MdastShortcutsExtension,
+        ListExtension,
         HistoryExtension,
         configExtension(AriaLiveRegionExtension, {
             owner: null,
@@ -330,46 +364,19 @@ function useEditorDraftContext(): EditorDraftContext {
     return context;
 }
 
-function normalizeDraft(draft: EditorDraft): EditorDraft {
+function editorDraftFromItem(note: SidePanelNote | null): EditorDraftSnapshot {
     return {
-        contentHtml: normalizeHtml(draft.contentHtml),
-        contentState: draft.contentState,
+        canCreateNote: false,
+        contentMarkdown: note?.contentMarkdown ?? "",
     };
 }
 
-function editorDraftFromEditorState(
-    contentState: SerializedEditorState
-): EditorDraft {
-    return normalizeDraft({
-        contentHtml: serializeEditorStateToHtml(contentState),
-        contentState,
-    });
-}
-
-function editorDraftFromItem(note: SidePanelNote | null): EditorDraft {
-    const contentState = isSerializedEditorState(note?.noteContentState)
-        ? note.noteContentState
-        : null;
-
-    if (contentState) {
-        return editorDraftFromEditorState(contentState);
-    }
-
-    return normalizeDraft({
-        contentHtml: note?.noteContentHtml ?? NOTE_EMPTY_HTML,
-        contentState: null,
-    });
-}
-
-function getEditorTextMetrics(contentHtml: string): EditorTextMetrics {
-    const plainText = extractNoteText(contentHtml);
-    const matchedBlocks = contentHtml.match(EDITOR_NON_EMPTY_BLOCK_TAG_REGEX);
+function getEditorTextMetrics(markdown: string): EditorTextMetrics {
+    const { paragraphCount, plainText } = getMarkdownTextMetrics(markdown);
     const wordCount =
         plainText.length === 0
             ? 0
             : plainText.split(EDITOR_WORD_SEPARATOR).filter(Boolean).length;
-    const paragraphCount =
-        plainText.length === 0 ? 0 : Math.max(1, matchedBlocks?.length ?? 0);
 
     return {
         characterCount: plainText.length,
@@ -381,26 +388,22 @@ function getEditorTextMetrics(contentHtml: string): EditorTextMetrics {
 }
 
 function haveDraftsChanged(left: EditorDraft, right: EditorDraft): boolean {
-    return normalizeHtml(left.contentHtml) !== normalizeHtml(right.contentHtml);
-}
-
-function isDraftEmpty(draft: EditorDraft): boolean {
-    return extractNoteText(draft.contentHtml).length === 0;
+    return left.contentMarkdown !== right.contentMarkdown;
 }
 
 function shouldCloseWithoutSaving(
-    currentDraft: EditorDraft,
-    initialDraft: EditorDraft,
-    hasPersistedNote: boolean
+    currentDraft: EditorDraftSnapshot,
+    savedDraft: EditorSavedDraft
 ): boolean {
-    if (!haveDraftsChanged(currentDraft, initialDraft)) {
+    if (!haveDraftsChanged(currentDraft, savedDraft)) {
         return true;
     }
-    return !hasPersistedNote && isDraftEmpty(currentDraft);
+    return !(savedDraft.noteId !== null || currentDraft.canCreateNote);
 }
 
 interface EditorDraftSync {
-    nextDraft: EditorDraft;
+    nextDraft: EditorDraftSnapshot;
+    shouldAdoptBaseline: boolean;
     shouldReset: boolean;
 }
 
@@ -409,34 +412,26 @@ interface EditorDraftSync {
 // must survive that echo; anything else that differs resets the session.
 function resolveEditorDraftSync(
     note: SidePanelNote | null,
-    savedNoteId: string | null,
     latestDraft: EditorDraft,
-    initialDraft: EditorDraft
+    savedDraft: EditorSavedDraft
 ): EditorDraftSync {
     const nextDraft = editorDraftFromItem(note);
     const noteId = note?.id ?? null;
     const shouldPreserveLocalDraft =
         noteId !== null &&
-        noteId === savedNoteId &&
-        haveDraftsChanged(latestDraft, initialDraft) &&
+        noteId === savedDraft.noteId &&
+        haveDraftsChanged(latestDraft, savedDraft) &&
         haveDraftsChanged(nextDraft, latestDraft);
 
     return {
         nextDraft,
+        shouldAdoptBaseline: !(
+            shouldPreserveLocalDraft && haveDraftsChanged(nextDraft, savedDraft)
+        ),
         shouldReset:
             !shouldPreserveLocalDraft &&
             haveDraftsChanged(nextDraft, latestDraft),
     };
-}
-
-function getNotionNoteTitle(plainText: string): string {
-    for (const line of plainText.split("\n")) {
-        const trimmed = line.trim();
-        if (trimmed.length > 0) {
-            return trimmed;
-        }
-    }
-    return "";
 }
 
 function preserveEditorSelection(event: React.MouseEvent<HTMLButtonElement>) {
@@ -463,29 +458,9 @@ function getSelectionBlockType(selection: RangeSelection): EditorBlockType {
 function getInitialEditorState(
     initialDraft: EditorDraft
 ): InitialEditorStateType {
-    if (initialDraft.contentState) {
-        return JSON.stringify(initialDraft.contentState);
-    }
-
-    if (normalizeHtml(initialDraft.contentHtml) === NOTE_EMPTY_HTML) {
-        return null;
-    }
-
-    return (editor: LexicalEditor) => {
-        const dom = new DOMParser().parseFromString(
-            initialDraft.contentHtml,
-            "text/html"
-        );
-        const nodes = $generateNodesFromDOM(editor, dom);
-        const root = $getRoot();
-
-        root.clear();
-        root.append(...nodes);
-
-        if (root.getChildrenSize() === 0) {
-            root.append($createParagraphNode());
-        }
-    };
+    return initialDraft.contentMarkdown
+        ? () => $convertFromMarkdownString(initialDraft.contentMarkdown)
+        : null;
 }
 
 function createEditorSessionExtension(initialDraft: EditorDraft) {
@@ -522,6 +497,7 @@ export function NoteEditor(props: EditorProps) {
                         <EditorExportControls />
                     </div>
                     <EditorContent />
+                    <EditorSaveError />
                     <EditorFooter />
                 </div>
             </ScrollArea>
@@ -540,65 +516,100 @@ function Editor({
     registerNoteClose,
     tabId,
 }: EditorProps) {
-    const [initialDraft, setInitialDraft] = useState<EditorDraft>(() =>
-        editorDraftFromItem(note)
-    );
-    const [draft, setDraft] = useState<EditorDraft>(initialDraft);
+    const noteId = note?.id ?? null;
+    const [draft, setDraft] = useState(() => editorDraftFromItem(note));
+    const [savedContent, setSavedContent] = useState(draft.contentMarkdown);
+    const [hasPendingCreation, setHasPendingCreation] = useState(false);
     // The extension object carries the initial editor state, so a reset must
     // swap both atomically. One state keeps the key and the extension in
     // agreement with no render-phase sync.
     const [session, setSession] = useState(() => ({
-        extension: createEditorSessionExtension(initialDraft),
+        extension: createEditorSessionExtension(draft),
         key: 0,
     }));
     const isClosingRef = useRef(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
     const contentEditableRef = useRef<HTMLDivElement | null>(null);
+    const hasFocusedOnActivationRef = useRef(false);
 
-    const initialDraftRef = useRef<EditorDraft>(draft);
-    const latestDraftRef = useRef<EditorDraft>(draft);
-
-    const noteId = note?.id ?? null;
-    const savedNoteIdRef = useRef<string | null>(noteId);
-
-    const [prevNote, setPrevNote] = useState(note);
-
-    if (!Object.is(note, prevNote)) {
-        setPrevNote(note);
-        const sync = resolveEditorDraftSync(
-            note,
-            savedNoteIdRef.current,
-            latestDraftRef.current,
-            initialDraftRef.current
-        );
-        setInitialDraft(sync.nextDraft);
-
-        if (sync.shouldReset) {
-            setDraft(sync.nextDraft);
-            setSession((current) => ({
-                extension: createEditorSessionExtension(sync.nextDraft),
-                key: current.key + 1,
-            }));
-        }
-    }
-
-    useIsoLayoutEffect(() => {
-        savedNoteIdRef.current = noteId;
-        initialDraftRef.current = initialDraft;
-        latestDraftRef.current = draft;
-    }, [noteId, initialDraft, draft]);
-
-    const handleDraftChange = useStableCallback((nextDraft: EditorDraft) => {
-        const normalizedDraft = normalizeDraft(nextDraft);
-        if (!haveDraftsChanged(normalizedDraft, latestDraftRef.current)) {
-            return;
-        }
-        latestDraftRef.current = normalizedDraft;
-        setDraft(normalizedDraft);
+    const savedDraftRef = useRef<EditorSavedDraft>({
+        contentMarkdown: savedContent,
+        noteId,
+        updatedAt: note?.updatedAt ?? null,
+    });
+    const latestDraftRef = useRef(draft);
+    const pendingCreationDraftRef = useRef<EditorDraftSnapshot | null>(null);
+    const createKey = useRefWithInit(() => crypto.randomUUID()).current;
+    const observedNoteRef = useRef({
+        note,
+        isDeferred: false,
     });
 
-    const handleSave = useStableCallback(
-        (draftToSave: EditorDraft, targetNoteId: string | null) =>
-            onSaveNote(draftToSave, targetNoteId)
+    useIsoLayoutEffect(() => {
+        if (!isActive) {
+            hasFocusedOnActivationRef.current = false;
+        }
+
+        const observedNote = observedNoteRef.current;
+        const latestDraft = latestDraftRef.current;
+        const savedDraft = savedDraftRef.current;
+        const shouldSyncNote =
+            note !== observedNote.note ||
+            (observedNote.isDeferred &&
+                !haveDraftsChanged(latestDraft, savedDraft));
+
+        if (shouldSyncNote) {
+            const sync = resolveEditorDraftSync(note, latestDraft, savedDraft);
+            observedNoteRef.current = {
+                note,
+                isDeferred: !sync.shouldAdoptBaseline,
+            };
+            if (sync.shouldAdoptBaseline) {
+                savedDraftRef.current = {
+                    contentMarkdown: sync.nextDraft.contentMarkdown,
+                    noteId,
+                    updatedAt: note?.updatedAt ?? null,
+                };
+                setSavedContent(sync.nextDraft.contentMarkdown);
+            }
+
+            if (sync.shouldReset) {
+                setSaveError(null);
+                latestDraftRef.current = sync.nextDraft;
+                setDraft(sync.nextDraft);
+                setSession((current) => ({
+                    extension: createEditorSessionExtension(sync.nextDraft),
+                    key: current.key + 1,
+                }));
+                return;
+            }
+        }
+
+        // Activating a tab must land the caret in the editor, so the notes panel
+        // is the only one that does not move focus to the tab itself.
+        if (isActive && !hasFocusedOnActivationRef.current) {
+            hasFocusedOnActivationRef.current = true;
+            contentEditableRef.current?.focus({ preventScroll: true });
+        }
+    });
+
+    const handleDraftChange = useStableCallback(
+        (nextDraft: EditorDraftSnapshot) => {
+            if (
+                !haveDraftsChanged(nextDraft, latestDraftRef.current) &&
+                nextDraft.canCreateNote === latestDraftRef.current.canCreateNote
+            ) {
+                return;
+            }
+            latestDraftRef.current = nextDraft;
+            if (
+                pendingCreationDraftRef.current === null &&
+                !haveDraftsChanged(nextDraft, savedDraftRef.current)
+            ) {
+                setSaveError(null);
+            }
+            setDraft(nextDraft);
+        }
     );
 
     const handleUrlPaste = useStableCallback(async (url: string) => {
@@ -607,41 +618,90 @@ function Editor({
     });
 
     const shouldCreateBookmarkFromUrlPaste = useStableCallback(
-        () => !savedNoteIdRef.current && isDraftEmpty(latestDraftRef.current)
+        () =>
+            savedDraftRef.current.noteId === null &&
+            pendingCreationDraftRef.current === null &&
+            latestDraftRef.current.contentMarkdown.trim().length === 0
     );
 
-    const saveLatestDraft = useStableCallback(async () => {
-        const draftToSave = latestDraftRef.current;
+    function setPendingCreationDraft(nextDraft: EditorDraftSnapshot | null) {
+        pendingCreationDraftRef.current = nextDraft;
+        setHasPendingCreation(nextDraft !== null);
+    }
+
+    const onSave = useStableCallback(async () => {
+        const latestDraft = latestDraftRef.current;
+        const currentSavedDraft = savedDraftRef.current;
         if (
-            shouldCloseWithoutSaving(
-                draftToSave,
-                initialDraftRef.current,
-                savedNoteIdRef.current !== null
-            )
+            pendingCreationDraftRef.current === null &&
+            shouldCloseWithoutSaving(latestDraft, currentSavedDraft)
         ) {
-            return draftToSave.contentHtml;
+            return currentSavedDraft.contentMarkdown;
         }
 
-        const savedNote = await handleSave(draftToSave, savedNoteIdRef.current);
-        if (!savedNote) {
+        // A lost response must retry the same creation payload before newer
+        // typing can be saved against the acknowledged note identity.
+        if (
+            currentSavedDraft.noteId === null &&
+            pendingCreationDraftRef.current === null
+        ) {
+            setPendingCreationDraft(latestDraft);
+        }
+        const draftToSave = pendingCreationDraftRef.current ?? latestDraft;
+        const result = await onSaveNote(draftToSave, currentSavedDraft.noteId, {
+            createKey,
+            expectedUpdatedAt: currentSavedDraft.updatedAt,
+        });
+        if (result.status !== "SUCCESS") {
+            if (result.status === "INVALID") {
+                setPendingCreationDraft(null);
+            }
+            if (
+                pendingCreationDraftRef.current === null &&
+                !haveDraftsChanged(
+                    latestDraftRef.current,
+                    savedDraftRef.current
+                )
+            ) {
+                setSaveError(null);
+                return false;
+            }
+            setSaveError(
+                result.status === "CONFLICT"
+                    ? `${result.message} Your draft is still here. Copy your changes before reloading this page.`
+                    : result.message
+            );
             return false;
         }
 
-        savedNoteIdRef.current = savedNote.id;
-        initialDraftRef.current = draftToSave;
-        setInitialDraft(draftToSave);
+        setSaveError(null);
+        setPendingCreationDraft(null);
+        const nextSavedDraft = {
+            contentMarkdown: draftToSave.contentMarkdown,
+            noteId: result.item.id,
+            updatedAt: result.item.updatedAt.toISOString(),
+        };
+        savedDraftRef.current = nextSavedDraft;
+        setSavedContent(nextSavedDraft.contentMarkdown);
 
-        return draftToSave.contentHtml;
+        return draftToSave.contentMarkdown;
     });
+
+    const autosaveContent =
+        noteId === null && !draft.canCreateNote ? "" : draft.contentMarkdown;
 
     const {
         isDirty,
         saveImmediately,
         status: saveStatus,
     } = useAutosave({
-        content: draft.contentHtml,
-        onSave: saveLatestDraft,
-        savedContent: initialDraft.contentHtml,
+        content: autosaveContent,
+        onSave,
+        pendingChanges: {
+            check: () => pendingCreationDraftRef.current !== null,
+            isPending: hasPendingCreation,
+        },
+        savedContent,
     });
 
     const handleSaveShortcut = useStableCallback((event: KeyboardEvent) => {
@@ -673,25 +733,15 @@ function Editor({
         };
     }, [handleSaveShortcut, isActive]);
 
-    // Activating a tab must land the caret in the editor, so the notes panel
-    // is the only one that does not move focus to the tab itself.
-    useIsoLayoutEffect(() => {
-        if (isActive) {
-            contentEditableRef.current?.focus({ preventScroll: true });
-        }
-    }, [isActive]);
-
     const handleClose = useStableCallback(async () => {
         if (isClosingRef.current) {
             return;
         }
 
         const currentDraft = latestDraftRef.current;
-        const shouldSkipSave = shouldCloseWithoutSaving(
-            currentDraft,
-            initialDraftRef.current,
-            savedNoteIdRef.current !== null
-        );
+        const shouldSkipSave =
+            pendingCreationDraftRef.current === null &&
+            shouldCloseWithoutSaving(currentDraft, savedDraftRef.current);
 
         if (shouldSkipSave) {
             closeNoteTab(tabId);
@@ -767,7 +817,7 @@ function Editor({
         };
     }, [handleEnterShortcut, isActive]);
 
-    const textMetrics = getEditorTextMetrics(draft.contentHtml);
+    const textMetrics = getEditorTextMetrics(draft.contentMarkdown);
 
     const actionsContextValue = useRefWithInit(() => ({
         contentEditableRef,
@@ -777,10 +827,11 @@ function Editor({
     })).current;
 
     const draftContextValue: EditorDraftContext = {
-        contentHtml: draft.contentHtml,
+        contentMarkdown: draft.contentMarkdown,
         isDirty,
         noteId,
         saveStatus,
+        saveError,
         textMetrics,
     };
 
@@ -801,7 +852,7 @@ function Editor({
 
 function EditorExportControls() {
     const gt = useGT();
-    const { contentHtml, noteId, textMetrics } = useEditorDraftContext();
+    const { contentMarkdown, noteId, textMetrics } = useEditorDraftContext();
     const { plainText } = textMetrics;
     const { copyToClipboard, isCopied } = useCopyToClipboard();
     const { items } = useItemsStateContext();
@@ -837,12 +888,11 @@ function EditorExportControls() {
     });
 
     const handleExportMarkdown = useStableCallback(() => {
-        const markdown = convertNoteHtmlToMarkdown(contentHtml);
-        const blob = new Blob([markdown], { type: "text/markdown" });
+        const { blob, name } = buildMarkdownExport(contentMarkdown, plainText);
         saveFile(blob, {
             description: gt("Markdown file"),
             extension: "md",
-            name: slugify(getNotionNoteTitle(plainText)) || "note",
+            name,
         }).catch((error: unknown) => {
             log.error("Unexpected Markdown export failure", error);
         });
@@ -856,8 +906,8 @@ function EditorExportControls() {
         setNotionStatus(null);
         startSendToNotion(async () => {
             const result = await sendNoteToNotion({
-                contentHtml,
-                title: getNotionNoteTitle(plainText),
+                contentMarkdown,
+                title: getExportTitle(plainText),
             }).catch(() => {
                 setNotionStatus({
                     message: gt("We couldn't send this to Notion right now."),
@@ -995,13 +1045,16 @@ function EditorFooter() {
     const { textMetrics } = useEditorDraftContext();
 
     const shouldShowReadTime = textMetrics.readMinuteCount >= 2;
-    const closeShortcut = `${getSystemControlKey()}+Enter`;
 
     return (
         <div className="border-border/60 text-muted-foreground mt-3 flex items-center justify-end gap-4 border-t pt-3 text-xs">
             <T>
                 <span className="mr-auto">
-                    <Var>{closeShortcut}</Var> to close
+                    <Var>
+                        <CmdKbd />
+                        +Enter
+                    </Var>{" "}
+                    to close
                 </span>
             </T>
             {shouldShowReadTime ? (
@@ -1139,8 +1192,7 @@ function EditorFormatControls() {
                 current.blockType === nextFormats.blockType &&
                 current.bold === nextFormats.bold &&
                 current.italic === nextFormats.italic &&
-                current.strikethrough === nextFormats.strikethrough &&
-                current.underline === nextFormats.underline
+                current.strikethrough === nextFormats.strikethrough
                     ? current
                     : nextFormats
             );
@@ -1159,7 +1211,6 @@ function EditorFormatControls() {
             bold: selection.hasFormat("bold"),
             italic: selection.hasFormat("italic"),
             strikethrough: selection.hasFormat("strikethrough"),
-            underline: selection.hasFormat("underline"),
         });
     });
 
@@ -1309,9 +1360,6 @@ function EditorInlineFormatButton({
         case "strikethrough":
             ariaLabel = gt("Strikethrough");
             break;
-        case "underline":
-            ariaLabel = gt("Underline");
-            break;
         default:
             throw new Error(
                 `Unknown note text format: ${format satisfies never}`
@@ -1341,8 +1389,7 @@ function EditorContent() {
                 className={cn(
                     "prose prose-stone min-h-96 w-full max-w-full min-w-0 text-[15px] leading-7 wrap-anywhere whitespace-pre-wrap outline-none",
                     "prose-p:my-0 prose-p:min-h-[1.75rem]",
-                    "prose-mark:rounded-sm prose-mark:bg-amber-200/90 prose-mark:px-0.5",
-                    "prose-strong:font-semibold prose-em:italic prose-u:underline prose-s:line-through"
+                    "prose-strong:font-semibold prose-em:italic prose-s:line-through"
                 )}
                 ref={contentEditableRef}
             />
@@ -1375,9 +1422,20 @@ function EditorPlaceholder() {
 function EditorChangeReporter() {
     const { onDraftChange } = useEditorActionsContext();
 
-    const handleChange = useStableCallback((editorState: EditorState) => {
-        onDraftChange(editorDraftFromEditorState(editorState.toJSON()));
-    });
+    const handleChange = useStableCallback(
+        (editorState: EditorState, editor: LexicalEditor) => {
+            const draft = editorState.read(
+                () => ({
+                    canCreateNote:
+                        $getRoot().getTextContent().trim().length > 0 ||
+                        $nodesOfType(HorizontalRuleNode).length > 0,
+                    contentMarkdown: $convertToMarkdownString(),
+                }),
+                { editor }
+            );
+            onDraftChange(draft);
+        }
+    );
 
     return <OnChangePlugin ignoreSelectionChange onChange={handleChange} />;
 }
@@ -1421,4 +1479,16 @@ function EditorUrlPasteHandler() {
     );
 
     return null;
+}
+
+function EditorSaveError() {
+    const { saveError } = useEditorDraftContext();
+    if (saveError === null) {
+        return null;
+    }
+    return (
+        <p className="text-destructive mt-3 text-sm" role="alert">
+            {saveError}
+        </p>
+    );
 }

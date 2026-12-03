@@ -3,12 +3,15 @@
 import { T } from "gt-next";
 import { MessageSquare } from "lucide-react";
 import * as React from "react";
-import { getNoteExcerpt } from "@/lib/collections/utils";
+import {
+    getArtifactDisplayUrl,
+    getArtifactLabel,
+} from "@/lib/artifacts/display";
 import type { ItemCommentWithItem } from "@/lib/comments/service";
-import { FALLBACK_URL, ITEM_KIND_NOTE } from "@/lib/common/constants";
+import { FALLBACK_URL, ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
 import { dayjs } from "@/lib/common/dayjs";
-import { parseDisplayUrl, toValidUrl } from "@/lib/common/url";
-import { getSourceIcon } from "@/lib/integrations/resolver";
+import { toValidUrl } from "@/lib/common/url";
+import { getHostIcon } from "@/lib/integrations/resolver";
 
 const CommentsListContext = React.createContext<ItemCommentWithItem[] | null>(
     null
@@ -88,7 +91,10 @@ interface CommentsListItemProps {
 }
 
 function CommentsListItem({ comment }: CommentsListItemProps) {
-    const href = toValidUrl(comment.item.url);
+    const href =
+        comment.item.kind === ITEM_KIND_DOCUMENT
+            ? FALLBACK_URL
+            : toValidUrl(comment.item.url);
 
     if (href === FALLBACK_URL) {
         return (
@@ -119,20 +125,18 @@ interface CommentsListItemValueProps {
 }
 
 function CommentsListItemValue({ comment }: CommentsListItemValueProps) {
-    const SourceIcon = getSourceIcon(comment.item.source) ?? MessageSquare;
-    const displayUrl =
-        comment.item.kind === ITEM_KIND_NOTE
-            ? ""
-            : parseDisplayUrl(comment.item.url);
+    const { item } = comment;
+    const HostIcon = getHostIcon(item.host) ?? MessageSquare;
+    const displayUrl = getArtifactDisplayUrl(item);
     const title =
-        comment.item.kind === ITEM_KIND_NOTE
-            ? getNoteExcerpt(comment.item.noteContentText) || "Untitled note"
-            : comment.item.caption?.trim() || displayUrl;
+        item.kind === ITEM_KIND_DOCUMENT
+            ? getArtifactLabel(item)
+            : item.caption?.trim() || displayUrl;
 
     return (
         <>
             <div className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-lg">
-                <SourceIcon aria-hidden className="size-5" focusable="false" />
+                <HostIcon aria-hidden className="size-5" focusable="false" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="text-foreground truncate text-sm font-medium">

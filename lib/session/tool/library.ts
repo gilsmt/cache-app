@@ -1,18 +1,24 @@
 import { tool } from "ai";
 import * as z from "zod";
+import { getNotePreview } from "@/lib/artifacts/display";
 import {
-    buildLibraryDomainCondition,
-    buildLibraryTextSearchConditions,
-} from "@/lib/collections/search";
-import { LIBRARY_ITEM_COLLECTIONS_INCLUDE } from "@/lib/collections/utils";
-import { ITEM_KIND_FOLDER, SORT_DESC } from "@/lib/common/constants";
-import { truncateText } from "@/lib/common/string";
+    buildDomainCondition,
+    buildHostCondition,
+} from "@/lib/artifacts/search";
+import {
+    ARTIFACT_COLLECTIONS_INCLUDE,
+    searchArtifactIds,
+} from "@/lib/artifacts/service";
+import { mapMembershipRelations } from "@/lib/collections/utils";
+import { SORT_DESC } from "@/lib/common/constants";
+import { getMarkdownPlainText } from "@/lib/common/markdown";
+import { splitWords } from "@/lib/common/string";
 import { parseDisplayUrl } from "@/lib/common/url";
+import { ARTIFACT_HOSTS, getArtifactHost } from "@/lib/integrations/registry";
 import type { Prisma } from "@/prisma/client/client";
 import {
     ASSISTANT_DOMAIN_FILTER_MAX_LENGTH,
     ASSISTANT_LIBRARY_SEARCH_DOMAIN_FILTER_COUNT_MAX,
-    ASSISTANT_SOURCE_FILTER_VALUES,
 } from "./composer";
 
 const ASSISTANT_LIBRARY_SEARCH_LIMIT_MAX = 50;
@@ -20,7 +26,7 @@ const ASSISTANT_LIBRARY_SEARCH_OFFSET_MAX = 10_000;
 const ASSISTANT_LIBRARY_TEXT_PREVIEW_LENGTH_MAX = 1000;
 
 const SEARCH_LIBRARY_DESCRIPTION =
-    "Search the user's saved Cache library. Query words are AND-matched across caption, note text, and URL within each item. Prefer concrete names, brands, domains, domainFilters, sourceFilters, or collectionIds over broad category labels. Results include saved URLs for inline Markdown citations; never show internal library item IDs. When truncated is true, continue with nextOffset while it is not null; if it is null, explain that the offset limit was reached and the result is partial.";
+    "Search the user's saved Cache library. Every query word must match the caption, note text, or URL of the same item. Prefer concrete names, brands, domains, domainFilters, hostFilters, or collectionIds over broad category labels. Results include saved URLs for inline Markdown citations. Keep internal library item IDs out of replies. When truncated is true, continue with nextOffset if it has a value. If truncated is true and nextOffset is null, explain that the offset limit was reached and the results are partial.";
 
 const InputSchema = z.object({
     collectionIds: z
@@ -31,7 +37,7 @@ const InputSchema = z.object({
         .array(z.string().trim().min(1).max(ASSISTANT_DOMAIN_FILTER_MAX_LENGTH))
         .max(ASSISTANT_LIBRARY_SEARCH_DOMAIN_FILTER_COUNT_MAX)
         .describe(
-            "Optional site domains to match. Each entry is a bare hostname such as example.com — no scheme, path, or www. prefix. Values with extra parts are reduced to the hostname."
+            "Optional domains to match. Each entry is a bare hostname such as example.com — no scheme, path, or www. prefix. Values with extra parts are reduced to the hostname."
         )
         .optional(),
     limit: z.int().min(1).max(ASSISTANT_LIBRARY_SEARCH_LIMIT_MAX).optional(),
@@ -48,12 +54,12 @@ const InputSchema = z.object({
         .trim()
         .max(200)
         .describe(
-            "Optional lexical search over captions, note text, and URLs. Words are AND-matched within a single item. For conceptual requests, prefer concrete candidate names, brands, or domains — or use domainFilters — instead of broad category labels."
+            "Search captions, note text, and URLs. Every word must match the same item. Use concrete names, brands, or domains for broad requests."
         )
         .optional(),
-    sourceFilters: z
-        .array(z.enum(ASSISTANT_SOURCE_FILTER_VALUES))
-        .max(ASSISTANT_SOURCE_FILTER_VALUES.length)
+    hostFilters: z
+        .array(z.enum(ARTIFACT_HOSTS))
+        .max(ARTIFACT_HOSTS.length)
         .optional(),
 });
 
@@ -88,70 +94,78 @@ async function searchAssistantLibrary(args: {
         args.input.offset ?? 0,
         ASSISTANT_LIBRARY_SEARCH_OFFSET_MAX
     );
-    const search = args.input.query?.trim();
+    const terms = splitWords(args.input.query ?? "");
     const collectionIds = args.input.collectionIds ?? [];
-    const sourceFilters = args.input.sourceFilters ?? [];
-    const searchConditions: Prisma.LibraryItemWhereInput[] = [];
-    if (search) {
-        searchConditions.push(...buildLibraryTextSearchConditions(search));
-    }
-    const domainCondition = buildLibraryDomainCondition(
+    const searchConditions: Prisma.ArtifactWhereInput[] = [];
+    const domainCondition = buildDomainCondition(
         args.input.domainFilters ?? []
     );
     if (domainCondition) {
         searchConditions.push(domainCondition);
     }
 
-    const where: Prisma.LibraryItemWhereInput = {
+    const hostCondition = buildHostCondition(args.input.hostFilters ?? []);
+    if (hostCondition) {
+        searchConditions.push(hostCondition);
+    }
+
+    const where = {
         deletedAt: null,
-        kind: { not: ITEM_KIND_FOLDER },
         userId: args.userId,
         ...(collectionIds.length > 0
             ? {
-                  collections: {
-                      some: { id: { in: collectionIds } },
+                  memberships: {
+                      some: { collectionId: { in: collectionIds } },
                   },
               }
             : {}),
-        ...(sourceFilters.length > 0 ? { source: { in: sourceFilters } } : {}),
         ...(searchConditions.length > 0 ? { AND: searchConditions } : {}),
-    };
+    } satisfies Prisma.ArtifactWhereInput;
 
-    const items = await prisma.libraryItem.findMany({
-        include: LIBRARY_ITEM_COLLECTIONS_INCLUDE,
-        orderBy: [
-            { scrapedAt: SORT_DESC },
-            { updatedAt: SORT_DESC },
-            { id: SORT_DESC },
-        ],
-        skip: offset,
+    const search =
+        terms.length > 0
+            ? await searchArtifactIds({ offset, take: limit + 1, terms, where })
+            : null;
+    const items = await prisma.artifact.findMany({
+        include: ARTIFACT_COLLECTIONS_INCLUDE,
+        orderBy: [{ createdAt: SORT_DESC }, { id: SORT_DESC }],
+        skip: search ? undefined : offset,
         take: limit + 1,
-        where,
+        where: search ? { ...where, id: { in: search.itemIds } } : where,
     });
 
     const truncated = items.length > limit;
     const nextOffset = offset + limit;
 
     return {
-        items: items.slice(0, limit).map((item) => ({
-            caption: item.caption,
-            collectionNames: item.collections.map(
-                (collection) => collection.name
-            ),
-            createdAt: item.createdAt.toISOString(),
-            domain: parseDisplayUrl(item.url),
-            kind: item.kind,
-            postedAt: item.postedAt?.toISOString() ?? null,
-            source: item.source,
-            textPreview: item.noteContentText
-                ? truncateText(
-                      item.noteContentText,
-                      ASSISTANT_LIBRARY_TEXT_PREVIEW_LENGTH_MAX,
-                      "…"
-                  )
-                : null,
-            url: item.url,
-        })),
+        items: items.slice(0, limit).map((item) => {
+            const text = item.contentMarkdown
+                ? getMarkdownPlainText(item.contentMarkdown)
+                : "";
+            return {
+                id: item.id,
+                updatedAt: item.updatedAt.toISOString(),
+                caption: item.caption,
+                collectionNames: mapMembershipRelations(
+                    item.memberships,
+                    "collection",
+                    ({ name }) => name
+                ),
+                createdAt: item.createdAt.toISOString(),
+                domain: item.url ? parseDisplayUrl(item.url) : null,
+                kind: item.kind,
+                postedAt: item.postedAt?.toISOString() ?? null,
+                host: getArtifactHost(item),
+                textPreview: text
+                    ? getNotePreview(
+                          text,
+                          terms,
+                          ASSISTANT_LIBRARY_TEXT_PREVIEW_LENGTH_MAX
+                      )
+                    : null,
+                url: item.url,
+            };
+        }),
         limit,
         nextOffset:
             truncated && nextOffset <= ASSISTANT_LIBRARY_SEARCH_OFFSET_MAX
