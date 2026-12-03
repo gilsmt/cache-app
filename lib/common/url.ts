@@ -4,6 +4,7 @@ import { hasWindow } from "@/lib/common/environment";
 
 const URL_WHITESPACE_RE = /\s/u;
 const URL_ONLY_PROTOCOLS = new Set(["http:", "https:"]);
+const HTTP_PROTOCOL_PREFIX_RE = /^https?:\/\//iu;
 const PROTOCOL_PREFIX_RE = /^[a-zA-Z]+:\/\//u;
 
 /**
@@ -55,7 +56,7 @@ const toUrl = (link: string): URL | null => {
         return tryParseUrl(`${origin}${trimmed}`);
     }
 
-    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    if (HTTP_PROTOCOL_PREFIX_RE.test(trimmed)) {
         return tryParseUrl(normalizeURL(trimmed));
     }
 
@@ -152,11 +153,13 @@ function isTrackingQueryParam(name: string): boolean {
 
 /**
  * Stable content key for “same link” matching across sources.
- * Drops scheme, `www.`, trailing slash, fragment, and common tracking params.
+ * Drops scheme, `www.`, trailing slash, and common tracking params.
+ * Preserves fragment destinations when requested.
  * Returns null when the input is not an http(s) URL.
  */
 export function canonicalBookmarkUrl(
-    url: string | null | undefined
+    url: string | null | undefined,
+    { includeFragment = false }: { includeFragment?: boolean } = {}
 ): string | null {
     if (typeof url !== "string") {
         return null;
@@ -213,7 +216,7 @@ export function canonicalBookmarkUrl(
         canonical = `${canonical}?${query}`;
     }
 
-    return canonical;
+    return includeFragment ? `${canonical}${parsed.hash}` : canonical;
 }
 
 export function openExternalUrl(url: string) {

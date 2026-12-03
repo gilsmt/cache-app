@@ -61,9 +61,20 @@ describe("url helpers use the non-throwing parser", () => {
         );
     });
 
-    test("canonicalBookmarkUrl drops tracking params", () => {
+    test("parseStandaloneUrl accepts mixed-case HTTP and HTTPS schemes", () => {
+        expect(parseStandaloneUrl("HtTp://example.com/Article")?.href).toBe(
+            "http://example.com/Article"
+        );
         expect(
-            canonicalBookmarkUrl("https://www.example.com/a?utm_source=x&b=2")
+            parseStandaloneUrl("HTTPS://example.com/Article?tag=News")?.href
+        ).toBe("https://example.com/Article?tag=News");
+    });
+
+    test("canonicalBookmarkUrl drops tracking params and fragments by default", () => {
+        expect(
+            canonicalBookmarkUrl(
+                "https://www.example.com/a?utm_source=x&b=2#/route"
+            )
         ).toBe("example.com/a?b=2");
         expect(canonicalBookmarkUrl("not a url :::")).toBeNull();
     });
