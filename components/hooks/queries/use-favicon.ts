@@ -1,10 +1,8 @@
 import useSWR from "swr";
-import {
-    getSideTabFavicons,
-    type SideTabFaviconsResult,
-} from "@/lib/collections/actions";
 import { unique } from "@/lib/common/array";
 import { ACTION_STATUS } from "@/lib/common/constants";
+import type { LinkFaviconsResult } from "@/lib/preview/actions";
+import { getLinkFavicons } from "@/lib/preview/actions";
 
 const EMPTY_FAVICON_MAP: Readonly<Record<string, string | null>> = {};
 
@@ -14,8 +12,8 @@ type FaviconKey = readonly [
     urls: readonly string[],
 ];
 
-function fetchFavicons(key: FaviconKey): Promise<SideTabFaviconsResult> {
-    return getSideTabFavicons({ urls: [...key[2]] });
+function fetchFavicons(key: FaviconKey): Promise<LinkFaviconsResult> {
+    return getLinkFavicons({ urls: [...key[2]] });
 }
 
 function getFaviconKey(
@@ -33,7 +31,7 @@ export function useFavicon(
     urls: string[] | null
 ): Readonly<Record<string, string | null>> {
     const key = getFaviconKey(userId, urls);
-    const { data } = useSWR<SideTabFaviconsResult, Error>(key, fetchFavicons, {
+    const { data } = useSWR<LinkFaviconsResult, Error>(key, fetchFavicons, {
         revalidateIfStale: false,
         revalidateOnFocus: false,
         revalidateOnReconnect: false,

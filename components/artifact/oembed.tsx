@@ -9,10 +9,8 @@ import { useOembed } from "@/components/hooks/queries/use-oembed";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import {
-    hasOembedSupport,
-    type Oembed as OembedData,
-} from "@/lib/common/oembed";
+import type { Oembed as OembedData } from "@/lib/common/oembed";
+import { hasOembedSupport } from "@/lib/common/oembed";
 import { isHttpUrl, parseDisplayUrl, parseValidUrl } from "@/lib/common/url";
 
 const PREVIEW_LOADING_TIMEOUT_MS = 8000;

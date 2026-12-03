@@ -2,10 +2,8 @@
 
 import { useRefWithInit } from "@base-ui/utils/useRefWithInit";
 import * as React from "react";
-import {
-    createDimensionsCache,
-    type DimensionsCache,
-} from "@/lib/common/dimension";
+import type { DimensionsCache } from "@/lib/preview/dimensions";
+import { createDimensionsCache } from "@/lib/preview/dimensions";
 
 const DimensionsCacheContext = React.createContext<DimensionsCache | null>(
     null

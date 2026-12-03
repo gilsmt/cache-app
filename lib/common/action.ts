@@ -1,7 +1,39 @@
 import type * as z from "zod";
 import { ACTION_STATUS } from "@/lib/common/constants";
 import { parseTaggedErrorMessage } from "@/lib/common/error";
-import { createLogger, type Logger } from "@/lib/common/logs/console/logger";
+import type { Logger } from "@/lib/common/logs/console/logger";
+import { createLogger } from "@/lib/common/logs/console/logger";
+
+export interface ActionError {
+    message: string;
+    status:
+        | typeof ACTION_STATUS.ERROR
+        | typeof ACTION_STATUS.INVALID
+        | typeof ACTION_STATUS.NOT_FOUND
+        | typeof ACTION_STATUS.UNAUTHORIZED;
+}
+
+export interface ActionErrorWithDuplicate {
+    message: string;
+    status:
+        | typeof ACTION_STATUS.DUPLICATE
+        | typeof ACTION_STATUS.ERROR
+        | typeof ACTION_STATUS.INVALID
+        | typeof ACTION_STATUS.NOT_FOUND
+        | typeof ACTION_STATUS.UNAUTHORIZED;
+}
+
+export interface ActionErrorWithoutNotFound {
+    message: string;
+    status:
+        | typeof ACTION_STATUS.ERROR
+        | typeof ACTION_STATUS.INVALID
+        | typeof ACTION_STATUS.UNAUTHORIZED;
+}
+
+export const STATUS_MAP_NOT_FOUND = {
+    not_found: ACTION_STATUS.NOT_FOUND,
+} as const;
 
 const log = createLogger("common:action");
 

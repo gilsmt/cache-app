@@ -1,5 +1,6 @@
 import useSWR from "swr";
-import { type Oembed, OembedSchema } from "@/lib/common/oembed";
+import type { Oembed } from "@/lib/common/oembed";
+import { OembedSchema } from "@/lib/common/oembed";
 
 export type OembedResolution =
     | {

@@ -8,9 +8,7 @@ import {
     raceAbort,
 } from "@/lib/common/abort";
 import { MIME_TYPES, USER_AGENT } from "@/lib/common/constants";
-import { type Dimensions, parseImageDimensions } from "@/lib/common/dimension";
 import { TaggedError } from "@/lib/common/error";
-import type { PreviewMetadata } from "@/lib/common/extract";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {
     fetchPublicRedirect,
@@ -24,6 +22,10 @@ import { parseStandaloneUrl, tryParseUrl } from "@/lib/common/url";
 import { resolveProviderAccountAccessToken } from "@/lib/integrations/account";
 import { isCobaltHost } from "@/lib/integrations/cobalt/utils";
 import { GOOGLE_PHOTOS_PICKER_SCOPE } from "@/lib/integrations/google-photos/shared";
+import type { Dimensions } from "@/lib/preview/dimensions";
+import { parseImageDimensions } from "@/lib/preview/dimensions";
+import type { PreviewMetadata } from "@/lib/preview/metadata";
+import type { PreviewDelivery, PreviewType } from "@/lib/preview/url";
 
 const log = createLogger("api:library:preview");
 
@@ -130,10 +132,6 @@ const PreviewBlockedHostError = TaggedError.create(
 // transient 503 instead of a cacheable 404. Never written to any cache.
 const PREVIEW_RESOLUTION_TIMEOUT_ERROR_CODE = "preview.resolution_timeout";
 
-type PreviewType = "image" | "video";
-
-type PreviewDelivery = "proxy" | "redirect";
-
 interface VideoRangeRequest {
     endByte: number | null;
     header: string;
@@ -169,15 +167,10 @@ interface PreviewPage {
     refused: boolean;
 }
 
-type CacheLookup<T> =
-    | { status: "hit"; value: T }
-    | { status: "negative" }
-    | { status: "miss" };
-
-type ImagePreviewLookup = CacheLookup<ResolvedImage> | { status: "blocked" };
-
 type VideoPreviewLookup =
-    | CacheLookup<string>
+    | { status: "hit"; value: string }
+    | { status: "negative" }
+    | { status: "miss" }
     | { status: "failure"; errorCode: string | null };
 
 type VideoPreviewWaitResult =
@@ -213,11 +206,11 @@ const BLOCKED_PREVIEW_RECORD: PreviewRecord = { kind: "blocked" };
 // Lazy-loaded only on the HTML cache-miss path (not cache-hit / video).
 // On import failure, clear the cached promise so the next request can retry.
 let extractPreviewMetadataPromise: Promise<
-    typeof import("@/lib/common/extract").extractPreviewMetadata
+    typeof import("@/lib/preview/metadata").extractPreviewMetadata
 > | null = null;
 
 function loadExtractPreviewMetadata() {
-    extractPreviewMetadataPromise ??= import("@/lib/common/extract")
+    extractPreviewMetadataPromise ??= import("@/lib/preview/metadata")
         .then((mod) => mod.extractPreviewMetadata)
         .catch((error: unknown) => {
             extractPreviewMetadataPromise = null;
@@ -448,14 +441,22 @@ export async function GET(request: Request): Promise<Response> {
         return textResponse("Unsupported preview delivery", 400);
     }
 
-    if (requestUrl.searchParams.get("metadata") === "1") {
-        return serveImageMetadataResponse(targetUrl, previewType, request);
+    const isMetadataRequest = requestUrl.searchParams.get("metadata") === "1";
+    const isGooglePhotosPreview =
+        previewType === "image" && isGooglePhotosHost(targetUrl);
+    // The standard image path resolves dimensions. Google Photos needs
+    // per-request OAuth and video has no image slot to reserve.
+    if (
+        isMetadataRequest &&
+        (previewType !== "image" || isGooglePhotosPreview)
+    ) {
+        return textResponse("Preview not available", 404);
     }
 
     // Google Photos CDN URLs require OAuth authorization. Only image
     // previews are supported; video and invalid-type responses are handled
     // by the standard checks above.
-    if (previewType === "image" && isGooglePhotosHost(targetUrl)) {
+    if (isGooglePhotosPreview) {
         return serveGooglePhotosPreview(targetUrl, request);
     }
 
@@ -497,60 +498,11 @@ export async function GET(request: Request): Promise<Response> {
         return resolveVideoPreview(publicTargetUrl, request, delivery);
     }
 
-    try {
-        const cached = await readCachedImagePreview(targetUrl.href);
-        if (cached.status === "hit") {
-            if (delivery === "redirect") {
-                return redirectToPreview(
-                    cached.value.imageUrl,
-                    targetUrl.href,
-                    "image"
-                );
-            }
-            return proxyImageResponse(cached.value, targetUrl, request);
-        }
-        if (cached.status === "negative") {
-            return previewNotFoundResponse(targetUrl.href, "image");
-        }
-        if (cached.status === "blocked") {
-            return previewUnavailableResponse();
-        }
-
-        const publicTargetUrl = await parsePublicHttpUrl(targetUrl.href);
-        if (!publicTargetUrl) {
-            return textResponse("Invalid URL", 400);
-        }
-
-        const resolution = await resolveImagePreviewWithCoordination(
-            publicTargetUrl,
-            request.signal
-        );
-        if (resolution.status === "not_found") {
-            return previewNotFoundResponse(targetUrl.href, "image");
-        }
-        if (
-            resolution.status === "blocked" ||
-            resolution.status === "unresolved"
-        ) {
-            return previewUnavailableResponse();
-        }
-        const { value: preview } = resolution;
-        if (delivery === "redirect") {
-            return redirectToPreview(
-                preview.imageUrl,
-                publicTargetUrl.href,
-                "image"
-            );
-        }
-        return proxyImageResponse(preview, publicTargetUrl, request);
-    } catch (error) {
-        return handlePreviewError(
-            error,
-            "resolve preview",
-            { message: "Preview temporarily unavailable", status: 503 },
-            { targetUrl: targetUrl.href }
-        );
-    }
+    return serveImagePreview(
+        targetUrl,
+        request,
+        isMetadataRequest ? "metadata" : delivery
+    );
 }
 
 /**
@@ -605,39 +557,27 @@ function parsePreviewDelivery(delivery: string | null): PreviewDelivery | null {
     return null;
 }
 
-async function serveImageMetadataResponse(
+async function serveImagePreview(
     targetUrl: URL,
-    previewType: PreviewType,
-    request: Request
+    request: Request,
+    delivery: PreviewDelivery | "metadata"
 ): Promise<Response> {
-    // Only the standard image path resolves dimensions. Google Photos needs
-    // per-request OAuth and never goes through resolution; video has no
-    // image slot to reserve.
-    if (previewType !== "image" || isGooglePhotosHost(targetUrl)) {
-        return textResponse("Preview not available", 404);
-    }
-
     try {
-        const cached = await readCachedImagePreview(targetUrl.href);
-        if (cached.status === "hit") {
-            return imageMetadataResponse(cached.value, targetUrl.href);
-        }
-        if (cached.status === "negative") {
-            return previewNotFoundResponse(targetUrl.href, "image");
-        }
-        if (cached.status === "blocked") {
-            return previewUnavailableResponse();
+        let resolvedTargetUrl = targetUrl;
+        let resolution: ImagePreviewResolution | null =
+            await readCachedImagePreview(targetUrl.href);
+        if (!resolution) {
+            const publicTargetUrl = await parsePublicHttpUrl(targetUrl.href);
+            if (!publicTargetUrl) {
+                return textResponse("Invalid URL", 400);
+            }
+            resolvedTargetUrl = publicTargetUrl;
+            resolution = await resolveImagePreviewWithCoordination(
+                publicTargetUrl,
+                request.signal
+            );
         }
 
-        const publicTargetUrl = await parsePublicHttpUrl(targetUrl.href);
-        if (!publicTargetUrl) {
-            return textResponse("Invalid URL", 400);
-        }
-
-        const resolution = await resolveImagePreviewWithCoordination(
-            publicTargetUrl,
-            request.signal
-        );
         if (resolution.status === "not_found") {
             return previewNotFoundResponse(targetUrl.href, "image");
         }
@@ -647,11 +587,24 @@ async function serveImageMetadataResponse(
         ) {
             return previewUnavailableResponse();
         }
-        return imageMetadataResponse(resolution.value, publicTargetUrl.href);
+        const { value: preview } = resolution;
+        if (delivery === "metadata") {
+            return imageMetadataResponse(preview, resolvedTargetUrl.href);
+        }
+        if (delivery === "redirect") {
+            return redirectToPreview(
+                preview.imageUrl,
+                resolvedTargetUrl.href,
+                "image"
+            );
+        }
+        return proxyImageResponse(preview, resolvedTargetUrl, request);
     } catch (error) {
         return handlePreviewError(
             error,
-            "resolve preview metadata",
+            delivery === "metadata"
+                ? "resolve preview metadata"
+                : "resolve preview",
             { message: "Preview temporarily unavailable", status: 503 },
             { targetUrl: targetUrl.href }
         );
@@ -936,14 +889,8 @@ async function resolveImagePreviewAfterLease(
     let lease = await acquirePreviewResolutionLease(key);
     while (lease.status === "held" && Date.now() < deadlineMs) {
         const cached = await waitForImagePreview(targetUrl.href, deadlineMs);
-        if (cached.status === "hit") {
-            return { status: "resolved", value: cached.value };
-        }
-        if (cached.status === "negative") {
-            return { status: "not_found" };
-        }
-        if (cached.status === "blocked") {
-            return { status: "blocked" };
+        if (cached) {
+            return cached;
         }
         lease = await acquirePreviewResolutionLease(key);
     }
@@ -953,14 +900,8 @@ async function resolveImagePreviewAfterLease(
 
     try {
         const cached = await readCachedImagePreview(targetUrl.href);
-        if (cached.status === "hit") {
-            return { status: "resolved", value: cached.value };
-        }
-        if (cached.status === "negative") {
-            return { status: "not_found" };
-        }
-        if (cached.status === "blocked") {
-            return { status: "blocked" };
+        if (cached) {
+            return cached;
         }
         const outcome = await resolveImagePreviewWithTimeout(targetUrl);
         if (outcome.status === "not_found") {
@@ -1841,17 +1782,15 @@ function writeCachedVideoPreview(
 
 async function readCachedImagePreview(
     targetHref: string
-): Promise<ImagePreviewLookup> {
+): Promise<ImagePreviewOutcome | null> {
     const record = await readPreviewRecord(targetHref, "image");
     if (record?.kind === "image") {
-        return { status: "hit", value: record.preview };
+        return { status: "resolved", value: record.preview };
     }
     if (record?.kind === "negative") {
-        return { status: "negative" };
+        return { status: "not_found" };
     }
-    return record?.kind === "blocked"
-        ? { status: "blocked" }
-        : { status: "miss" };
+    return record?.kind === "blocked" ? { status: "blocked" } : null;
 }
 
 function writeCachedImagePreview(
@@ -1945,17 +1884,17 @@ async function replaceStaleRedisRecordWithNegative(
 async function waitForImagePreview(
     targetHref: string,
     deadlineMs: number
-): Promise<ImagePreviewLookup> {
+): Promise<ImagePreviewOutcome | null> {
     do {
         await wait(
             Math.min(PREVIEW_RESOLUTION_POLL_MS, deadlineMs - Date.now())
         );
         const cached = await readCachedImagePreview(targetHref);
-        if (cached.status !== "miss") {
+        if (cached) {
             return cached;
         }
     } while (Date.now() < deadlineMs);
-    return { status: "miss" };
+    return null;
 }
 
 async function waitForVideoPreview(
