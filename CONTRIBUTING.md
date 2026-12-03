@@ -8,18 +8,18 @@ Thank you for your interest in contributing to the Cache App. We welcome contrib
 
 2. **Clone Your Fork**
 
-   ```bash
-   git clone https://github.com/<your-username>/cache-app.git
-   cd cache-app
-   ```
+    ```bash
+    git clone https://github.com/<your-username>/cache-app.git
+    cd cache-app
+    ```
 
 3. **Create a Branch** — Use at most three words, separated by hyphens, with no slashes or type prefixes.
 
-   ```bash
-   git checkout -b session-recovery
-   ```
+    ```bash
+    git checkout -b session-recovery
+    ```
 
-   Examples: `session-recovery`, `fix-scroll-state`, `regenerate-sdk`.
+    Examples: `session-recovery`, `fix-scroll-state`, `regenerate-sdk`.
 
 4. **Make Your Changes** — Solve the problem at its source. Read the full implementation of what you change and its direct callers before you edit it.
 
@@ -27,9 +27,9 @@ Thank you for your interest in contributing to the Cache App. We welcome contrib
 
 6. **Push Your Branch**
 
-   ```bash
-   git push origin session-recovery
-   ```
+    ```bash
+    git push origin session-recovery
+    ```
 
 7. **Create a Pull Request** — Open a PR against the `main` branch.
 
@@ -50,12 +50,12 @@ For security vulnerabilities, do not open a public issue. Follow [SECURITY.md](S
 1. **Keep your branch up to date** — Rebase onto the latest `main` before submitting.
 2. **Pass the local gate** — A pre-commit hook runs on every commit:
 
-   ```bash
-   bun lint          # Ultracite (Biome)
-   bun type-check    # TypeScript
-   ```
+    ```bash
+    bun lint          # Ultracite (Biome)
+    bun type-check    # TypeScript
+    ```
 
-   Run `bun test` too, and add a test with your change: new features need coverage, and bug fixes need a regression test.
+    Run `bun test` too, and add a test with your change: new features need coverage, and bug fixes need a regression test.
 
 3. **Include tests** — Tests live next to the code they cover, as `*.test.ts`, and run with Bun's test runner.
 4. **Document changes** — Update the relevant documentation if your PR changes behaviour or adds features.
