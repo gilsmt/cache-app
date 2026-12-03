@@ -1,12 +1,12 @@
 import * as z from "zod";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { ExtensionClipError } from "@/lib/extension/clip/error";
-import { ExtensionClipBodySchema } from "@/lib/extension/clip/schema";
-import { clipPageFromExtension } from "@/lib/extension/clip/service";
+import { ExtensionClipError } from "@/lib/integrations/extension/clip/error";
+import { ExtensionClipBodySchema } from "@/lib/integrations/extension/clip/schema";
+import { clipPageFromExtension } from "@/lib/integrations/extension/clip/service";
 import {
     authenticateExtensionIngest,
     extensionIngestCorsHeaders,
-} from "@/lib/extension/ingest/adapter";
+} from "@/lib/integrations/extension/ingest/adapter";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
 const log = createLogger("api:integrations:extension:clip");

@@ -50,7 +50,7 @@ import {
     THREAD_ATTACHMENT_ACCEPT,
     THREAD_ATTACHMENT_MAX_COUNT,
     THREAD_ATTACHMENT_MAX_SIZE_BYTES,
-} from "@/lib/threads/attachments";
+} from "@/lib/session/threads/attachments";
 
 const log = createLogger("Composer");
 const ATTACHMENT_MEDIA_TYPES = new Set(THREAD_ATTACHMENT_ACCEPT.split(","));

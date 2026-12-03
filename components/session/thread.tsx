@@ -63,9 +63,12 @@ import { isSubmitKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { uses24HourClock } from "@/lib/common/time";
 import { isHttpUrl, normalizeURL } from "@/lib/common/url";
-import { THREAD_NEW_ROUTE_ID } from "@/lib/threads/constants";
-import { getMessageCreatedAt, getMessageText } from "@/lib/threads/message";
-import type { ThreadSource } from "@/lib/threads/sources";
+import { THREAD_NEW_ROUTE_ID } from "@/lib/session/threads/constants";
+import {
+    getMessageCreatedAt,
+    getMessageText,
+} from "@/lib/session/threads/message";
+import type { ThreadSource } from "@/lib/session/threads/sources";
 
 const THREAD_TOOL_ICONS: Record<string, LucideIcon> = {
     getAutomationPayloadSummary: ChartNoAxesCombined,

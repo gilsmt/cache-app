@@ -19,20 +19,19 @@ import { GenAiProtectionError } from "@/lib/session/ai/error";
 import { getFinalStepSystem } from "@/lib/session/ai/final-step";
 import { resolveRegisteredModel } from "@/lib/session/ai/resolver";
 import { THREAD_SYSTEM_PROMPT } from "@/lib/session/instructions/threads";
-import { buildThreadAgentTools } from "@/lib/session/tool/thread";
 import {
     THREAD_ATTACHMENT_MAX_SIZE_BYTES,
     type ThreadAttachment,
     ThreadAttachmentsSchema,
-} from "@/lib/threads/attachments";
+} from "@/lib/session/threads/attachments";
 import {
     THREAD_FOLLOWUP_MESSAGE_MAX_LENGTH,
     THREAD_FOLLOWUP_OUTPUT_TOKEN_LIMIT,
     THREAD_FOLLOWUP_STEP_LIMIT,
     THREAD_NEW_ROUTE_ID,
-} from "@/lib/threads/constants";
-import { ThreadError } from "@/lib/threads/error";
-import { getMessageText } from "@/lib/threads/message";
+} from "@/lib/session/threads/constants";
+import { ThreadError } from "@/lib/session/threads/error";
+import { getMessageText } from "@/lib/session/threads/message";
 import {
     completeThreadTurn,
     getThreadForFollowup,
@@ -42,8 +41,9 @@ import {
     type ThreadFollowupContext,
     type ThreadMessageItem,
     toUIMessages,
-} from "@/lib/threads/service";
-import { estimateThreadRequestTokens } from "@/lib/threads/usage";
+} from "@/lib/session/threads/service";
+import { estimateThreadRequestTokens } from "@/lib/session/threads/usage";
+import { buildThreadAgentTools } from "@/lib/session/tool/thread";
 import { ChatMessageRole } from "@/prisma/client/enums";
 
 const log = createLogger("api:threads");

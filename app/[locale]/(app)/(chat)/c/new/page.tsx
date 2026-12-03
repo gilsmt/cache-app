@@ -9,7 +9,7 @@ import { buildPageMetadata } from "@/app/metadata";
 import { Thread } from "@/components/session/thread";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSessionUserId } from "@/lib/auth/session";
-import { THREAD_NEW_ROUTE_ID } from "@/lib/threads/constants";
+import { THREAD_NEW_ROUTE_ID } from "@/lib/session/threads/constants";
 
 export const instant = false;
 

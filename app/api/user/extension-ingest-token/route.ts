@@ -1,9 +1,9 @@
 import { requireRouteUserId } from "@/lib/auth/session";
-import { extensionTokenCorsHeaders } from "@/lib/extension/ingest/adapter";
+import { extensionTokenCorsHeaders } from "@/lib/integrations/extension/ingest/adapter";
 import {
     getOrCreateExtensionIngestToken,
     rotateExtensionIngestToken,
-} from "@/lib/extension/ingest/service";
+} from "@/lib/integrations/extension/ingest/service";
 
 export function OPTIONS(request: Request) {
     return new Response(null, {

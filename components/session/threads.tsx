@@ -82,8 +82,8 @@ import { getSystemControlKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getTextMatchScore } from "@/lib/common/string";
 import { normalizePathname } from "@/lib/common/url";
-import { deleteThread, setThreadArchived } from "@/lib/threads/actions";
-import type { ThreadListItem } from "@/lib/threads/service";
+import { deleteThread, setThreadArchived } from "@/lib/session/threads/actions";
+import type { ThreadListItem } from "@/lib/session/threads/service";
 
 const THREADS_OPEN_STORAGE_KEY = "cache:threads:open";
 const THREADS_LIST_VIEW_STORAGE_KEY = "cache:threads:view:v1";

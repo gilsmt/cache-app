@@ -1,7 +1,7 @@
 import {
     extensionIngestCorsHeaders,
     runExtensionIngestImport,
-} from "@/lib/extension/ingest/adapter";
+} from "@/lib/integrations/extension/ingest/adapter";
 import {
     importYoutubeWatchLaterSnapshot,
     youtubeWatchLaterBodySchema,

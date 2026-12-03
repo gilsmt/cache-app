@@ -1,10 +1,7 @@
 import * as z from "zod";
 import { requireRouteUserId } from "@/lib/auth/session";
-import { MCP_SCOPES, type McpScope } from "@/lib/session/mcp/auth";
-import {
-    generateMcpSetupPrompt,
-    rotateMcpTokens,
-} from "@/lib/session/mcp/service";
+import { MCP_SCOPES, type McpScope } from "@/lib/mcp/auth";
+import { generateMcpSetupPrompt, rotateMcpTokens } from "@/lib/mcp/service";
 
 const PRIVATE_RESPONSE_HEADERS = {
     "Cache-Control": "no-store, private",

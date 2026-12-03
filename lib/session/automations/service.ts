@@ -5,7 +5,7 @@ import { getRun } from "workflow/api";
 import { userHasProAccess } from "@/lib/billing/service";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import type { GenerationUsage } from "@/lib/session/ai/generate";
-import { createThreadForAutomationRun } from "@/lib/threads/service";
+import { createThreadForAutomationRun } from "@/lib/session/threads/service";
 import { prisma } from "@/prisma";
 import type { Prisma } from "@/prisma/client/client";
 import {

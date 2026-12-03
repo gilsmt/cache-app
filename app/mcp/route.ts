@@ -18,8 +18,8 @@ import {
 } from "@/lib/collections/service";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { isTrustedCacheWebOrigin } from "@/lib/common/security/origins";
-import { isMcpScope, type McpScope } from "@/lib/session/mcp/auth";
-import { McpLibraryItemError } from "@/lib/session/mcp/error";
+import { isMcpScope, type McpScope } from "@/lib/mcp/auth";
+import { McpLibraryItemError } from "@/lib/mcp/error";
 import {
     McpAddLibraryItemInputSchema,
     McpCollectionListOutputSchema,
@@ -30,17 +30,14 @@ import {
     McpLibraryItemListOutputSchema,
     McpLibraryItemSchema,
     McpLibraryItemSummarySchema,
-} from "@/lib/session/mcp/protocol";
-import {
-    checkMcpRateLimit,
-    MCP_RATE_BUCKETS,
-} from "@/lib/session/mcp/rate-limit";
+} from "@/lib/mcp/protocol";
+import { checkMcpRateLimit, MCP_RATE_BUCKETS } from "@/lib/mcp/rate-limit";
 import {
     addLibraryItem,
     toMcpLibraryItem,
     toMcpLibraryItemSummary,
     verifyMcpAuthToken,
-} from "@/lib/session/mcp/service";
+} from "@/lib/mcp/service";
 
 const log = createLogger("mcp.route");
 

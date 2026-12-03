@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getSessionUserId } from "@/lib/auth/session";
 import { listCollectionOptions } from "@/lib/collections/service";
 import { listAutomations } from "@/lib/session/automations/service";
-import { listThreads } from "@/lib/threads/service";
+import { listThreads } from "@/lib/session/threads/service";
 
 export async function generateMetadata({
     params,

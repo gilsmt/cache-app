@@ -1,15 +1,15 @@
 import * as z from "zod";
 import { LibraryCollectionError } from "@/lib/collections/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { extensionCreateCollectionBodySchema } from "@/lib/extension/clip/schema";
+import { extensionCreateCollectionBodySchema } from "@/lib/integrations/extension/clip/schema";
 import {
     createExtensionCollection,
     listExtensionCollections,
-} from "@/lib/extension/clip/service";
+} from "@/lib/integrations/extension/clip/service";
 import {
     authenticateExtensionIngest,
     extensionIngestCorsHeaders,
-} from "@/lib/extension/ingest/adapter";
+} from "@/lib/integrations/extension/ingest/adapter";
 
 const log = createLogger("api:integrations:extension:collections");
 

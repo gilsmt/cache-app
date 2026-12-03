@@ -262,6 +262,7 @@ import {
     OVERVIEW_URL_MAX_LENGTH,
     type OverviewContextItem,
 } from "@/lib/session/summaries/schema";
+import { createThreadFromAssistant } from "@/lib/session/threads/actions";
 import type {
     AgentViewPage,
     AgentViewQuery,
@@ -276,7 +277,6 @@ import {
     ASSISTANT_VISIBLE_ITEM_LIMIT,
     ASSISTANT_VISIBLE_ITEM_URL_MAX_LENGTH,
 } from "@/lib/session/tool/composer";
-import { createThreadFromAssistant } from "@/lib/threads/actions";
 import { LibraryItemSource } from "@/prisma/client/enums";
 import AppIconSmall from "@/public/cache-icon-small.png";
 

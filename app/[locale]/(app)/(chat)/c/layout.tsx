@@ -6,7 +6,7 @@ import { Threads } from "@/components/session/threads";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSessionUserId } from "@/lib/auth/session";
-import { listThreads } from "@/lib/threads/service";
+import { listThreads } from "@/lib/session/threads/service";
 
 export default function ThreadsLayout({ children }: React.PropsWithChildren) {
     return (

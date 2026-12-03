@@ -8,13 +8,13 @@ import { buildPageMetadata } from "@/app/metadata";
 import { Thread } from "@/components/session/thread";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSessionUserId } from "@/lib/auth/session";
-import { ThreadError } from "@/lib/threads/error";
+import { ThreadError } from "@/lib/session/threads/error";
 import {
     getThread,
     getThreadTitle,
     type ThreadDetail,
     toUIMessages,
-} from "@/lib/threads/service";
+} from "@/lib/session/threads/service";
 
 export const instant = false;
 
