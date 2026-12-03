@@ -28,7 +28,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import * as React from "react";
 import { Controlled as ControlledZoom } from "react-medium-image-zoom";
 import useSWR from "swr";
-import { openSidePanel } from "@/components/artifact/panel";
+import { openSidePanel } from "@/components/artifacts/panel";
 import { CommentComposer } from "@/components/comments/composer";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useIsLastVisited } from "@/components/hooks/use-last-visited";

@@ -94,7 +94,7 @@ import type {
     EditorDraft,
     EditorSaveHandler,
     SidePanelNote,
-} from "@/components/artifact/panel";
+} from "@/components/artifacts/panel";
 import type { AutosaveStatus } from "@/components/hooks/use-autosave";
 import { useAutosave } from "@/components/hooks/use-autosave";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";

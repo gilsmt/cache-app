@@ -25,7 +25,7 @@ import { storage } from "stan-js/storage";
 import useSWR from "swr";
 import { TextMorph } from "torph/react";
 import * as z from "zod";
-import { Oembed } from "@/components/artifact/oembed";
+import { Oembed } from "@/components/artifacts/oembed";
 import { useFavicon } from "@/components/hooks/queries/use-favicon";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useLastVisited } from "@/components/hooks/use-last-visited";
@@ -177,7 +177,7 @@ function useSidePanelTriggerTitle(isOpen: boolean) {
 
 const LazyEditor = dynamic(
     () =>
-        import("@/components/artifact/editor").then(
+        import("@/components/artifacts/editor").then(
             (module) => module.NoteEditor
         ),
     { loading: EditorLoading }

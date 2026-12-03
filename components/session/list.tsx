@@ -49,14 +49,14 @@ import { ThinkingOrb } from "thinking-orbs";
 import type {
     EditorDraft,
     EditorSaveContext,
-} from "@/components/artifact/panel";
+} from "@/components/artifacts/panel";
 import {
     openSideNote,
     openSidePanel,
     SidePanel,
     SidePanelContent,
     SidePanelTrigger,
-} from "@/components/artifact/panel";
+} from "@/components/artifacts/panel";
 import {
     BlockPaywallBanner,
     InlinePaywallBanner,
