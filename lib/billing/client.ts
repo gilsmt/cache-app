@@ -35,7 +35,7 @@ export const getStripeClient = (): Stripe => {
     }
 
     stripeInstance = new Stripe(key, {
-        apiVersion: "2026-10-28.endive",
+        apiVersion: "2026-11-18.endive",
         typescript: true,
     });
 
