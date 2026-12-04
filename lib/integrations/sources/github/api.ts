@@ -29,7 +29,7 @@ const GitHubUserSchema = z.object({
     avatar_url: z.string().optional(),
     id: z.number(),
     login: z.string().optional(),
-    name: z.string().optional(),
+    name: z.string().nullish(),
 });
 
 const GitHubOwnerSchema = z.object({
@@ -40,17 +40,17 @@ const GitHubOwnerSchema = z.object({
 
 const GitHubRepositorySchema = z.object({
     default_branch: z.string().optional(),
-    description: z.string().optional(),
+    description: z.string().nullish(),
     fork: z.boolean().optional(),
     full_name: z.string().optional(),
     html_url: z.string(),
     id: z.number(),
-    language: z.string().optional(),
+    language: z.string().nullish(),
     owner: GitHubOwnerSchema.optional(),
     private: z.boolean().optional(),
     stargazers_count: z.number().optional(),
     topics: z.array(z.string()).optional(),
-    updated_at: z.string().optional(),
+    updated_at: z.string().nullish(),
 });
 
 function parseGitHubApiError(
