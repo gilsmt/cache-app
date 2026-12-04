@@ -83,6 +83,7 @@ import { getOwnerDocument, getOwnerWindow } from "@/lib/common/dom";
 import type { FILE_EXTENSION } from "@/lib/common/file";
 import { saveFile } from "@/lib/common/file";
 import { getImageColors } from "@/lib/common/image-color";
+import { isComposingEvent } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { slugify } from "@/lib/common/string";
 import { fetchWithTimeout } from "@/lib/common/timeout";
@@ -932,7 +933,10 @@ export function ItemCardTrigger() {
 
     const handleOpenKeyDown = useStableCallback(
         (event: React.KeyboardEvent<HTMLElement>) => {
-            if (event.target !== event.currentTarget) {
+            if (
+                event.target !== event.currentTarget ||
+                isComposingEvent(event)
+            ) {
                 return;
             }
 

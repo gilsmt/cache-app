@@ -122,6 +122,7 @@ import { getArtifactNoteTitle } from "@/lib/artifacts/display";
 import { buildArtifactNoteMarkdownExport } from "@/lib/artifacts/export";
 import { getOwnerDocument } from "@/lib/common/dom";
 import { saveFile } from "@/lib/common/file";
+import { isComposingEvent } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getMarkdownTextMetrics } from "@/lib/common/markdown";
 import { openExternalUrl, parseStandaloneUrl } from "@/lib/common/url";
@@ -770,7 +771,7 @@ function Editor({
     const handleEnterShortcut = useStableCallback((event: KeyboardEvent) => {
         if (
             event.defaultPrevented ||
-            event.isComposing ||
+            isComposingEvent(event) ||
             event.key !== "Enter"
         ) {
             return;

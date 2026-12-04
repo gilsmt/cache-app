@@ -51,10 +51,12 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import type { ArtifactNoteMutationResult } from "@/lib/artifacts/actions";
 import { getArtifactsByIds } from "@/lib/artifacts/actions";
+import { getArtifactNoteTitle } from "@/lib/artifacts/display";
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import { useSession } from "@/lib/auth/client";
 import { ACTION_STATUS, ITEM_KIND_LINK } from "@/lib/common/constants";
 import { getOwnerDocument, getOwnerWindow } from "@/lib/common/dom";
+import { isComposingEvent } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { clamp } from "@/lib/common/number";
 import { isStorageQuotaExceededError } from "@/lib/common/storage";
@@ -302,7 +304,7 @@ function clampActiveIndex(index: number, itemsLength: number): number {
 }
 
 function getNoteTabTitle(contentText: string | null): string | null {
-    const firstLine = contentText?.trimStart().split("\n", 1)[0]?.trim();
+    const firstLine = getArtifactNoteTitle(contentText ?? "");
 
     return firstLine
         ? truncateText(firstLine, SIDE_TAB_TITLE_LENGTH_MAX)
@@ -863,6 +865,7 @@ export function SidePanelContent() {
 
     useHotkeys("mod+j, mod+i, mod+enter", handleToggleShortcut, {
         description: gt("Open or close preview"),
+        ignoreEventWhen: isComposingEvent,
         preventDefault: true,
     });
 
