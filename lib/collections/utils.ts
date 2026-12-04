@@ -3,6 +3,7 @@ import type { ArtifactHost } from "@/lib/artifacts/host";
 import { getArtifactHost } from "@/lib/artifacts/host";
 import { unique } from "@/lib/common/array";
 import { ACTION_STATUS, SORT_ASC } from "@/lib/common/constants";
+import { normalizeWhitespace } from "@/lib/common/string";
 import type { Prisma } from "@/prisma/client/client";
 import type { ArtifactKind, CollectionPriority } from "@/prisma/client/enums";
 
@@ -66,10 +67,13 @@ export const COLLECTION_VALIDATION_MESSAGES = {
 export const collectionNameSchema = z
     .string()
     .trim()
-    .min(1, "Enter a collection name.")
     .max(
         COLLECTION_NAME_LENGTH_MAX,
         `Collection names can be up to ${COLLECTION_NAME_LENGTH_MAX} characters.`
+    )
+    .refine(
+        (name) => normalizeWhitespace(name).length > 0,
+        COLLECTION_VALIDATION_MESSAGES.nameRequired
     );
 
 export const LIBRARY_COLLECTION_TAG_SELECT = {

@@ -8,7 +8,10 @@ import { ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import type { UnsupportedConstructReport } from "@/lib/common/markdown";
 import { prepareDocumentMarkdown } from "@/lib/common/markdown";
-import { normalizeCollectionName } from "@/lib/common/string";
+import {
+    normalizeCollectionName,
+    normalizeWhitespace,
+} from "@/lib/common/string";
 
 import {
     MARKDOWN_FILE_SIZE_SKIP_MESSAGE,
@@ -20,6 +23,7 @@ import type { Prisma } from "@/prisma/client/client";
 const PATH_TRAVERSAL = /(?:^|\/|\\|%2f)\.\.(?:\/|\\|%2f|$)/iu;
 const LEADING_SLASH = /^[/\\]+/u;
 const WINDOWS_DRIVE = /^[A-Za-z]:[/\\]/u;
+const FOLDER_SEPARATOR = /[/\\]/u;
 const MD_EXT = /\.md$/iu;
 const MAX_RELATIVE_PATH_LENGTH = 512;
 const PATH_LENGTH_SKIP_MESSAGE = `File paths can be up to ${MAX_RELATIVE_PATH_LENGTH} characters.`;
@@ -91,16 +95,28 @@ export function splitFolderPath(relativePath: string): {
 }
 
 export function folderPathToCollectionName(folderPath: string): string {
-    const segments = folderPath.replace(/\\/gu, "/").split("/").filter(Boolean);
+    const segments: string[] = [];
+    for (const rawSegment of folderPath.split(FOLDER_SEPARATOR)) {
+        const segment = normalizeWhitespace(rawSegment);
+        if (segment) {
+            segments.push(segment);
+        }
+    }
     return segments.join(" / ");
 }
 
-async function ensureCollection(
+async function resolveFolderCollectionId(
     tx: Prisma.TransactionClient,
     userId: string,
-    name: string
-): Promise<string> {
-    const normalized = normalizeCollectionName(name);
+    folderPath: string
+): Promise<string | null> {
+    const normalized = normalizeCollectionName(
+        folderPathToCollectionName(folderPath)
+    );
+    if (normalized.name.length === 0) {
+        return null;
+    }
+
     const collection = await tx.collection.upsert({
         create: {
             name: normalized.name,
@@ -127,13 +143,11 @@ function createImportedNote(args: {
     const { userId, contentMarkdown, provenance } = args;
 
     return prisma.$transaction(async (tx) => {
-        const collectionId = provenance.folderPath
-            ? await ensureCollection(
-                  tx,
-                  userId,
-                  folderPathToCollectionName(provenance.folderPath)
-              )
-            : null;
+        const collectionId = await resolveFolderCollectionId(
+            tx,
+            userId,
+            provenance.folderPath
+        );
         const item = await tx.artifact.create({
             data: {
                 caption: null,

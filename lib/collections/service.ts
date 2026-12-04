@@ -16,7 +16,7 @@ import { unique } from "@/lib/common/array";
 import { SORT_ASC } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {
-    getIncrementedName,
+    getCollectionCopyName,
     normalizeCollectionName,
 } from "@/lib/common/string";
 import { prisma } from "@/prisma";
@@ -109,14 +109,6 @@ function throwCollectionNameDuplicate(
         message,
         operation,
     });
-}
-
-function buildUniqueCollectionName(
-    sourceName: string,
-    existingNames: string[]
-): string {
-    const uniqueName = getIncrementedName(sourceName, [...existingNames]);
-    return normalizeCollectionName(uniqueName).name;
 }
 
 async function requireCollectionOwned(
@@ -611,27 +603,32 @@ export function duplicateCollection({
             );
         }
 
-        const existingNames = await tx.collection.findMany({
-            select: { name: true },
+        const existingCollections = await tx.collection.findMany({
+            select: { nameKey: true },
             where: { userId },
         });
-
-        const nextName = buildUniqueCollectionName(
-            sourceCollection.name,
-            existingNames.map((collection) => collection.name)
+        const existingNameKeys = new Set(
+            existingCollections.map(({ nameKey }) => nameKey)
         );
-        const normalized = normalizeCollectionName(nextName);
-
-        const duplicatedCollection = await tx.collection.create({
-            data: {
-                description: sourceCollection.description,
-                name: normalized.name,
-                nameKey: normalized.nameKey,
-                priority: sourceCollection.priority,
-                userId,
-            },
-            select: LIBRARY_COLLECTION_TAG_SELECT,
-        });
+        let candidateName = sourceCollection.name;
+        let duplicatedCollection: LibraryCollectionTagRecord | undefined;
+        do {
+            const normalized = getCollectionCopyName(
+                candidateName,
+                existingNameKeys
+            );
+            [duplicatedCollection] = await tx.collection.createManyAndReturn({
+                data: {
+                    description: sourceCollection.description,
+                    ...normalized,
+                    priority: sourceCollection.priority,
+                    userId,
+                },
+                select: LIBRARY_COLLECTION_TAG_SELECT,
+                skipDuplicates: true,
+            });
+            candidateName = normalized.name;
+        } while (!duplicatedCollection);
 
         const items = mapMembershipRelations(
             sourceCollection.memberships,

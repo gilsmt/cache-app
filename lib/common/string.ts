@@ -39,19 +39,17 @@ function stripUnsafeInvisibles(value: string): string {
     return result;
 }
 
-/**
- * Get an incremented name (e.g. "New page 1", "New page 2") from a base name
- * (e.g. "New page"), based on an array of existing names.
- *
- * @param name - The name to increment.
- * @param others - The array of existing names.
- * @public
- */
-export function getIncrementedName(baseName: string, others: string[]) {
-    let result = baseName;
-    const set = new Set(others);
-    while (set.has(result)) {
-        result = withIncrementedTrailingNumber(result);
+export function getCollectionCopyName(
+    baseName: string,
+    existingNameKeys: ReadonlySet<string>
+) {
+    let result = normalizeCollectionName(
+        withIncrementedTrailingNumber(normalizeWhitespace(baseName))
+    );
+    while (existingNameKeys.has(result.nameKey)) {
+        result = normalizeCollectionName(
+            withIncrementedTrailingNumber(result.name)
+        );
     }
     return result;
 }
