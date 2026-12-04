@@ -19,7 +19,11 @@ import { parseStandaloneUrl } from "@/lib/common/url";
 import { prisma } from "@/prisma";
 import type { Prisma } from "@/prisma/client/client";
 import { ArtifactError } from "./error";
-import { ARTIFACT_LINK_URL_BYTES_MAX } from "./link";
+import {
+    ARTIFACT_LINK_CHECK_BATCH_MAX,
+    ARTIFACT_LINK_URL_BYTES_MAX,
+    canCheckArtifactLink,
+} from "./link";
 import type { ArtifactWithCollections } from "./record";
 import {
     ARTIFACT_COLLECTIONS_INCLUDE,
@@ -30,6 +34,35 @@ import {
 import { buildRecoverableArtifactFilter } from "./trash";
 
 const ARTIFACTS_PAGE_LIMIT_MAX = 9999;
+
+export async function findArtifactLinkUrlsForCheck({
+    itemIds,
+    userId,
+}: {
+    itemIds: readonly string[];
+    userId: string;
+}): Promise<string[]> {
+    const uniqueIds = [...new Set(itemIds)].slice(
+        0,
+        ARTIFACT_LINK_CHECK_BATCH_MAX
+    );
+    const rows = await prisma.artifact.findMany({
+        select: { kind: true, url: true },
+        where: {
+            deletedAt: null,
+            id: { in: uniqueIds },
+            kind: "link",
+            userId,
+        },
+    });
+    const urls: string[] = [];
+    for (const row of rows) {
+        if (row.url !== null && canCheckArtifactLink(row)) {
+            urls.push(row.url);
+        }
+    }
+    return urls;
+}
 
 export async function toggleArtifactFavorite({
     itemId,

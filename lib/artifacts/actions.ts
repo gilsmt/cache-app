@@ -24,6 +24,8 @@ import {
 import { parseTaggedErrorMessage } from "@/lib/common/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { parseStandaloneUrl } from "@/lib/common/url";
+import type { UrlHealthResult } from "@/lib/preview/health";
+import { checkUrlHealthBatch } from "@/lib/preview/health";
 import { fetchLinkPreview } from "@/lib/preview/service";
 import { autoTagArtifactsByIds } from "@/lib/session/collections/engine";
 import { ArtifactError } from "./error";
@@ -31,8 +33,6 @@ import {
     ARTIFACT_LINK_CHECK_BATCH_MAX,
     ARTIFACT_LINK_URL_BYTES_MAX,
 } from "./link";
-import type { ArtifactLinkProbeResult } from "./link-reachability";
-import * as reachability from "./link-reachability";
 import type { ArtifactWithCollections } from "./record";
 import * as service from "./service";
 import * as trash from "./trash";
@@ -313,7 +313,7 @@ export type ToggleArtifactFavoriteResult =
 export type CheckArtifactLinkReachabilityResult =
     | {
           rateLimited: boolean;
-          results: ArtifactLinkProbeResult[];
+          results: UrlHealthResult[];
           retryAfterMs: number;
           status: typeof ACTION_STATUS.SUCCESS;
       }
@@ -601,11 +601,12 @@ export async function checkArtifactLinkReachability(input: {
     }
 
     try {
-        const outcome = await reachability.checkArtifactLinkReachability({
+        const urls = await service.findArtifactLinkUrlsForCheck({
             itemIds: parsed.data.itemIds,
             userId: actor.userId,
         });
 
+        const outcome = await checkUrlHealthBatch(urls, actor.userId);
         return {
             rateLimited: outcome.rateLimited,
             results: outcome.results,
