@@ -1,17 +1,26 @@
 import { Parser } from "htmlparser2";
 import { MIME_TYPES } from "@/lib/common/constants";
-import { normalizeWhitespace } from "@/lib/common/string";
+import { normalizeWhitespace, truncateText } from "@/lib/common/string";
 
 const ATTACHMENT_MARKUP_DEPTH_MAX = 512;
+const ATTACHMENT_TEXT_LENGTH_MAX = 12_000;
 
 export function extractAttachmentText(input: string, mimeType: string): string {
     const xmlMode =
         mimeType === MIME_TYPES.xml || mimeType === MIME_TYPES.xhtml;
+    const text =
+        xmlMode || mimeType === MIME_TYPES.html
+            ? extractMarkupText(input, xmlMode)
+            : input;
 
-    if (!xmlMode && mimeType !== MIME_TYPES.html) {
-        return normalizeWhitespace(input);
-    }
+    return truncateText(
+        normalizeWhitespace(text),
+        ATTACHMENT_TEXT_LENGTH_MAX,
+        ""
+    );
+}
 
+function extractMarkupText(input: string, xmlMode: boolean): string {
     const titleParts: string[] = [];
     const bodyParts: string[] = [];
     let description: string | undefined;
@@ -71,11 +80,9 @@ export function extractAttachmentText(input: string, mimeType: string): string {
     parser.end(input);
 
     const title = normalizeWhitespace(titleParts.join(""));
-    return normalizeWhitespace(
-        [
-            title ? `Title: ${title}` : "",
-            description?.trim() ? `Description: ${description}` : "",
-            bodyParts.join(""),
-        ].join(" ")
-    );
+    return [
+        title ? `Title: ${title}` : "",
+        description?.trim() ? `Description: ${description}` : "",
+        bodyParts.join(""),
+    ].join(" ");
 }

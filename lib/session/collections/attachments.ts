@@ -24,7 +24,6 @@ import { extractAttachmentText } from "./attachment-text";
 const log = createLogger("intelligence:smart-collections:attachments");
 
 const ATTACHMENT_DOWNLOAD_BYTES_MAX = 100 * 1024 * 1024;
-const ATTACHMENT_TEXT_LENGTH_MAX = 12_000;
 const ATTACHMENT_TEXT_READ_BYTES_MAX = 2 * 1024 * 1024;
 const ATTACHMENT_FILE_READY_ATTEMPT_COUNT_MAX = 20;
 const ATTACHMENT_FILE_READY_DELAY_MS = 1500;
@@ -370,28 +369,21 @@ export async function createAttachmentForItem(
         if (isTextLikeMimeType(asset.mimeType)) {
             try {
                 const rawText = await readTextFilePrefix(asset.path);
-                const extractedText = extractAttachmentText(
-                    rawText,
-                    asset.mimeType
-                );
+                const text = extractAttachmentText(rawText, asset.mimeType);
                 await asset.cleanup();
 
-                if (extractedText.length === 0) {
+                if (text.length === 0) {
                     continue;
                 }
 
-                const boundedText = extractedText.slice(
-                    0,
-                    ATTACHMENT_TEXT_LENGTH_MAX
-                );
                 return {
                     content: [
                         {
-                            text: `Attached textual content (truncated if necessary):\n${boundedText}`,
+                            text: `Attached textual content (truncated if necessary):\n${text}`,
                             type: "text",
                         } satisfies TextPart,
                     ],
-                    protectionText: boundedText,
+                    protectionText: text,
                 };
             } catch {
                 await asset.cleanup();

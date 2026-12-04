@@ -1,5 +1,6 @@
 import type { Dayjs } from "@/lib/common/dayjs";
 import { dayjs } from "@/lib/common/dayjs";
+import { formatTimeOfDayMinutes } from "@/lib/common/time";
 import type { AutomationCadence } from "@/prisma/client/enums";
 
 const MINUTES_PER_DAY = 24 * 60;
@@ -161,7 +162,7 @@ function buildLocalWallClockCandidate(
     timezone: string
 ): Dayjs {
     return dayjs.tz(
-        `${formatLocalDate(localDate)}T${formatLocalTime(timeOfDayMinutes)}:00`,
+        `${formatLocalDate(localDate)}T${formatTimeOfDayMinutes(timeOfDayMinutes)}:00`,
         timezone
     );
 }
@@ -174,12 +175,6 @@ function formatLocalDate(localDate: Dayjs): string {
 
 function formatYearMonth(localDate: Dayjs): string {
     return `${localDate.year()}-${formatTwoDigitNumber(localDate.month() + 1)}`;
-}
-
-function formatLocalTime(timeOfDayMinutes: number): string {
-    return `${formatTwoDigitNumber(
-        Math.floor(timeOfDayMinutes / 60)
-    )}:${formatTwoDigitNumber(timeOfDayMinutes % 60)}`;
 }
 
 function formatTwoDigitNumber(value: number): string {
