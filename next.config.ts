@@ -204,6 +204,10 @@ const nextConfig: NextConfig = {
                 destination: "/llms.txt",
                 source: "/llms-full.txt",
             },
+            {
+                destination: "/llms.txt",
+                source: "/agents.md",
+            },
         ];
     },
 };

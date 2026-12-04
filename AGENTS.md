@@ -75,6 +75,8 @@ Anchor design decisions on the user's primary task or focus, to make sure the us
 
 Most state writes should be optimistic, atomic, and idempotent. Wrong: `updateUser({ name, email })`. Right: `updateUserName(nameStr)` + `updateUserEmail(emailStr)`.
 
+Use server data when the client's data is missing.
+
 When dealing with sensitive actions, always require additional user confirmation, such as a confirmation dialog or a two-factor authentication code in order to avoid unintended mistakes.
 
 Make sure every component file follows the same definition order: one shared module block (steps 2–5) at the top, then the exported components in original order (each with its props interfaces above), then the private sub-components at the bottom.
