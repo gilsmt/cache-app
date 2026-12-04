@@ -1,16 +1,32 @@
+import type { BetterAuthPlugin } from "@better-auth/core";
 import { stripe } from "@better-auth/stripe";
 import { createAuthMiddleware } from "better-auth/api";
 import * as z from "zod";
 import { serverEnv } from "@/env/server";
 import { getStripeClient, getStripeWebhookSecret } from "@/lib/billing/client";
 import { getPlanPriceIds } from "@/lib/billing/prices";
-import { canStartCheckout } from "@/lib/billing/service";
+import { canStartCheckout, closeUserBilling } from "@/lib/billing/service";
+
+const CHECKOUT_ACCOUNT_ERROR_MESSAGE = "Your account is no longer available.";
 
 const CheckoutSessionSchema = z.object({
     object: z.literal("checkout.session"),
     id: z.string(),
     client_reference_id: z.string(),
 });
+
+export const stripeAccountDeletionPlugin = {
+    id: "stripe-account-deletion",
+    init: () => ({
+        options: {
+            user: {
+                deleteUser: {
+                    beforeDelete: ({ id }) => closeUserBilling(id),
+                },
+            },
+        },
+    }),
+} satisfies BetterAuthPlugin;
 
 export function stripePlugin() {
     if (serverEnv.SELF_HOSTED) {
@@ -32,8 +48,7 @@ export function stripePlugin() {
             getCheckoutSessionParams: async ({ user }, _request, ctx) => {
                 if (!(await canStartCheckout(user.id))) {
                     throw ctx.error("CONFLICT", {
-                        message:
-                            "Finish deleting your account before starting checkout.",
+                        message: CHECKOUT_ACCOUNT_ERROR_MESSAGE,
                     });
                 }
                 return {};
@@ -70,8 +85,7 @@ export function stripePlugin() {
                             result.data.id
                         );
                         throw ctx.error("CONFLICT", {
-                            message:
-                                "Finish deleting your account before starting checkout.",
+                            message: CHECKOUT_ACCOUNT_ERROR_MESSAGE,
                         });
                     }),
                 },

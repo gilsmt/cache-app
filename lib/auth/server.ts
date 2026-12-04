@@ -14,7 +14,7 @@ import {
     integrationsOAuthConfig,
 } from "./plugins/integrations";
 import { BASE_AUTH_URL, trustedOrigins } from "./plugins/origins";
-import { stripePlugin } from "./plugins/stripe";
+import { stripeAccountDeletionPlugin, stripePlugin } from "./plugins/stripe";
 
 const trustedProviders = [
     "google",
@@ -58,7 +58,9 @@ export const auth = betterAuth({
         oneTap({ clientId: GOOGLE_CLIENT_ID }),
         genericOAuth({ config: integrationsOAuthConfig }),
         googlePhotosPlugin(),
-        ...(stripeAuthPlugin ? [stripeAuthPlugin] : []),
+        ...(stripeAuthPlugin
+            ? [stripeAuthPlugin, stripeAccountDeletionPlugin]
+            : []),
         nextCookies(),
     ],
     secret: serverEnv.BETTER_AUTH_SECRET,
@@ -73,21 +75,7 @@ export const auth = betterAuth({
     },
     trustedOrigins,
     user: {
-        /**
-         * Hard-delete the user row, sessions, and cascading library data
-         * when the user explicitly confirms account deletion. OAuth-only
-         * sign-in means we rely on `session.freshAge` and the in-product
-         * confirmation dialog for authorization instead of a password.
-         */
-        deleteUser: {
-            beforeDelete: async (user) => {
-                const { prepareBillingForAccountDeletion } = await import(
-                    "@/lib/billing/service"
-                );
-                await prepareBillingForAccountDeletion(user.id);
-            },
-            enabled: true,
-        },
+        deleteUser: { enabled: true },
         validateUserInfo: ({ source }) => {
             if (
                 source.method === "oauth" &&

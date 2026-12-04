@@ -89,7 +89,6 @@ model User {
     updatedAt               DateTime        @updatedAt
     /// Stripe customer id maintained by the @better-auth/stripe plugin.
     stripeCustomerId        String?
-    billingDeletionAttempts Int             @default(0)
     /// Bearer token used by the browser extension for ingest
     extensionIngestToken    String?         @unique
     /// Tokens minted before this instant are revoked. Null means no revocation.

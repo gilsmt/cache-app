@@ -66,47 +66,30 @@ export async function getUserPlanType(userId: string): Promise<PriceType> {
 export async function canStartCheckout(userId: string): Promise<boolean> {
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { billingDeletionAttempts: true },
+        select: { id: true },
     });
-    return user?.billingDeletionAttempts === 0;
+    return !!user;
 }
 
-export async function prepareBillingForAccountDeletion(
-    userId: string
-): Promise<void> {
-    if (serverEnv.SELF_HOSTED) {
-        return;
-    }
-
-    const user = await prisma.user.update({
-        data: { billingDeletionAttempts: { increment: 1 } },
-        where: { id: userId },
-        select: { stripeCustomerId: true },
-    });
-    try {
-        await closeUserBilling(userId, user.stripeCustomerId);
-    } catch (error) {
-        await prisma.user.updateMany({
+export async function closeUserBilling(userId: string): Promise<void> {
+    const [user, records] = await Promise.all([
+        prisma.user.findUnique({
             where: { id: userId },
-            data: { billingDeletionAttempts: { decrement: 1 } },
-        });
-        throw error;
-    }
-}
-
-async function closeUserBilling(userId: string, customerId: string | null) {
-    const records = await prisma.subscription.findMany({
-        where: { referenceId: userId },
-        select: {
-            stripeCustomerId: true,
-            stripeSubscriptionId: true,
-            status: true,
-        },
-    });
+            select: { stripeCustomerId: true },
+        }),
+        prisma.subscription.findMany({
+            where: { referenceId: userId },
+            select: {
+                stripeCustomerId: true,
+                stripeSubscriptionId: true,
+                status: true,
+            },
+        }),
+    ]);
     const customers = new Set<string>();
     const subscriptions = new Set<string>();
-    if (customerId) {
-        customers.add(customerId);
+    if (user?.stripeCustomerId) {
+        customers.add(user.stripeCustomerId);
     }
     for (const record of records) {
         if (record.stripeCustomerId) {
