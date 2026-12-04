@@ -357,6 +357,9 @@ export const INTEGRATION_DEFINITIONS = [
             {
                 behavior: {
                     errorMessage: msg("Could not import pins from Pinterest."),
+                    failureMessage: msg(
+                        "Some Pinterest boards could not be imported."
+                    ),
                     kind: "route",
                     method: "POST",
                     path: "/api/integrations/pinterest/import",
