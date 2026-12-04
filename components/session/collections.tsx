@@ -3539,7 +3539,7 @@ function CollectionsListSmartCollectionsPopover() {
                 <Image
                     alt=""
                     aria-hidden
-                    className="-mx-(--viewport-inline-padding) -mt-4 aspect-32/9 h-auto max-h-24 w-(--positioner-width) max-w-(--positioner-width) min-w-0 rounded-t-lg"
+                    className="-mx-(--viewport-inline-padding) -mt-4 aspect-32/9 h-auto max-h-24 w-[var(--positioner-width,calc(100%+2*var(--viewport-inline-padding)))] max-w-none min-w-0 rounded-t-lg"
                     placeholder="blur"
                     sizes="auto,288px"
                     src={SmartCollectionsBackgroundImg}

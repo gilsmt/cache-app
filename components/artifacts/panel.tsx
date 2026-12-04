@@ -1,5 +1,6 @@
 "use client";
 
+import { ScrollArea } from "@base-ui/react/scroll-area";
 import { Tabs } from "@base-ui/react/tabs";
 import { activeElement, contains, getTarget } from "@base-ui/utils/shadowDom";
 import { useRefWithInit } from "@base-ui/utils/useRefWithInit";
@@ -1264,10 +1265,15 @@ function SidePanelTabsList({
             <ScrollAreaRoot className="h-fit min-w-0 flex-1">
                 <Tabs.List
                     activateOnFocus
-                    className="flex min-w-full items-center gap-1"
+                    className="min-w-full"
                     render={<ScrollAreaViewport />}
                 >
-                    {items.map(children)}
+                    <ScrollArea.Content
+                        className="flex items-center gap-1"
+                        data-slot="scroll-area-content"
+                    >
+                        {items.map(children)}
+                    </ScrollArea.Content>
                 </Tabs.List>
                 <ScrollBar orientation="horizontal" />
             </ScrollAreaRoot>
@@ -1324,7 +1330,7 @@ function SidePanelTabsListItem({
     return (
         <div
             className={cn(
-                "relative flex max-w-48 min-w-24 flex-1 basis-0 items-center rounded-lg",
+                "relative flex w-24 max-w-48 min-w-24 flex-1 basis-0 items-center rounded-lg",
                 isActive ? "bg-secondary" : "hover:bg-accent"
             )}
         >
