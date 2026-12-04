@@ -1,15 +1,17 @@
+import { parseDate } from "@/lib/common/date";
 import { canonicalLinkUrl } from "@/lib/common/url";
 
-/**
- * Artifact IDs that share the same normalized HTTP(S) URL.
- */
+export function getArtifactLinkDuplicateKey(url: string | null): string | null {
+    return canonicalLinkUrl(url, { includeFragment: true });
+}
+
 export function collectDuplicateArtifactLinkIds(
     items: readonly { id: string; url: string | null }[]
 ): Set<string> {
     const idsByCanonical = new Map<string, string[]>();
 
     for (const item of items) {
-        const canonical = canonicalLinkUrl(item.url, { includeFragment: true });
+        const canonical = getArtifactLinkDuplicateKey(item.url);
         if (!canonical) {
             continue;
         }
@@ -33,4 +35,36 @@ export function collectDuplicateArtifactLinkIds(
     }
 
     return duplicateIds;
+}
+
+export function collectExcessArtifactLinkIds(
+    items: readonly {
+        createdAt: Date | string;
+        id: string;
+        url: string | null;
+    }[]
+): string[] {
+    const oldestByKey = new Map<string, { id: string; timestamp: number }>();
+    const excessIds = new Set<string>();
+
+    for (const item of items) {
+        const key = getArtifactLinkDuplicateKey(item.url);
+        if (key === null) {
+            continue;
+        }
+
+        const timestamp = parseDate(item.createdAt)?.getTime() ?? 0;
+        const oldest = oldestByKey.get(key);
+        if (oldest && oldest.timestamp <= timestamp) {
+            excessIds.add(item.id);
+            continue;
+        }
+
+        if (oldest) {
+            excessIds.add(oldest.id);
+        }
+        oldestByKey.set(key, { id: item.id, timestamp });
+    }
+
+    return items.flatMap(({ id }) => (excessIds.has(id) ? [id] : []));
 }

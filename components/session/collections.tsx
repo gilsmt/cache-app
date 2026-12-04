@@ -2229,129 +2229,6 @@ function isRelativeDateGroupId(value: string): value is RelativeDateGroupId {
     return Object.hasOwn(COLLECTIONS_LIST_GROUP_LABELS, value);
 }
 
-export function Collections() {
-    return (
-        <CollectionsListProvider>
-            <CollectionsListFavorites
-                className="group/collapsible"
-                data-sidebar-collapsible=""
-            >
-                <div className="group relative flex w-full items-center justify-between gap-2">
-                    <CollectionsListFavoritesTrigger>
-                        <T>Favorites</T>
-                    </CollectionsListFavoritesTrigger>
-                    <div className="pointer-events-none absolute right-1 flex items-center justify-end gap-1 text-nowrap">
-                        <Kbd className="invisible bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-has-data-open/collapsible:hidden">
-                            <ShiftKbd />
-                            <CmdKbd />F
-                        </Kbd>
-                    </div>
-                </div>
-                <CollectionsListFavoritesPanel>
-                    <CollectionsListFavoritesItemsContent>
-                        {(item) => (
-                            <CollectionsListFavoritesItem
-                                item={item}
-                                key={item.id}
-                            />
-                        )}
-                    </CollectionsListFavoritesItemsContent>
-                    <CollectionsListFavoritesContent>
-                        {(collection) => (
-                            <CollectionsListItem
-                                collection={collection}
-                                key={collection.id}
-                                source="favorites"
-                            >
-                                <CollectionsListItemPriorityCombobox />
-                                <CollectionsListItemTrigger>
-                                    <CollectionsListItemLabel />
-                                </CollectionsListItemTrigger>
-                                <CollectionsListItemControls>
-                                    {dayjs(collection.updatedAt).fromNow(true)}
-                                </CollectionsListItemControls>
-                            </CollectionsListItem>
-                        )}
-                    </CollectionsListFavoritesContent>
-                </CollectionsListFavoritesPanel>
-            </CollectionsListFavorites>
-            <CollectionsList
-                className="group/collapsible"
-                data-sidebar-collapsible=""
-            >
-                <div className="group relative flex w-full items-center justify-between gap-2">
-                    <CollectionsListTrigger>
-                        <T>Collections</T>
-                    </CollectionsListTrigger>
-                    <div className="pointer-events-none absolute right-1 flex items-center justify-end gap-1 text-nowrap">
-                        <Kbd className="invisible bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-has-data-open/collapsible:hidden">
-                            <ShiftKbd />
-                            <CmdKbd />C
-                        </Kbd>
-                        <CollectionsListClear className="pointer-events-auto" />
-                        <CollectionsListCombobox className="pointer-events-auto" />
-                        <CollectionsListCreateButton className="pointer-events-auto" />
-                    </div>
-                </div>
-                <CollectionsListPanel>
-                    <div className="flex p-1.5 pt-0.5 pl-2.5">
-                        <CollectionsListSmartCollectionsPopover />
-                    </div>
-                    <CollectionsListEmpty />
-                    <CollectionsListContent>
-                        {(collection) => (
-                            <CollectionsListItem
-                                collection={collection}
-                                key={collection.id}
-                                source="collections"
-                            >
-                                <CollectionsListItemPriorityCombobox />
-                                <CollectionsListItemTrigger>
-                                    <CollectionsListItemLabel />
-                                </CollectionsListItemTrigger>
-                                <CollectionsListItemControls>
-                                    {COMPACT_NUMBER_FORMATTER.format(
-                                        collection.itemCount
-                                    )}
-                                </CollectionsListItemControls>
-                            </CollectionsListItem>
-                        )}
-                    </CollectionsListContent>
-                    <CollectionsListSuggestions>
-                        {(collection) => (
-                            <CollectionsListSuggestionsItem
-                                collection={collection}
-                                key={collection.value}
-                            >
-                                <CollectionsListSuggestionsItemTrigger>
-                                    <CollectionsListSuggestionsItemLabel />
-                                </CollectionsListSuggestionsItemTrigger>
-                            </CollectionsListSuggestionsItem>
-                        )}
-                    </CollectionsListSuggestions>
-                </CollectionsListPanel>
-            </CollectionsList>
-            <CollectionsListStatus />
-            <CollectionsRenameDialog />
-            <CollectionsCreateDialog />
-            <CollectionsCreateFromSuggestionDialog />
-            <CollectionsDeleteDialog />
-        </CollectionsListProvider>
-    );
-}
-
-function CollectionsListFavoritesPanel(
-    props: React.ComponentProps<typeof CollapsiblePanel>
-) {
-    return <CollapsiblePanel {...props} />;
-}
-
-function CollectionsListPanel(
-    props: React.ComponentProps<typeof CollapsiblePanel>
-) {
-    return <CollapsiblePanel {...props} />;
-}
-
 interface CollectionsProviderProps extends React.PropsWithChildren {
     initialCollections: LibraryCollectionSummary[];
 }
@@ -2476,6 +2353,117 @@ export function CollectionsProvider({
     );
 }
 
+export function Collections() {
+    return (
+        <CollectionsListProvider>
+            <CollectionsListFavorites
+                className="group/collapsible"
+                data-sidebar-collapsible=""
+            >
+                <div className="group relative flex w-full items-center justify-between gap-2">
+                    <CollectionsListFavoritesTrigger>
+                        <T>Favorites</T>
+                    </CollectionsListFavoritesTrigger>
+                    <div className="pointer-events-none absolute right-1 flex items-center justify-end gap-1 text-nowrap">
+                        <Kbd className="invisible bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-has-data-open/collapsible:hidden">
+                            <ShiftKbd />
+                            <CmdKbd />F
+                        </Kbd>
+                    </div>
+                </div>
+                <CollectionsListFavoritesPanel>
+                    <CollectionsListFavoritesItemsContent>
+                        {(item) => (
+                            <CollectionsListFavoritesItem
+                                item={item}
+                                key={item.id}
+                            />
+                        )}
+                    </CollectionsListFavoritesItemsContent>
+                    <CollectionsListFavoritesContent>
+                        {(collection) => (
+                            <CollectionsListItem
+                                collection={collection}
+                                key={collection.id}
+                                source="favorites"
+                            >
+                                <CollectionsListItemPriorityCombobox />
+                                <CollectionsListItemTrigger>
+                                    <CollectionsListItemLabel />
+                                </CollectionsListItemTrigger>
+                                <CollectionsListItemControls>
+                                    {dayjs(collection.updatedAt).fromNow(true)}
+                                </CollectionsListItemControls>
+                            </CollectionsListItem>
+                        )}
+                    </CollectionsListFavoritesContent>
+                </CollectionsListFavoritesPanel>
+            </CollectionsListFavorites>
+            <CollectionsList
+                className="group/collapsible"
+                data-sidebar-collapsible=""
+            >
+                <div className="group relative flex w-full items-center justify-between gap-2">
+                    <CollectionsListTrigger>
+                        <T>Collections</T>
+                    </CollectionsListTrigger>
+                    <div className="pointer-events-none absolute right-1 flex items-center justify-end gap-1 text-nowrap">
+                        <Kbd className="invisible bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-has-data-open/collapsible:hidden">
+                            <ShiftKbd />
+                            <CmdKbd />C
+                        </Kbd>
+                        <CollectionsListClear className="pointer-events-auto" />
+                        <CollectionsListCombobox className="pointer-events-auto" />
+                        <CollectionsListCreateButton className="pointer-events-auto" />
+                    </div>
+                </div>
+                <CollectionsListPanel>
+                    <div className="flex p-1.5 pt-0.5 pl-2.5">
+                        <CollectionsListSmartCollectionsPopover />
+                    </div>
+                    <CollectionsListEmpty />
+                    <CollectionsListContent>
+                        {(collection) => (
+                            <CollectionsListItem
+                                collection={collection}
+                                key={collection.id}
+                                source="collections"
+                            >
+                                <CollectionsListItemPriorityCombobox />
+                                <CollectionsListItemTrigger>
+                                    <CollectionsListItemLabel />
+                                </CollectionsListItemTrigger>
+                                <CollectionsListItemControls>
+                                    {COMPACT_NUMBER_FORMATTER.format(
+                                        collection.itemCount
+                                    )}
+                                </CollectionsListItemControls>
+                            </CollectionsListItem>
+                        )}
+                    </CollectionsListContent>
+                    <CollectionsListSuggestions>
+                        {(collection) => (
+                            <CollectionsListSuggestionsItem
+                                collection={collection}
+                                key={collection.value}
+                            >
+                                <CollectionsListSuggestionsItemTrigger>
+                                    <CollectionsListSuggestionsItemLabel />
+                                </CollectionsListSuggestionsItemTrigger>
+                            </CollectionsListSuggestionsItem>
+                        )}
+                    </CollectionsListSuggestions>
+                </CollectionsListPanel>
+            </CollectionsList>
+            <CollectionsListStatus />
+            <CollectionsRenameDialog />
+            <CollectionsCreateDialog />
+            <CollectionsCreateFromSuggestionDialog />
+            <CollectionsDeleteDialog />
+        </CollectionsListProvider>
+    );
+}
+
 function CollectionsListProvider({ children }: React.PropsWithChildren) {
     const { syncCollectionCreated, syncCollectionDeleted, syncCollectionName } =
         useCollectionsContext();
@@ -2585,6 +2573,18 @@ function CollectionsList(props: React.ComponentProps<typeof Collapsible>) {
             open={isCollectionsListOpen}
         />
     );
+}
+
+function CollectionsListFavoritesPanel(
+    props: React.ComponentProps<typeof CollapsiblePanel>
+) {
+    return <CollapsiblePanel {...props} />;
+}
+
+function CollectionsListPanel(
+    props: React.ComponentProps<typeof CollapsiblePanel>
+) {
+    return <CollapsiblePanel {...props} />;
 }
 
 interface CollectionsListChildrenProps<T> {

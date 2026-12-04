@@ -234,6 +234,7 @@ export function useTheme() {
         getSnapshot,
         getServerSnapshot
     );
+
     const isDark = resolveIsDark(snapshot.theme, snapshot.systemDark);
     const resolvedTheme: "light" | "dark" = isDark ? "dark" : "light";
 

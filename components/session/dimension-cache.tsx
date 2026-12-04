@@ -20,7 +20,9 @@ export function useDimensionCacheContext(): DimensionsCache {
 }
 
 export function DimensionCacheProvider({ children }: React.PropsWithChildren) {
-    const contextValue = useRefWithInit(createDimensionsCache).current;
+    const contextValue: DimensionsCache = useRefWithInit(
+        createDimensionsCache
+    ).current;
 
     return (
         <DimensionsCacheContext value={contextValue}>

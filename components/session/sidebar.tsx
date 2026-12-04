@@ -36,9 +36,6 @@ import {
     SidebarTrigger,
 } from "@/components/ui/sidebar";
 
-const COMMENTS_SHORTCUT_KEYS = "mod+alt+c";
-const RECENTLY_DELETED_SHORTCUT_KEYS = "mod+alt+r";
-
 export function SidebarPanel({
     children,
     className,
@@ -102,7 +99,7 @@ export function SidebarPanel({
                                     href="/comments"
                                     icon={<MessageSquare />}
                                     label={msg("Comments")}
-                                    shortcutKeys={COMMENTS_SHORTCUT_KEYS}
+                                    shortcutKeys="mod+alt+c"
                                     trailing={
                                         <Suspense>
                                             <CommentsCount />
@@ -115,9 +112,7 @@ export function SidebarPanel({
                                     href="/recently-deleted"
                                     icon={<History />}
                                     label={msg("Recently deleted")}
-                                    shortcutKeys={
-                                        RECENTLY_DELETED_SHORTCUT_KEYS
-                                    }
+                                    shortcutKeys="mod+alt+r"
                                     trailing={
                                         <Suspense>
                                             <RecentlyDeletedCount />

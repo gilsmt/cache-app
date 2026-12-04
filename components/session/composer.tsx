@@ -53,6 +53,7 @@ import {
 } from "@/lib/session/threads/attachments";
 
 const log = createLogger("Composer");
+
 const ATTACHMENT_MEDIA_TYPES = new Set(THREAD_ATTACHMENT_ACCEPT.split(","));
 
 const MARKDOWN_CODE_FENCE_PATTERN = /```[\s\S]*?(?:```|$)/gu;

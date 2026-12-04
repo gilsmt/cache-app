@@ -102,8 +102,7 @@ import {
 } from "@/components/session/item";
 import {
     ItemsActionsContext,
-    ItemsContext,
-    reconcileArtifactRead,
+    ItemsInternalsContext,
     useItemsActionsContext,
     useItemsStateContext,
 } from "@/components/session/items";
@@ -197,7 +196,11 @@ import {
     updateArtifactNote,
 } from "@/lib/artifacts/actions";
 import { getArtifactLabel } from "@/lib/artifacts/display";
-import { collectDuplicateArtifactLinkIds } from "@/lib/artifacts/duplicates";
+import {
+    collectDuplicateArtifactLinkIds,
+    collectExcessArtifactLinkIds,
+    getArtifactLinkDuplicateKey,
+} from "@/lib/artifacts/duplicates";
 import { buildArtifactCsvExport } from "@/lib/artifacts/export";
 import type { ArtifactHost } from "@/lib/artifacts/host";
 import { ARTIFACT_HOSTS, getHostLabel } from "@/lib/artifacts/host";
@@ -237,7 +240,6 @@ import {
     CACHE_EXTENSION_DOWNLOAD_URL,
     FALLBACK_URL,
     ITEM_KIND_DOCUMENT,
-    ITEM_KIND_LINK,
 } from "@/lib/common/constants";
 import { parseDate } from "@/lib/common/date";
 import { isTextEntryTarget } from "@/lib/common/dom";
@@ -253,7 +255,6 @@ import {
     truncateText,
 } from "@/lib/common/string";
 import {
-    canonicalLinkUrl,
     normalizeURL,
     openExternalUrl,
     parseDisplayUrl,
@@ -1808,6 +1809,46 @@ function getAgentViewKey(view: AgentViewPage): string {
     });
 }
 
+function reconcileArtifactRead(
+    current: ArtifactWithCollections[],
+    incoming: ArtifactWithCollections[],
+    itemsBeforeRead: ReadonlyMap<string, ArtifactWithCollections>,
+    deletedIds: ReadonlySet<string>
+): ArtifactWithCollections[] {
+    const currentById = keyBy(current, (item) => item.id);
+    const updates: ArtifactWithCollections[] = [];
+    for (const item of incoming) {
+        if (deletedIds.has(item.id)) {
+            continue;
+        }
+
+        const previous = itemsBeforeRead.get(item.id);
+        const existing = currentById.get(item.id);
+        if (!existing) {
+            if (!previous) {
+                updates.push(item);
+            }
+            continue;
+        }
+        if (!previous || existing.updatedAt > item.updatedAt) {
+            continue;
+        }
+
+        updates.push({
+            ...item,
+            collections:
+                existing.collections === previous.collections
+                    ? item.collections
+                    : existing.collections,
+            favoritedAt:
+                existing.favoritedAt === previous.favoritedAt
+                    ? item.favoritedAt
+                    : existing.favoritedAt,
+        });
+    }
+    return updates.length > 0 ? mergeById(current, updates) : current;
+}
+
 function appendAgentViewPage(
     current: AgentViewPage | null,
     page: Pick<AgentViewPage, "itemIds" | "nextOffset" | "query" | "truncated">
@@ -1896,54 +1937,6 @@ function buildOverviewContextItem(
     };
 }
 
-function artifactLinkGroupKey(item: {
-    id: string;
-    url: string | null;
-}): string {
-    return canonicalLinkUrl(item.url, { includeFragment: true }) ?? item.id;
-}
-
-function collectVisibleDuplicateExcessItemIds(
-    allItems: ArtifactWithCollections[],
-    visibleItemIds: ReadonlySet<string>
-): string[] {
-    interface KeptCandidate {
-        id: string;
-        timestamp: number;
-    }
-    const keepByCanonical = new Map<string, KeptCandidate>();
-
-    for (const item of allItems) {
-        if (item.kind !== ITEM_KIND_LINK) {
-            continue;
-        }
-        const canonical = artifactLinkGroupKey(item);
-        const timestamp = itemTimestamp(item, "added");
-        const existing = keepByCanonical.get(canonical);
-        if (!existing || timestamp < existing.timestamp) {
-            keepByCanonical.set(canonical, { id: item.id, timestamp });
-        }
-    }
-
-    const keepIds = new Set<string>();
-    for (const candidate of keepByCanonical.values()) {
-        keepIds.add(candidate.id);
-    }
-
-    const excessIds: string[] = [];
-    for (const item of allItems) {
-        if (item.kind !== ITEM_KIND_LINK) {
-            continue;
-        }
-        if (keepIds.has(item.id) || !visibleItemIds.has(item.id)) {
-            continue;
-        }
-        excessIds.push(item.id);
-    }
-
-    return excessIds;
-}
-
 function buildRemovableDuplicateItemIds({
     allItems,
     duplicatesFilterEnabled,
@@ -1953,10 +1946,14 @@ function buildRemovableDuplicateItemIds({
     duplicatesFilterEnabled: boolean;
     filteredItems: ArtifactWithCollections[];
 }): string[] {
+    if (!duplicatesFilterEnabled) {
+        return [];
+    }
+
     const filteredItemIdSet = new Set(filteredItems.map((item) => item.id));
-    return duplicatesFilterEnabled
-        ? collectVisibleDuplicateExcessItemIds(allItems, filteredItemIdSet)
-        : [];
+    return collectExcessArtifactLinkIds(allItems).filter((id) =>
+        filteredItemIdSet.has(id)
+    );
 }
 
 function getUnreachableProbeBatch(
@@ -2476,7 +2473,7 @@ function getItemGroupKey(
         return getArtifactDomain(item.url);
     }
     if (groupBy === "canonical-url") {
-        return artifactLinkGroupKey(item);
+        return getArtifactLinkDuplicateKey(item.url) ?? item.id;
     }
     if (groupBy === "month-added") {
         return itemMonthKey(item, "added");
@@ -4844,7 +4841,7 @@ export function ItemsList({
         }
     );
 
-    const itemsContextValue: ItemsContext = {
+    const itemsContextValue: ItemsInternalsContext = {
         collectionPreviewThumbnailUrlsById,
         favoriteItems,
         itemsByCollectionId,
@@ -4890,7 +4887,7 @@ export function ItemsList({
             onSaveNote={handleSaveNote}
             onUrlPaste={handlePasteUrlIntoLibrary}
         >
-            <ItemsContext value={itemsContextValue}>
+            <ItemsInternalsContext value={itemsContextValue}>
                 <ItemsActionsContext value={itemsActionsContextValue}>
                     <ItemsListContext value={itemsListContextValue}>
                         {children}
@@ -5191,7 +5188,7 @@ export function ItemsList({
                         <SuccessfulUpgradeDialog />
                     </ItemsListContext>
                 </ItemsActionsContext>
-            </ItemsContext>
+            </ItemsInternalsContext>
         </SidePanel>
     );
 }

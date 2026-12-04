@@ -3,11 +3,9 @@
 import * as React from "react";
 import type { ToggleArtifactFavoriteResult } from "@/lib/artifacts/actions";
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
-
 import type { ArtifactCollectionsUpdateResult } from "@/lib/collections/actions";
-import { keyBy, mergeById } from "@/lib/common/array";
 
-export interface ItemsContext {
+export interface ItemsInternalsContext {
     collectionPreviewThumbnailUrlsById: Map<string, string[]>;
     favoriteItems: ArtifactWithCollections[];
     itemsByCollectionId: Map<string, ArtifactWithCollections[]>;
@@ -35,7 +33,8 @@ interface ItemsStateContext {
     setItems: React.Dispatch<React.SetStateAction<ArtifactWithCollections[]>>;
 }
 
-export const ItemsContext = React.createContext<ItemsContext | null>(null);
+export const ItemsInternalsContext =
+    React.createContext<ItemsInternalsContext | null>(null);
 
 export const ItemsActionsContext =
     React.createContext<ItemsActionsContext | null>(null);
@@ -44,8 +43,8 @@ export const ItemsStateContext = React.createContext<ItemsStateContext | null>(
     null
 );
 
-export function useItemsContext(): ItemsContext {
-    const context = React.use(ItemsContext);
+export function useItemsContext(): ItemsInternalsContext {
+    const context = React.use(ItemsInternalsContext);
     if (!context) {
         throw new Error(
             "Library items context is required for library item controls."
@@ -74,46 +73,6 @@ export function useItemsStateContext(): ItemsStateContext {
     return context;
 }
 
-export function reconcileArtifactRead(
-    current: ArtifactWithCollections[],
-    incoming: ArtifactWithCollections[],
-    itemsBeforeRead: ReadonlyMap<string, ArtifactWithCollections>,
-    deletedIds: ReadonlySet<string>
-): ArtifactWithCollections[] {
-    const currentById = keyBy(current, (item) => item.id);
-    const updates: ArtifactWithCollections[] = [];
-    for (const item of incoming) {
-        if (deletedIds.has(item.id)) {
-            continue;
-        }
-
-        const previous = itemsBeforeRead.get(item.id);
-        const existing = currentById.get(item.id);
-        if (!existing) {
-            if (!previous) {
-                updates.push(item);
-            }
-            continue;
-        }
-        if (!previous || existing.updatedAt > item.updatedAt) {
-            continue;
-        }
-
-        updates.push({
-            ...item,
-            collections:
-                existing.collections === previous.collections
-                    ? item.collections
-                    : existing.collections,
-            favoritedAt:
-                existing.favoritedAt === previous.favoritedAt
-                    ? item.favoritedAt
-                    : existing.favoritedAt,
-        });
-    }
-    return updates.length > 0 ? mergeById(current, updates) : current;
-}
-
 interface ItemsStateProviderProps extends React.PropsWithChildren {
     initialItems: ArtifactWithCollections[];
 }
@@ -124,7 +83,7 @@ export function ItemsStateProvider({
 }: ItemsStateProviderProps) {
     const [items, setItems] = React.useState(initialItems);
 
-    const contextValue = { items, setItems };
+    const contextValue: ItemsStateContext = { items, setItems };
 
     return (
         <ItemsStateContext value={contextValue}>{children}</ItemsStateContext>
