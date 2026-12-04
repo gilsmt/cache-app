@@ -40,7 +40,7 @@ const INSTAGRAM_OEMBED_ENDPOINT =
     "https://graph.facebook.com/v26.0/instagram_oembed";
 const CODEPEN_HOST = "codepen.io";
 const CODESANDBOX_HOST = "codesandbox.io";
-const FIGMA_HOST = "figma.com";
+const FIGMA_HOSTS = new Set(["figma.com", "www.figma.com"]);
 const INSTAGRAM_OEMBED_RESPONSE_SCHEMA = z.object({
     html: z.string().min(1),
     provider_name: z.string().min(1),
@@ -201,7 +201,7 @@ function isSupportedOembedUrl(url: URL): boolean {
     if (hostname === CODESANDBOX_HOST) {
         return firstPathSegment(url) === "s";
     }
-    if (hostname === FIGMA_HOST) {
+    if (FIGMA_HOSTS.has(hostname)) {
         return ["design", "file", "proto"].includes(
             firstPathSegment(url) ?? ""
         );
