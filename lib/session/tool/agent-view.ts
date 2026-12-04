@@ -1,8 +1,7 @@
-import { ARTIFACT_LIST_ORDER } from "@/lib/artifacts/record";
 import {
     buildArtifactDomainFilter,
     buildArtifactHostFilter,
-    searchArtifactIds,
+    findArtifactIdPage,
 } from "@/lib/artifacts/search";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { splitWords } from "@/lib/common/string";
@@ -40,7 +39,12 @@ export async function resolveAgentViewPage(
     );
     const [hasAccess, ids] = await Promise.all([
         userHasProAccess(input.userId),
-        findAgentViewItemIds(input.userId, input.query, offset),
+        findArtifactIdPage({
+            offset,
+            take: AGENT_VIEW_PAGE_ITEM_LIMIT + 1,
+            terms: splitWords(input.query.text ?? ""),
+            where: compileAgentViewQueryToWhere(input.userId, input.query),
+        }),
     ]);
 
     const truncated = ids.length > AGENT_VIEW_PAGE_ITEM_LIMIT;
@@ -64,30 +68,6 @@ export async function resolveAgentViewPage(
         previewLimited: !hasAccess,
         truncated,
     };
-}
-
-async function findAgentViewItemIds(
-    userId: string,
-    query: AgentViewQuery,
-    offset: number
-) {
-    const where = compileAgentViewQueryToWhere(userId, query);
-    const take = AGENT_VIEW_PAGE_ITEM_LIMIT + 1;
-    const terms = splitWords(query.text ?? "");
-    if (terms.length > 0) {
-        const result = await searchArtifactIds({ offset, take, terms, where });
-        return result.itemIds;
-    }
-
-    const { prisma } = await import("@/prisma");
-    const rows = await prisma.artifact.findMany({
-        orderBy: ARTIFACT_LIST_ORDER,
-        select: { id: true },
-        skip: offset,
-        take,
-        where,
-    });
-    return rows.map((row) => row.id);
 }
 
 function compileAgentViewQueryToWhere(

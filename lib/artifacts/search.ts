@@ -10,15 +10,62 @@ const WWW_DOMAIN_PREFIX_PATTERN = /^www\./u;
 
 const ARTIFACT_SEARCH_BATCH_SIZE = 50;
 
-// Filter rendered note text before applying the caller's page bounds.
-export async function searchArtifactIds(args: {
-    cursor?: string;
+type ArtifactPageInput = {
     includeTotal?: boolean;
-    offset?: number;
     take: number;
     terms: readonly string[];
     where: Prisma.ArtifactWhereInput & { userId: string };
-}) {
+} & ({ cursor?: string; offset?: never } | { cursor?: never; offset: number });
+
+export async function resolveArtifactPageQuery(
+    args: ArtifactPageInput
+): Promise<{
+    query: Pick<
+        Prisma.ArtifactFindManyArgs,
+        "cursor" | "orderBy" | "skip" | "take" | "where"
+    >;
+    totalMatches: number | null;
+}> {
+    const page = { orderBy: ARTIFACT_LIST_ORDER, take: args.take };
+    if (args.terms.length === 0) {
+        return {
+            query: {
+                ...page,
+                cursor: args.cursor ? { id: args.cursor } : undefined,
+                skip: args.cursor ? 1 : args.offset,
+                where: args.where,
+            },
+            totalMatches: null,
+        };
+    }
+
+    const { itemIds, matchedCount } = await searchArtifactIds(args);
+    return {
+        query: {
+            ...page,
+            where: { AND: [args.where, { id: { in: itemIds } }] },
+        },
+        totalMatches: args.includeTotal ? matchedCount : null,
+    };
+}
+
+export async function findArtifactIdPage(args: ArtifactPageInput) {
+    if (args.terms.length > 0) {
+        const { itemIds } = await searchArtifactIds(args);
+        return itemIds;
+    }
+
+    const { prisma } = await import("@/prisma");
+    const { query } = await resolveArtifactPageQuery(args);
+    const items = await prisma.artifact.findMany({
+        ...query,
+        select: { id: true },
+    });
+    return items.map(({ id }) => id);
+}
+
+// Filter rendered note text before applying the caller's page bounds.
+async function searchArtifactIds(args: ArtifactPageInput) {
     const { prisma } = await import("@/prisma");
     const search = buildArtifactTextSearch(args.terms);
     const where = { AND: [args.where, search.candidates] };
@@ -128,21 +175,16 @@ export function buildArtifactDomainFilter(
 
 function normalizeDomainFilter(rawDomain: string): string {
     const trimmed = rawDomain.trim().toLowerCase();
-    if (trimmed.length === 0) {
+    if (!trimmed) {
         return "";
     }
 
-    const parsed = tryParseUrl(trimmed);
-    if (parsed && parsed.hostname.length > 0) {
-        return parsed.hostname.replace(WWW_DOMAIN_PREFIX_PATTERN, "");
-    }
+    const hostname =
+        tryParseUrl(trimmed)?.hostname ||
+        tryParseUrl(`https://${trimmed}`)?.hostname ||
+        "";
 
-    const withScheme = tryParseUrl(`https://${trimmed}`);
-    if (withScheme && withScheme.hostname.length > 0) {
-        return withScheme.hostname.replace(WWW_DOMAIN_PREFIX_PATTERN, "");
-    }
-
-    return "";
+    return hostname.replace(WWW_DOMAIN_PREFIX_PATTERN, "");
 }
 
 function buildDomainMatchPredicates(
@@ -150,6 +192,8 @@ function buildDomainMatchPredicates(
     includePorts = true
 ): Prisma.ArtifactWhereInput[] {
     const predicates: Prisma.ArtifactWhereInput[] = [];
+    const delimiters = includePorts ? ["/", "?", "#", ":"] : ["/", "?", "#"];
+
     for (const candidate of [host, `www.${host}`]) {
         predicates.push({ url: { equals: candidate, mode: "insensitive" } });
         for (const scheme of ["http", "https"] as const) {
@@ -157,9 +201,6 @@ function buildDomainMatchPredicates(
             const authorities = includePorts
                 ? [base]
                 : [base, `${base}:${DEFAULT_HOST_PORT[scheme]}`];
-            const delimiters = includePorts
-                ? ["/", "?", "#", ":"]
-                : ["/", "?", "#"];
             for (const authority of authorities) {
                 predicates.push({
                     url: { equals: authority, mode: "insensitive" },

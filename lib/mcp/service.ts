@@ -2,14 +2,13 @@ import "server-only";
 
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import type * as z from "zod";
-import { getArtifactNoteExcerpt } from "@/lib/artifacts/display";
+import { getArtifactNotePreview } from "@/lib/artifacts/display";
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import {
     ARTIFACT_COLLECTIONS_INCLUDE,
-    ARTIFACT_LIST_ORDER,
     toArtifactWithCollections,
 } from "@/lib/artifacts/record";
-import { searchArtifactIds } from "@/lib/artifacts/search";
+import { resolveArtifactPageQuery } from "@/lib/artifacts/search";
 import {
     createArtifactNote,
     saveArtifactLink,
@@ -61,27 +60,22 @@ export async function listMcpArtifacts(args: ListMcpArtifactsArgs) {
         deletedAt: null,
         userId: args.userId,
     } satisfies Prisma.ArtifactWhereInput;
-
     const terms = splitWords(args.search ?? "");
-    const search =
-        terms.length > 0
-            ? await searchArtifactIds({
-                  includeTotal: true,
-                  offset: skip,
-                  take: limit,
-                  terms,
-                  where,
-              })
-            : null;
+
+    const { query, totalMatches } = await resolveArtifactPageQuery({
+        includeTotal: true,
+        offset: skip,
+        take: limit,
+        terms,
+        where,
+    });
+
     const [items, total] = await Promise.all([
         prisma.artifact.findMany({
+            ...query,
             include: ARTIFACT_COLLECTIONS_INCLUDE,
-            orderBy: ARTIFACT_LIST_ORDER,
-            skip: search ? undefined : skip,
-            take: limit,
-            where: search ? { ...where, id: { in: search.itemIds } } : where,
         }),
-        search?.matchedCount ?? prisma.artifact.count({ where }),
+        totalMatches ?? prisma.artifact.count({ where }),
     ]);
 
     return {
@@ -263,7 +257,7 @@ export function toMcpArtifactSummary(
         notePreview:
             item.contentText === null
                 ? null
-                : getArtifactNoteExcerpt(
+                : getArtifactNotePreview(
                       item.contentText,
                       terms,
                       MCP_NOTE_PREVIEW_MAX_LENGTH

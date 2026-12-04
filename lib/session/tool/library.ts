@@ -1,15 +1,12 @@
 import { tool } from "ai";
 import * as z from "zod";
-import { getArtifactNoteExcerpt } from "@/lib/artifacts/display";
+import { getArtifactNotePreview } from "@/lib/artifacts/display";
 import { ARTIFACT_HOSTS, getArtifactHost } from "@/lib/artifacts/host";
-import {
-    ARTIFACT_COLLECTIONS_INCLUDE,
-    ARTIFACT_LIST_ORDER,
-} from "@/lib/artifacts/record";
+import { ARTIFACT_COLLECTIONS_INCLUDE } from "@/lib/artifacts/record";
 import {
     buildArtifactDomainFilter,
     buildArtifactHostFilter,
-    searchArtifactIds,
+    resolveArtifactPageQuery,
 } from "@/lib/artifacts/search";
 import { mapMembershipRelations } from "@/lib/collections/utils";
 import { getMarkdownPlainText } from "@/lib/common/markdown";
@@ -84,8 +81,6 @@ async function searchAssistantLibrary(args: {
     input: z.infer<typeof InputSchema>;
     userId: string;
 }) {
-    const { prisma } = await import("@/prisma");
-
     const limit = Math.min(
         args.input.limit ?? 20,
         ASSISTANT_LIBRARY_SEARCH_LIMIT_MAX
@@ -122,16 +117,16 @@ async function searchAssistantLibrary(args: {
         ...(searchConditions.length > 0 ? { AND: searchConditions } : {}),
     } satisfies Prisma.ArtifactWhereInput;
 
-    const search =
-        terms.length > 0
-            ? await searchArtifactIds({ offset, take: limit + 1, terms, where })
-            : null;
-    const items = await prisma.artifact.findMany({
-        include: ARTIFACT_COLLECTIONS_INCLUDE,
-        orderBy: ARTIFACT_LIST_ORDER,
-        skip: search ? undefined : offset,
+    const { prisma } = await import("@/prisma");
+    const { query } = await resolveArtifactPageQuery({
+        offset,
         take: limit + 1,
-        where: search ? { ...where, id: { in: search.itemIds } } : where,
+        terms,
+        where,
+    });
+    const items = await prisma.artifact.findMany({
+        ...query,
+        include: ARTIFACT_COLLECTIONS_INCLUDE,
     });
 
     const truncated = items.length > limit;
@@ -157,7 +152,7 @@ async function searchAssistantLibrary(args: {
                 postedAt: item.postedAt?.toISOString() ?? null,
                 host: getArtifactHost(item),
                 textPreview: text
-                    ? getArtifactNoteExcerpt(
+                    ? getArtifactNotePreview(
                           text,
                           terms,
                           ASSISTANT_LIBRARY_TEXT_PREVIEW_LENGTH_MAX

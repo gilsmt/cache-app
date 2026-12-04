@@ -256,7 +256,11 @@ export function updateArtifactNote(
     return prisma.$transaction(async (tx) => {
         const existing = await findArtifactNoteById(userId, itemId, tx);
         if (!existing) {
-            throwNoteNotFound();
+            throw new ArtifactError({
+                code: "not_found",
+                message: "This note no longer exists.",
+                operation: "updateArtifactNote",
+            });
         }
         if (existing.contentMarkdown === contentMarkdown) {
             return existing;
@@ -279,7 +283,11 @@ export function updateArtifactNote(
         });
         const item = await findArtifactNoteById(userId, itemId, tx);
         if (!item) {
-            throwNoteNotFound();
+            throw new ArtifactError({
+                code: "not_found",
+                message: "This note no longer exists.",
+                operation: "updateArtifactNote",
+            });
         }
         if (updated.count === 0 && item.contentMarkdown !== contentMarkdown) {
             throw new ArtifactError({
@@ -290,14 +298,6 @@ export function updateArtifactNote(
             });
         }
         return item;
-    });
-}
-
-function throwNoteNotFound(): never {
-    throw new ArtifactError({
-        code: "not_found",
-        message: "This note no longer exists.",
-        operation: "updateArtifactNote",
     });
 }
 

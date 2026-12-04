@@ -33,7 +33,7 @@ export function getArtifactLabel(
     );
 }
 
-export function getArtifactNoteExcerpt(
+export function getArtifactNotePreview(
     text: string,
     terms: readonly string[],
     maxLength: number
@@ -42,55 +42,72 @@ export function getArtifactNoteExcerpt(
         return truncateText(text, maxLength);
     }
 
-    const folded = text.toLowerCase();
-    let first = folded.length;
+    const lowercaseText = text.toLowerCase();
+    let matchIndexLowercase = lowercaseText.length;
     let matchLength = 0;
+
     for (const term of terms) {
-        const index = folded.indexOf(term.toLowerCase());
-        if (index >= 0 && index < first) {
-            first = index;
-            matchLength = term.length;
+        const index = lowercaseText.indexOf(term.toLowerCase());
+        if (index < 0 || index >= matchIndexLowercase) {
+            continue;
+        }
+        matchIndexLowercase = index;
+        matchLength = term.length;
+        if (index === 0) {
+            break;
         }
     }
-    if (first === folded.length) {
+
+    if (matchIndexLowercase === lowercaseText.length) {
         return truncateText(text, maxLength);
     }
 
     const matchStart =
-        folded.length === text.length ? first : sourceIndex(text, first);
-    const context = Math.max(0, Math.floor((maxLength - matchLength - 2) / 2));
-    const start = Math.min(matchStart - context, text.length - maxLength + 1);
-    if (start <= 0) {
+        lowercaseText.length === text.length
+            ? matchIndexLowercase
+            : getSourceIndexFromLowercase(text, matchIndexLowercase);
+
+    const contextLength = Math.max(
+        0,
+        Math.floor((maxLength - matchLength - 2) / 2)
+    );
+
+    const previewStart = Math.min(
+        matchStart - contextLength,
+        text.length - maxLength + 1
+    );
+
+    if (previewStart <= 0) {
         return truncateText(text, maxLength);
     }
 
-    const nextWord = text.slice(start, matchStart).search(WHITESPACE_PATTERN);
-    const boundary = nextWord < 0 ? start : start + nextWord;
-    const safeStart =
+    const whitespaceOffset = text
+        .slice(previewStart, matchStart)
+        .search(WHITESPACE_PATTERN);
+    const boundary = previewStart + Math.max(0, whitespaceOffset);
+    const graphemeStart =
         GRAPHEME_SEGMENTER?.segment(text).containing(boundary)?.index ??
         boundary;
-    return `…${truncateText(text.slice(safeStart).trimStart(), maxLength - 1)}`;
+
+    return `…${truncateText(text.slice(graphemeStart).trimStart(), maxLength - 1)}`;
 }
 
-function sourceIndex(text: string, foldedIndex: number): number {
-    let source = 0;
-    let folded = 0;
+function getSourceIndexFromLowercase(
+    text: string,
+    lowercaseIndex: number
+): number {
+    let sourceIndex = 0;
+    let lowercaseEnd = 0;
     for (const character of text) {
-        folded += character.toLowerCase().length;
-        if (folded > foldedIndex) {
+        lowercaseEnd += character.toLowerCase().length;
+        if (lowercaseEnd > lowercaseIndex) {
             break;
         }
-        source += character.length;
+        sourceIndex += character.length;
     }
-    return source;
+    return sourceIndex;
 }
 
 export function getArtifactNoteTitle(plainText: string): string {
-    for (const line of plainText.split("\n")) {
-        const trimmed = line.trim();
-        if (trimmed.length > 0) {
-            return trimmed;
-        }
-    }
-    return "";
+    return plainText.trimStart().split("\n", 1)[0]?.trimEnd() ?? "";
 }

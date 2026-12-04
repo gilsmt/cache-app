@@ -42,11 +42,6 @@ export async function trashArtifact({
     return { collectionSummaries: result.collectionSummaries, itemId };
 }
 
-/**
- * Soft-deletes every live owned item among `itemIds`. Missing or already-trashed
- * ids are skipped (partial success) so bulk flows like remove-duplicates do not
- * fail an entire batch for one stale id. Returns only the ids this call trashed.
- */
 export function trashArtifacts({
     itemIds,
     userId,
@@ -120,12 +115,6 @@ export function trashArtifacts({
     });
 }
 
-/**
- * Restores a tombstoned item back to the library. Items already restored or
- * never trashed or expired surface as `not_found`; items in the trash window are
- * brought back with one update. Collection summaries are returned so callers
- * can refresh sidebar counts.
- */
 export function restoreArtifact({
     itemId,
     userId,
@@ -226,11 +215,6 @@ function restoreLinkConflict(cause?: unknown) {
     );
 }
 
-/**
- * Permanently removes a tombstoned item from the library. Items not in
- * Recently deleted (live items or already-purged tombstones) surface as
- * `not_found` so callers do not accidentally hard-delete an active item.
- */
 export async function purgeArtifact({
     itemId,
     userId,
@@ -253,10 +237,6 @@ export async function purgeArtifact({
     return { itemId };
 }
 
-/**
- * Lazily hard-deletes tombstones older than `ARTIFACT_TRASH_WINDOW_DAYS`
- * for one user before loading the Recently Deleted list.
- */
 async function purgeExpiredArtifacts({
     now,
     userId,
@@ -271,11 +251,6 @@ async function purgeExpiredArtifacts({
     });
 }
 
-/**
- * Permanently removes every tombstoned item for a user — the "Delete all now"
- * path. Unlike `purgeExpiredArtifacts` this ignores the trash window so
- * items are removed on demand regardless of how long ago they were deleted.
- */
 export function purgeTrashedArtifacts({
     userId,
 }: {
@@ -326,9 +301,6 @@ export function buildRecoverableArtifactFilter(
     };
 }
 
-/**
- * Count the user's visible Recently deleted items without loading their data.
- */
 export function countRecoverableArtifacts({
     userId,
 }: {
@@ -339,11 +311,6 @@ export function countRecoverableArtifacts({
     });
 }
 
-/**
- * Loads the calling user's tombstones ordered by `deletedAt desc`. The lazy
- * expiry sweep runs before listing so the user never sees items the next
- * page load would purge anyway.
- */
 export async function listRecoverableArtifacts({
     userId,
 }: {

@@ -1,8 +1,8 @@
 import "server-only";
 
-import { getArtifactNoteExcerpt } from "@/lib/artifacts/display";
+import { getArtifactNotePreview } from "@/lib/artifacts/display";
 import { getArtifactHost } from "@/lib/artifacts/host";
-import { searchArtifactIds } from "@/lib/artifacts/search";
+import { resolveArtifactPageQuery } from "@/lib/artifacts/search";
 import { mapMembershipRelations } from "@/lib/collections/utils";
 import { getMarkdownPlainText } from "@/lib/common/markdown";
 import { splitWords } from "@/lib/common/string";
@@ -68,18 +68,15 @@ export async function listAutomationPayloadItems(args: {
     );
     const where = getPayloadWhere(run);
     const terms = splitWords(args.search ?? "");
-    const search =
-        terms.length > 0
-            ? await searchArtifactIds({
-                  cursor: args.cursor,
-                  take: limit + 1,
-                  terms,
-                  where,
-              })
-            : null;
+    const { query } = await resolveArtifactPageQuery({
+        cursor: args.cursor,
+        take: limit + 1,
+        terms,
+        where,
+    });
+
     const items = await prisma.artifact.findMany({
-        cursor: !search && args.cursor ? { id: args.cursor } : undefined,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        ...query,
         select: {
             caption: true,
             memberships: {
@@ -94,9 +91,6 @@ export async function listAutomationPayloadItems(args: {
             updatedAt: true,
             url: true,
         },
-        skip: !search && args.cursor ? 1 : 0,
-        take: limit + 1,
-        where: search ? { ...where, id: { in: search.itemIds } } : where,
     });
 
     const visibleItems = items.slice(0, limit);
@@ -121,7 +115,7 @@ export async function listAutomationPayloadItems(args: {
                 postedAt: item.postedAt?.toISOString() ?? null,
                 host: getArtifactHost(item),
                 textPreview: text
-                    ? getArtifactNoteExcerpt(
+                    ? getArtifactNotePreview(
                           text,
                           terms,
                           AUTOMATION_TEXT_PREVIEW_LENGTH_MAX
