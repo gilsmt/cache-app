@@ -8,8 +8,8 @@ import {
     parseAsStringEnum,
     useQueryStates,
 } from "nuqs";
-import type { ArtifactHost } from "@/lib/integrations/registry";
-import { ARTIFACT_HOSTS } from "@/lib/integrations/registry";
+import type { ArtifactHost } from "@/lib/artifacts/host";
+import { ARTIFACT_HOSTS } from "@/lib/artifacts/host";
 import {
     DEFAULT_COLLECTION_MEMBERSHIP_FILTER,
     DEFAULT_COLUMN_COUNT_MODE,

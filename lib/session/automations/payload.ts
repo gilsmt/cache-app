@@ -1,11 +1,11 @@
 import "server-only";
 
 import { getArtifactNoteExcerpt } from "@/lib/artifacts/display";
+import { getArtifactHost } from "@/lib/artifacts/host";
 import { searchArtifactIds } from "@/lib/artifacts/search";
 import { mapMembershipRelations } from "@/lib/collections/utils";
 import { getMarkdownPlainText } from "@/lib/common/markdown";
 import { splitWords } from "@/lib/common/string";
-import { getArtifactHost } from "@/lib/integrations/registry";
 import { prisma } from "@/prisma";
 import { AutomationPayloadScope } from "@/prisma/client/enums";
 import {

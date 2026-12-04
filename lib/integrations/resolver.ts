@@ -13,7 +13,7 @@ import {
     XSocialIcon,
     YouTubeIcon,
 } from "@/components/ui/icons";
-import type { ArtifactHost } from "@/lib/integrations/registry";
+import type { ArtifactHost } from "@/lib/artifacts/host";
 import type { IntegrationId } from "./registry";
 
 type IntegrationIcon = ComponentType<SVGProps<SVGSVGElement>>;

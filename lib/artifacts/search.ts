@@ -1,11 +1,8 @@
+import type { ArtifactHost } from "@/lib/artifacts/host";
+import { DEFAULT_HOST_PORT, HOST_DEFINITIONS } from "@/lib/artifacts/host";
 import { getMarkdownPlainText } from "@/lib/common/markdown";
 import { escapeLikePattern } from "@/lib/common/string";
 import { tryParseUrl } from "@/lib/common/url";
-import type { ArtifactHost } from "@/lib/integrations/registry";
-import {
-    DEFAULT_HOST_PORT,
-    HOST_DEFINITIONS,
-} from "@/lib/integrations/registry";
 import type { Prisma } from "@/prisma/client/client";
 import { ARTIFACT_LIST_ORDER } from "./record";
 

@@ -1,7 +1,7 @@
+import type { ArtifactHost } from "@/lib/artifacts/host";
+import { getHostLabel } from "@/lib/artifacts/host";
 import { getChartColorsFromKeys } from "@/lib/common/color";
 import { parseDate } from "@/lib/common/date";
-import type { ArtifactHost } from "@/lib/integrations/registry";
-import { getHostLabel } from "@/lib/integrations/registry";
 import { collectDuplicateArtifactLinkIds } from "./duplicates";
 
 const RECENT_ITEM_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;

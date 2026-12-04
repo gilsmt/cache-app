@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { ARTIFACT_HOSTS } from "@/lib/integrations/registry";
+import { ARTIFACT_HOSTS } from "@/lib/artifacts/host";
 import { AI_INPUT_MAX_LENGTH } from "../ai/constants";
 import {
     DEFAULT_COLLECTION_MEMBERSHIP_FILTER,

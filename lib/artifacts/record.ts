@@ -1,3 +1,4 @@
+import { getArtifactHost } from "@/lib/artifacts/host";
 import type { LibraryCollectionTag } from "@/lib/collections/utils";
 import {
     ARTIFACT_COLLECTIONS_SELECT,
@@ -6,7 +7,6 @@ import {
 } from "@/lib/collections/utils";
 import { SORT_DESC } from "@/lib/common/constants";
 import { getMarkdownPlainText } from "@/lib/common/markdown";
-import { getArtifactHost } from "@/lib/integrations/registry";
 import type {
     Artifact as ArtifactRecord,
     Prisma,

@@ -157,6 +157,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { getArtifactLabel } from "@/lib/artifacts/display";
 import { buildArtifactCsvExport } from "@/lib/artifacts/export";
+import { getHostLabel } from "@/lib/artifacts/host";
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import { useSession } from "@/lib/auth/client";
 import type {
@@ -214,7 +215,6 @@ import {
     normalizeWhitespace,
 } from "@/lib/common/string";
 import { isHttpUrl, normalizeURL, openExternalUrl } from "@/lib/common/url";
-import { getHostLabel } from "@/lib/integrations/registry";
 import { sendCollectionToNotion } from "@/lib/integrations/sources/notion/actions";
 import { preloadImageAspect } from "@/lib/preview/dimensions";
 import { getImagePreviewUrl, getVideoPreviewUrl } from "@/lib/preview/url";

@@ -1,6 +1,7 @@
 import "server-only";
 
 import * as z from "zod";
+import { getArtifactHost, getHostLabel } from "@/lib/artifacts/host";
 import { getUserSmartCollectionsPreference } from "@/lib/collections/service";
 import { templateDescriptionForNameKey } from "@/lib/collections/templates";
 import {
@@ -12,7 +13,6 @@ import { ITEM_KIND_DOCUMENT, SORT_ASC } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { withRetry } from "@/lib/common/retry";
 import { normalizeCollectionName, truncateText } from "@/lib/common/string";
-import { getArtifactHost, getHostLabel } from "@/lib/integrations/registry";
 import { GenAiProtectionError } from "@/lib/session/ai/error";
 import { generateStructured } from "@/lib/session/ai/generate";
 import { protectGenAiRequest } from "@/lib/session/ai/quotas";

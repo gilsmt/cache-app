@@ -199,6 +199,8 @@ import {
 import { getArtifactLabel } from "@/lib/artifacts/display";
 import { collectDuplicateArtifactLinkIds } from "@/lib/artifacts/duplicates";
 import { buildArtifactCsvExport } from "@/lib/artifacts/export";
+import type { ArtifactHost } from "@/lib/artifacts/host";
+import { ARTIFACT_HOSTS, getHostLabel } from "@/lib/artifacts/host";
 import {
     ARTIFACT_LINK_CHECK_BATCH_MAX,
     canCheckArtifactLink,
@@ -257,8 +259,6 @@ import {
     parseDisplayUrl,
     toValidUrl,
 } from "@/lib/common/url";
-import type { ArtifactHost } from "@/lib/integrations/registry";
-import { ARTIFACT_HOSTS, getHostLabel } from "@/lib/integrations/registry";
 import { getHostIcon } from "@/lib/integrations/resolver";
 import { getImagePreviewUrl } from "@/lib/preview/url";
 import type { AssistantResult } from "@/lib/session/ai/actions";

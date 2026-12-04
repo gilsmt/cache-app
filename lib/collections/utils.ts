@@ -1,8 +1,8 @@
 import * as z from "zod";
+import type { ArtifactHost } from "@/lib/artifacts/host";
+import { getArtifactHost } from "@/lib/artifacts/host";
 import { unique } from "@/lib/common/array";
 import { ACTION_STATUS, SORT_ASC } from "@/lib/common/constants";
-import type { ArtifactHost } from "@/lib/integrations/registry";
-import { getArtifactHost } from "@/lib/integrations/registry";
 import type { Prisma } from "@/prisma/client/client";
 import type { ArtifactKind, CollectionPriority } from "@/prisma/client/enums";
 

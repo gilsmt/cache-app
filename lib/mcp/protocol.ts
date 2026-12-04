@@ -11,7 +11,7 @@
  */
 
 import * as z from "zod";
-import { ARTIFACT_HOSTS } from "@/lib/integrations/registry";
+import { ARTIFACT_HOSTS } from "@/lib/artifacts/host";
 
 const ARTIFACT_ID_MAX_LENGTH = 64;
 const COLLECTION_ID_MAX_LENGTH = 64;

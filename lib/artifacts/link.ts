@@ -1,8 +1,8 @@
 import { canonicalLinkUrl } from "@/lib/common/url";
-import type { ArtifactHost } from "@/lib/integrations/registry";
-import { getArtifactHost } from "@/lib/integrations/registry";
+import type { ArtifactHost } from "./host";
+import { getArtifactHost } from "./host";
 
-/** These hosts routinely block automated checks. */
+/** These hosts block automated checks. */
 const LINK_CHECK_SKIP_HOSTS = new Set<ArtifactHost>([
     "instagram",
     "reddit",
@@ -10,8 +10,8 @@ const LINK_CHECK_SKIP_HOSTS = new Set<ArtifactHost>([
     "x",
 ]);
 
-export const ARTIFACT_LINK_URL_BYTES_MAX = 2048;
 export const ARTIFACT_LINK_CHECK_BATCH_MAX = 25;
+export const ARTIFACT_LINK_URL_BYTES_MAX = 2048;
 
 export function canCheckArtifactLink(artifact: {
     kind: "link" | "document";

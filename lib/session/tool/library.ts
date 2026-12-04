@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import * as z from "zod";
 import { getArtifactNoteExcerpt } from "@/lib/artifacts/display";
+import { ARTIFACT_HOSTS, getArtifactHost } from "@/lib/artifacts/host";
 import {
     ARTIFACT_COLLECTIONS_INCLUDE,
     ARTIFACT_LIST_ORDER,
@@ -14,7 +15,6 @@ import { mapMembershipRelations } from "@/lib/collections/utils";
 import { getMarkdownPlainText } from "@/lib/common/markdown";
 import { splitWords } from "@/lib/common/string";
 import { parseDisplayUrl } from "@/lib/common/url";
-import { ARTIFACT_HOSTS, getArtifactHost } from "@/lib/integrations/registry";
 import type { Prisma } from "@/prisma/client/client";
 import {
     ASSISTANT_DOMAIN_FILTER_MAX_LENGTH,
