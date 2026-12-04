@@ -7,7 +7,10 @@
     ],
     "files": { "includes": ["!!**/extensions", "!!**/.agents"] },
     "formatter": { "indentWidth": 4 },
-    "javascript": { "formatter": { "indentWidth": 4 } },
+    "javascript": {
+        "formatter": { "indentWidth": 4 },
+        "globals": ["Bun"]
+    },
     "json": { "formatter": { "indentWidth": 4 } },
     "linter": {
         "rules": {
@@ -23,6 +26,7 @@
             },
             "suspicious": {
                 "noBitwiseOperators": "off",
+                "noConsole": "error",
                 "noUnnecessaryConditions": "off",
                 "useBaseline": "off"
             },
@@ -31,5 +35,15 @@
                 "useNamedCaptureGroup": "off"
             }
         }
-    }
+    },
+    "overrides": [
+        {
+            "includes": [
+                "lib/common/logs/console/**",
+                "components/ui/console-banner.tsx",
+                "scripts/**"
+            ],
+            "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
+        }
+    ]
 }

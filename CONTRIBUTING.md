@@ -55,7 +55,7 @@ For security vulnerabilities, do not open a public issue. Follow [SECURITY.md](S
     bun type-check    # TypeScript
     ```
 
-    Run `bun test` too, and add a test with your change: new features need coverage, and bug fixes need a regression test.
+    Add a test with your change: new features need coverage, and bug fixes need a regression test.
 
 3. **Include tests** — Tests live next to the code they cover, as `*.test.ts`, and run with Bun's test runner.
 4. **Document changes** — Update the relevant documentation if your PR changes behaviour or adds features.
@@ -68,7 +68,7 @@ For security vulnerabilities, do not open a public issue. Follow [SECURITY.md](S
 ### Prerequisites
 
 - [Bun](https://bun.sh/) 1.4.x (see `packageManager` in `package.json`)
-- [Node.js](https://nodejs.org/) 24.x (see `engines` and `.nvmrc`)
+- [Node.js](https://nodejs.org/) 26.x (see `engines` and `.nvmrc`)
 - PostgreSQL 12+ (local or remote)
 
 ### Setup
