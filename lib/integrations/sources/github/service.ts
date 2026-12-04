@@ -1,8 +1,8 @@
 import "server-only";
 
+import { importArtifactLinks } from "@/lib/artifacts/import";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { fetchWithTimeout } from "@/lib/common/timeout";
-import { importArtifactLinks } from "@/lib/integrations/import";
 import {
     GITHUB_API_TIMEOUT_MS,
     getGitHubAuthenticatedUser,
@@ -22,10 +22,11 @@ export async function importGitHubStarredRepositories(args: {
         const gitHubUser = await getGitHubAuthenticatedUser(accessToken);
         const { repositories, truncated } =
             await listGitHubStarredRepositories(accessToken);
-        const result = await importArtifactLinks({
-            items: repositories,
-            userId,
-        });
+        const { createdItemIds, importedCount, skippedCount } =
+            await importArtifactLinks({
+                items: repositories,
+                userId,
+            });
         const metadata = {
             gitHubLogin: gitHubUser.login,
             gitHubUserId: gitHubUser.id,
@@ -35,12 +36,17 @@ export async function importGitHubStarredRepositories(args: {
 
         log.info("Successfully imported GitHub starred repositories", {
             githubLogin: metadata.gitHubLogin,
-            importedCount: result.importedCount,
+            importedCount,
             truncated: metadata.truncated,
             userId,
         });
 
-        return { ...result, ...metadata };
+        return {
+            ...metadata,
+            importedCount,
+            skippedCount,
+            smartCollectionItemIds: createdItemIds,
+        };
     } catch (error) {
         log.error("Failed to import GitHub starred repositories", {
             error,

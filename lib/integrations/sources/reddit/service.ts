@@ -1,7 +1,7 @@
 import "server-only";
 
+import { importArtifactLinks } from "@/lib/artifacts/import";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { importArtifactLinks } from "@/lib/integrations/import";
 import { getRedditAuthenticatedUser, listRedditSavedItems } from "./api";
 
 const log = createLogger("integrations:reddit");
@@ -50,7 +50,7 @@ export async function importRedditSavedItems(args: {
             importedCount: result.importedCount,
             redditUsername: redditUser.username,
             skippedCount: result.skippedCount,
-            smartCollectionItemIds: result.smartCollectionItemIds,
+            smartCollectionItemIds: result.createdItemIds,
             totalFetched: saved.length,
             truncated,
         };

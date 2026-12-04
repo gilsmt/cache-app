@@ -1,12 +1,12 @@
 import "server-only";
 
 import * as z from "zod";
+import type { ArtifactImportInput } from "@/lib/artifacts/import";
 import { isAbortError } from "@/lib/common/abort";
 import { parseDate } from "@/lib/common/date";
 import { readResponseJson } from "@/lib/common/http";
 import { fetchWithTimeout } from "@/lib/common/timeout";
 import { IntegrationApiError } from "@/lib/integrations/error";
-import type { ArtifactImportInput } from "@/lib/integrations/import";
 
 const GITHUB_API_BASE_URL = "https://api.github.com";
 export const GITHUB_API_TIMEOUT_MS = 30_000;

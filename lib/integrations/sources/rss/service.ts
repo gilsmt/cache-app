@@ -1,5 +1,6 @@
 import "server-only";
 
+import { importArtifactLinks } from "@/lib/artifacts/import";
 import { mapConcurrent } from "@/lib/common/array";
 import {
     ITEM_KIND_LINK,
@@ -8,7 +9,6 @@ import {
 import { getErrorMessage } from "@/lib/common/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { tryParseUrl } from "@/lib/common/url";
-import { importArtifactLinks } from "@/lib/integrations/import";
 import { prisma } from "@/prisma";
 import { Prisma } from "@/prisma/client/client";
 import { RssFeedError } from "./error";

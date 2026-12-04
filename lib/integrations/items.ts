@@ -1,9 +1,9 @@
 import "server-only";
 
 import * as z from "zod";
+import type { ArtifactImportInput } from "@/lib/artifacts/import";
+import { importArtifactLinks } from "@/lib/artifacts/import";
 import { parseDate } from "@/lib/common/date";
-import type { ArtifactImportInput } from "@/lib/integrations/import";
-import { importArtifactLinks } from "@/lib/integrations/import";
 import type { Prisma } from "@/prisma/client/client";
 
 /**
@@ -55,7 +55,7 @@ export async function importSavedItems<TItem extends SavedItemInput>(args: {
 
     return {
         received: args.items.length,
-        smartCollectionItemIds: result.smartCollectionItemIds,
+        smartCollectionItemIds: result.createdItemIds,
         upserted: result.importedCount,
     };
 }

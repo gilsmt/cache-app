@@ -1,9 +1,9 @@
 import "server-only";
 
 import * as z from "zod";
+import type { ArtifactImportInput } from "@/lib/artifacts/import";
+import { importArtifactLinks } from "@/lib/artifacts/import";
 import { parseDate } from "@/lib/common/date";
-import type { ArtifactImportInput } from "@/lib/integrations/import";
-import { importArtifactLinks } from "@/lib/integrations/import";
 
 export const chromeBookmarkSyncBodySchema = z.object({
     events: z
@@ -55,6 +55,6 @@ export async function importChromeBookmarks(
     return {
         processed: body.events.length,
         imported: result.importedCount,
-        smartCollectionItemIds: result.smartCollectionItemIds,
+        smartCollectionItemIds: result.createdItemIds,
     };
 }

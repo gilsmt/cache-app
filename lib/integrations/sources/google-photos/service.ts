@@ -1,8 +1,8 @@
 import "server-only";
 
+import { importArtifactLinks } from "@/lib/artifacts/import";
 import { parseDate } from "@/lib/common/date";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { importArtifactLinks } from "@/lib/integrations/import";
 import type { Prisma } from "@/prisma/client/client";
 import { pickerPollIntervalMs, withPickerAutoclose } from "./api";
 import type {
@@ -142,7 +142,7 @@ export async function importGooglePhotosCandidates(args: {
 
         return {
             importedCount: result.importedCount,
-            smartCollectionItemIds: result.smartCollectionItemIds,
+            smartCollectionItemIds: result.createdItemIds,
         };
     } catch (error) {
         log.error("Failed to import Google Photos candidates", {

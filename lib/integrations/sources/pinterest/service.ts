@@ -1,8 +1,8 @@
 import "server-only";
 
+import { importArtifactLinks } from "@/lib/artifacts/import";
 import { mapConcurrent } from "@/lib/common/array";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { importArtifactLinks } from "@/lib/integrations/import";
 import { listPinterestBoardPins, listPinterestBoards } from "./api";
 
 const log = createLogger("integrations:pinterest");
@@ -54,7 +54,7 @@ export async function importPinterestBoards(args: {
             boardsCount: boards.length,
             importedCount: result.importedCount,
             skippedCount: result.skippedCount,
-            smartCollectionItemIds: result.smartCollectionItemIds,
+            smartCollectionItemIds: result.createdItemIds,
         };
     } catch (error) {
         log.error("Failed to import Pinterest pins", {

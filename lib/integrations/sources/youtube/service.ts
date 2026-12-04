@@ -1,9 +1,9 @@
 import "server-only";
 
 import * as z from "zod";
+import { importArtifactLinks } from "@/lib/artifacts/import";
 import { parseDate } from "@/lib/common/date";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { importArtifactLinks } from "@/lib/integrations/import";
 
 const log = createLogger("integrations:youtube");
 
@@ -54,37 +54,42 @@ export async function importYoutubeWatchLaterSnapshot(args: {
     const span = log.time("import-watch-later-snapshot", { userId });
 
     try {
-        const result = await importArtifactLinks({
-            items: items.map((item) => ({
-                caption: item.title ?? null,
-                postedAt: parseDate(item.publishedAt),
-                sourceMetadata: {
-                    integrationImported: true,
-                    youtube: {
-                        availability: item.availability ?? null,
-                        channelId: item.channelId ?? null,
-                        channelName: item.channelName ?? null,
-                        duration: item.duration ?? null,
-                        isLive: item.availability === "live",
-                        isUpcoming: item.availability === "upcoming",
-                        playlistItemId: item.playlistItemId ?? null,
-                        position: item.position ?? null,
-                        videoId: item.videoId,
+        const { createdItemIds, importedCount, skippedCount } =
+            await importArtifactLinks({
+                items: items.map((item) => ({
+                    caption: item.title ?? null,
+                    postedAt: parseDate(item.publishedAt),
+                    sourceMetadata: {
+                        integrationImported: true,
+                        youtube: {
+                            availability: item.availability ?? null,
+                            channelId: item.channelId ?? null,
+                            channelName: item.channelName ?? null,
+                            duration: item.duration ?? null,
+                            isLive: item.availability === "live",
+                            isUpcoming: item.availability === "upcoming",
+                            playlistItemId: item.playlistItemId ?? null,
+                            position: item.position ?? null,
+                            videoId: item.videoId,
+                        },
                     },
-                },
-                url:
-                    item.videoUrl ??
-                    `https://www.youtube.com/watch?v=${encodeURIComponent(item.videoId)}`,
-            })),
-            userId,
-        });
+                    url:
+                        item.videoUrl ??
+                        `https://www.youtube.com/watch?v=${encodeURIComponent(item.videoId)}`,
+                })),
+                userId,
+            });
 
         log.info("Successfully imported YouTube watch later snapshot", {
-            importedCount: result.importedCount,
+            importedCount,
             userId,
         });
 
-        return result;
+        return {
+            importedCount,
+            skippedCount,
+            smartCollectionItemIds: createdItemIds,
+        };
     } catch (error) {
         log.error("Failed to import YouTube watch later snapshot", {
             error,

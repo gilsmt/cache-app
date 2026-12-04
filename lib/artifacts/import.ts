@@ -50,7 +50,7 @@ export async function importArtifactLinks(args: {
         }
     }
 
-    const smartCollectionItemIds: string[] = [];
+    const createdItemIds: string[] = [];
     if (rows.size > 0) {
         const ordered = [...rows.values()].sort((left, right) =>
             left.url < right.url ? -1 : 1
@@ -87,7 +87,7 @@ export async function importArtifactLinks(args: {
                             blockedIds.push(id);
                             continue;
                         }
-                        smartCollectionItemIds.push(id);
+                        createdItemIds.push(id);
                     }
                     if (blockedIds.length > 0) {
                         await tx.artifact.deleteMany({
@@ -103,8 +103,8 @@ export async function importArtifactLinks(args: {
         );
     }
     return {
-        importedCount: smartCollectionItemIds.length,
+        importedCount: createdItemIds.length,
         skippedCount,
-        smartCollectionItemIds,
+        createdItemIds,
     };
 }
