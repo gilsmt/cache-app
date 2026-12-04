@@ -79,7 +79,7 @@ export const INTEGRATION_OAUTH_PROVIDER_IDS = {
     x: "x",
 } as const;
 
-export const genericOAuthConfig = [
+export const integrationsOAuthConfig = [
     buildIntegrationOAuthConfig({
         authentication: "basic",
         authorizationUrl: "https://www.pinterest.com/oauth/",

@@ -1,5 +1,4 @@
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError, getOAuthState } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { nextCookies } from "better-auth/next-js";
 import { genericOAuth, multiSession, oneTap } from "better-auth/plugins";
@@ -8,17 +7,18 @@ import { APP_NAME } from "@/lib/common/constants";
 import { listIntegrationAccountProviderIds } from "@/lib/integrations/registry";
 import { prisma } from "@/prisma";
 import { GOOGLE_CLIENT_ID, GOOGLE_SOCIAL_PROVIDER } from "./plugins/google";
+import { googlePhotosPlugin } from "./plugins/google-photos";
 import { i18nPlugin } from "./plugins/i18n";
 import {
-    genericOAuthConfig,
     INTEGRATION_OAUTH_PROVIDER_IDS,
+    integrationsOAuthConfig,
 } from "./plugins/integrations";
 import { BASE_AUTH_URL, trustedOrigins } from "./plugins/origins";
 import { stripePlugin } from "./plugins/stripe";
 
 const trustedProviders = [
     "google",
-    ...genericOAuthConfig.map((c) => c.providerId),
+    ...integrationsOAuthConfig.map((config) => config.providerId),
 ];
 
 const knownProviderIds = new Set<string>([
@@ -48,32 +48,16 @@ export const auth = betterAuth({
     },
     appName: APP_NAME,
     baseURL: BASE_AUTH_URL,
-    database: prismaAdapter(prisma, { provider: "postgresql" }),
-    databaseHooks: {
-        account: {
-            create: {
-                before: async (account, ctx) => {
-                    if (account.providerId !== "google") {
-                        return;
-                    }
-                    if (ctx?.path === "/link-social") {
-                        throw new APIError("FORBIDDEN", {
-                            message:
-                                "Use the Google account you signed in with.",
-                        });
-                    }
-                    if ((await getOAuthState())?.link) {
-                        return false;
-                    }
-                },
-            },
-        },
-    },
+    database: prismaAdapter(prisma, {
+        provider: "postgresql",
+        transaction: true,
+    }),
     plugins: [
         i18nPlugin(),
         multiSession(),
         oneTap({ clientId: GOOGLE_CLIENT_ID }),
-        genericOAuth({ config: genericOAuthConfig }),
+        genericOAuth({ config: integrationsOAuthConfig }),
+        googlePhotosPlugin(),
         ...(stripeAuthPlugin ? [stripeAuthPlugin] : []),
         nextCookies(),
     ],

@@ -335,11 +335,7 @@ function AccountSwitcherSubMenuContent() {
         switchAccountError,
     } = useAccountSwitcher();
 
-    if (!activeSession) {
-        return null;
-    }
-
-    if (isLoadingDeviceSessions) {
+    if (!activeSession || isLoadingDeviceSessions) {
         return (
             <MenuItem disabled>
                 <LoaderCircle className="text-muted-foreground size-4 animate-spin" />
@@ -583,16 +579,14 @@ function AccountActionsSubMenu(
     props: React.ComponentProps<typeof MenuSubTrigger>
 ) {
     const gt = useGT();
-    const label = gt("Account actions");
 
     return (
         <MenuSub>
             <MenuSubTrigger
                 {...props}
-                aria-label={label}
                 nativeButton
                 render={<Button size="xs" variant="ghost" />}
-                title={label}
+                title={gt("Account actions")}
             />
             <MenuSubPopup align="end">
                 <MenuGroup>
