@@ -681,9 +681,6 @@ function AccountActionsSubMenu(
                         }
                     >
                         <T>Export account data</T>
-                        <span className="text-muted-foreground text-xs">
-                            <T>Coming soon</T>
-                        </span>
                     </AccountExportDialogTrigger>
                     <AccountDeleteDialogTrigger
                         nativeButton={false}
