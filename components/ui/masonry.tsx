@@ -120,8 +120,8 @@ function nextDimensions(
     if (scrollY === previous.scrollY) {
         return null;
     }
-    const prevTop = Math.max(0, previous.scrollY - previous.containerOffset);
-    const nextTop = Math.max(0, scrollY - previous.containerOffset);
+    const prevTop = previous.scrollY - previous.containerOffset;
+    const nextTop = scrollY - previous.containerOffset;
     const prevWindow = parseRange(prevTop, previous.windowHeight, overscan);
     const nextWindow = parseRange(nextTop, previous.windowHeight, overscan);
     const didRangeChange = !positioner.isRangeInert(
@@ -681,7 +681,7 @@ const MasonryItemSlot = React.memo(function MasonryItemSlotInner<T>({
         insetInlineStart: 0,
         margin: 0,
         position: "absolute",
-        transform: `translate3d(${left}px, ${top}px, 0)`,
+        transform: `translate(${left}px, ${top}px)`,
         width,
         writingMode: "horizontal-tb",
     };
@@ -689,6 +689,7 @@ const MasonryItemSlot = React.memo(function MasonryItemSlotInner<T>({
     const element =
         renderedElement ??
         React.createElement<MasonryItemSlotProps>(MasonryItem);
+
     const defaultProps: MasonryItemSlotProps = {
         [MasonryDataAttributes.index]: index,
         ref: mergedRefs,
@@ -1102,28 +1103,41 @@ export function MasonryRoot<T>(
                 for (const entry of entries) {
                     if (entry.target === root) {
                         const nextWidth = root.clientWidth;
-                        if (nextWidth === lastWidthRef.current) {
-                            verifyRootOffset();
-                        } else {
+                        if (nextWidth !== lastWidthRef.current) {
                             lastWidthRef.current = nextWidth;
                             shouldMeasure = true;
                         }
                     } else if (entry.target === container) {
                         forceFullMeasureRef.current = true;
                         shouldMeasure = true;
-                    } else {
-                        verifyRootOffset();
                     }
                 }
+                verifyRootOffset();
                 if (shouldMeasure) {
                     isDirtyRef.current = true;
                     requestSyncFlush();
                 }
             });
 
+            const intersectionObserver = new IntersectionObserver(
+                verifyRootOffset,
+                {
+                    root: container,
+                }
+            );
+            intersectionObserver.observe(root);
             resizeObserver.observe(root);
-            if (container) {
-                resizeObserver.observe(container);
+            const siblingObserver = new MutationObserver(verifyRootOffset);
+            for (
+                let ancestor = root.parentElement;
+                ancestor;
+                ancestor = ancestor.parentElement
+            ) {
+                siblingObserver.observe(ancestor, { childList: true });
+                resizeObserver.observe(ancestor);
+                if (ancestor === container) {
+                    break;
+                }
             }
 
             const win = ownerWindow(root);
@@ -1132,6 +1146,8 @@ export function MasonryRoot<T>(
                     passive: true,
                 }),
                 addEventListener(win, "resize", requestFullFlush),
+                () => siblingObserver.disconnect(),
+                () => intersectionObserver.disconnect(),
                 () => resizeObserver.disconnect()
             );
         },
@@ -1161,10 +1177,7 @@ export function MasonryRoot<T>(
         [keys, currentOptions, itemHeight, rerender, requestDirtyFlush]
     );
 
-    const scrollTop = Math.max(
-        0,
-        dimensions.scrollY - dimensions.containerOffset
-    );
+    const scrollTop = dimensions.scrollY - dimensions.containerOffset;
     const { start: rangeStart, end: rangeEnd } = parseRange(
         scrollTop,
         windowHeight,
@@ -1191,7 +1204,9 @@ export function MasonryRoot<T>(
         );
     };
 
-    positioner.range(rangeStart, rangeEnd, push);
+    if (dimensions !== INITIAL_DIMENSIONS || !Number.isFinite(overscan)) {
+        positioner.range(rangeStart, rangeEnd, push);
+    }
 
     const defaultProps: MasonryItemSlotProps = {
         children: shouldShowFallback ? fallback : positionedChildren,

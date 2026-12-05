@@ -94,6 +94,11 @@ export function SummaryTrigger({
     openOnHover = true,
     ...props
 }: SummaryTriggerProps) {
+    let label = `Showing ${resultsSummary}`;
+    if (showSectionCount) {
+        label += `, ${sectionCount} group${sectionCount === 1 ? "" : "s"}`;
+    }
+
     return (
         <PopoverTrigger {...props} openOnHover={openOnHover}>
             <Grid2x2
@@ -101,14 +106,8 @@ export function SummaryTrigger({
                 className="inline-block size-3.5 shrink-0"
                 focusable="false"
             />
-            <span className="min-w-0 truncate">
-                &nbsp;Showing <TextMorph>{resultsSummary}</TextMorph>
-                {showSectionCount ? (
-                    <>
-                        , <TextMorph>{sectionCount}</TextMorph> group
-                        {sectionCount === 1 ? "" : "s"}
-                    </>
-                ) : null}
+            <span className="ms-1 min-w-0 truncate">
+                <TextMorph>{label}</TextMorph>
             </span>
         </PopoverTrigger>
     );
