@@ -104,6 +104,7 @@
         "remark-parse": "11.0.0",
         "remark-stringify": "11.0.0",
         "server-only": "0.0.1",
+        "shadcn": "4.24.1",
         "stan-js": "1.9.1",
         "stripe": "23.2.0",
         "swr": "2.5.1",
@@ -129,7 +130,6 @@
         "knip": "6.51.1",
         "mitata": "1.0.34",
         "prisma": "7.10.1",
-        "shadcn": "4.24.1",
         "tailwindcss": "4.3.5",
         "typescript": "7.0.2",
         "ultracite": "8.3.2"

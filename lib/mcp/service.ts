@@ -35,7 +35,7 @@ import type {
 } from "./protocol";
 import { MCP_NOTE_PREVIEW_MAX_LENGTH } from "./protocol";
 
-export type McpArtifact = z.infer<typeof McpArtifactSchema>;
+type McpArtifact = z.infer<typeof McpArtifactSchema>;
 
 type McpArtifactFields = Omit<
     z.infer<typeof McpArtifactSummarySchema>,
@@ -121,7 +121,7 @@ export function updateArtifact(
     );
 }
 
-export interface McpSetupPrompt {
+interface McpSetupPrompt {
     endpoint: string;
     prompt: string;
     token: string;
