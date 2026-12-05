@@ -966,10 +966,10 @@ export function SidePanelContent() {
             aria-hidden={!isOpen}
             aria-label={gt("Preview")}
             className={cn(
-                "group/side bg-background relative z-50 flex min-h-0 shrink-0 flex-col overflow-hidden border-s transition-[width,transform,opacity] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
-                "fixed inset-y-0 right-0 w-[calc(100%-3rem)] max-w-lg data-[state=collapsed]:translate-x-full",
+                "group/side bg-background z-50 flex min-h-0 shrink-0 flex-col overflow-hidden border-s transition-[width,translate,opacity] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+                "fixed inset-y-0 right-0 w-[calc(100%-3rem)] max-w-lg max-lg:data-[state=collapsed]:translate-x-full",
                 "lg:w-1/2 lg:max-w-full",
-                "lg:sticky lg:top-0 lg:right-auto lg:h-dvh lg:max-h-dvh lg:translate-x-0 lg:data-[state=collapsed]:w-0 lg:data-[state=collapsed]:border-transparent lg:data-[state=collapsed]:opacity-0"
+                "lg:sticky lg:top-0 lg:right-auto lg:h-dvh lg:max-h-dvh lg:data-[state=collapsed]:w-0 lg:data-[state=collapsed]:border-transparent lg:data-[state=collapsed]:opacity-0"
             )}
             data-side="right"
             data-slot="side"

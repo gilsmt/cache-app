@@ -180,7 +180,7 @@ export function ShortcutsDialogTrigger(
         <Dialog onOpenChange={setIsOpen} open={isOpen}>
             <DialogTrigger {...props} />
             <DialogPopup
-                className="w-[calc(100%-(--spacing(12)))] max-w-md rounded-none rounded-s-2xl border-s transition-[translate,opacity,box-shadow] ease-[cubic-bezier(0.32,0.72,0,1)] before:rounded-none before:rounded-s-[calc(var(--radius-2xl)-1px)] data-ending-style:translate-x-6 data-ending-style:translate-y-0 data-ending-style:shadow-transparent data-ending-style:ease-[cubic-bezier(0.32,0.72,0,1)] data-starting-style:translate-x-6 data-starting-style:translate-y-0 data-starting-style:shadow-transparent"
+                className="w-[calc(100%-(--spacing(12)))] max-w-md rounded-none rounded-s-2xl border-s transition-[translate,opacity] ease-[cubic-bezier(0.32,0.72,0,1)] before:rounded-none before:rounded-s-[calc(var(--radius-2xl)-1px)] data-ending-style:translate-x-6 data-ending-style:translate-y-0 data-ending-style:shadow-transparent data-ending-style:ease-[cubic-bezier(0.32,0.72,0,1)] data-starting-style:translate-x-6 data-starting-style:translate-y-0 data-starting-style:shadow-transparent"
                 viewportClassName="flex justify-end p-0"
             >
                 <DialogHeader className="p-5">
