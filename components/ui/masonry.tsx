@@ -930,18 +930,14 @@ export function MasonryRoot<T>(
             return;
         }
 
-        let anchor: ScrollAnchor | null = null;
-        if (
+        const relativeScrollTop = previous.scrollY - previous.containerOffset;
+        const anchor =
             isDirty &&
             scrollY === previous.scrollY &&
-            previous.containerWidth > 0
-        ) {
-            const relativeScrollTop =
-                previous.scrollY - previous.containerOffset;
-            if (relativeScrollTop > 0) {
-                anchor = captureScrollAnchor(positioner, relativeScrollTop);
-            }
-        }
+            previous.containerWidth > 0 &&
+            relativeScrollTop > 0
+                ? captureScrollAnchor(positioner, relativeScrollTop)
+                : null;
 
         let layoutDidChange = positioner.flush(pendingMap);
         isDirtyRef.current = false;
@@ -968,13 +964,11 @@ export function MasonryRoot<T>(
                 ? previous.containerOffset
                 : measureContainerOffset(root, scrollY, container);
 
-            let nextWindowHeight = previous.windowHeight;
-
-            if (!(isWidthOnlyChange && container)) {
-                nextWindowHeight = container
-                    ? container.clientHeight
-                    : ownerDocument(root).documentElement.clientHeight;
-            }
+            const nextWindowHeight =
+                isWidthOnlyChange && container
+                    ? previous.windowHeight
+                    : (container ?? ownerDocument(root).documentElement)
+                          .clientHeight;
 
             const nextOptions = buildOptions(nextContainerWidth);
             didRepack = positioner.setOptions(nextOptions);

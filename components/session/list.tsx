@@ -261,6 +261,7 @@ import {
     toValidUrl,
 } from "@/lib/common/url";
 import { getHostIcon } from "@/lib/integrations/resolver";
+import type { UrlHealthResult } from "@/lib/preview/health";
 import { getImagePreviewUrl } from "@/lib/preview/url";
 import type { AssistantResult } from "@/lib/session/ai/actions";
 import { getAgentViewPage, runAssistant } from "@/lib/session/ai/actions";
@@ -299,6 +300,7 @@ const VIEW_ATTACHMENT_TRIGGER_PREVIEW_LIMIT = 3;
 
 const LINK_CHECK_MAX_RETRIES = 5;
 const LINK_CHECK_RETRY_BACKOFF_BASE_MS = 3000;
+const LINK_CHECK_ESTIMATED_PER_MINUTE = 100;
 
 const EMPTY_PEEK_PLACEHOLDERS = [
     { aspect: "aspect-[3/4]", id: "library-empty-peek-0" },
@@ -417,6 +419,7 @@ const ALL_DOMAIN_FILTER = "__all_domains__";
 const UNSPECIFIC_LIBRARY_DOMAIN = "Other";
 const COLLECTION_NAME_MAX_LENGTH = 64;
 const COLLECTION_PREVIEW_THUMBNAIL_LIMIT = 5;
+const FEATURED_COLLECTION_COMMAND_LIMIT = 4;
 const SEARCH_HISTORY_LIMIT = 15;
 /**
  * Keep pasted search terms from using too much local storage or space in the
@@ -514,6 +517,13 @@ type PaletteSection = "search" | "advanced" | "ai-response";
 type EffectiveGroupByMode = GroupByMode | "canonical-url";
 
 type ComposerSortMode = Exclude<SortMode, "count-desc">;
+
+interface UnreachableProbeProgress {
+    checked: number;
+    isActive: boolean;
+    probeFailed: boolean;
+    total: number;
+}
 
 interface DecoratedSortableItem {
     domain: string;
@@ -1460,7 +1470,7 @@ function useUnreachableItemProbe({
     itemsRef: React.RefObject<ArtifactWithCollections[]>;
 }) {
     const timeout = useTimeout();
-    const [state, setState] = React.useState({
+    const [state, setState] = React.useState<UnreachableProbeProgress>({
         checked: 0,
         isActive: false,
         probeFailed: false,
@@ -1499,6 +1509,18 @@ function useUnreachableItemProbe({
                 });
             });
 
+        const recordProbeResults = (
+            batch: readonly { url: string }[],
+            results: readonly UrlHealthResult[]
+        ) => {
+            for (const { url } of batch) {
+                probedUrls.add(url);
+            }
+            setUnreachableUrls((previous) =>
+                mergeUnreachableProbeResults(previous, results)
+            );
+        };
+
         const run = async () => {
             let consecutiveFailures = 0;
 
@@ -1506,44 +1528,33 @@ function useUnreachableItemProbe({
                 const currentItems = itemsRef.current;
                 const { batch, checked, totalProbeable } =
                     getUnreachableProbeBatch(currentItems, probedUrls);
-
-                if (batch.length === 0) {
-                    setState({
-                        checked: totalProbeable,
-                        isActive: false,
-                        probeFailed: false,
-                        total: totalProbeable,
-                    });
-                    // Library may still be hydrating; keep waiting while empty.
-                    if (currentItems.length === 0) {
-                        await sleep(1000);
-                        continue;
-                    }
-                    return;
-                }
-
+                const hasBatch = batch.length > 0;
                 setState({
                     checked,
-                    isActive: true,
+                    isActive: hasBatch,
                     probeFailed: false,
                     total: totalProbeable,
                 });
 
-                const { result, thrownError } =
-                    await probeUnreachableBatch(batch);
+                // Library may still be hydrating; keep waiting while empty.
+                if (currentItems.length === 0) {
+                    await sleep(1000);
+                    continue;
+                }
+                if (!hasBatch) {
+                    return;
+                }
+
+                const result = await probeUnreachableBatch(
+                    batch.map(({ id }) => id)
+                );
 
                 if (versionRef.current !== version) {
                     return;
                 }
 
-                if (!result || result.status !== ACTION_STATUS.SUCCESS) {
-                    if (result) {
-                        log.error("Link reachability probe failed", {
-                            message: result.message,
-                        });
-                    } else {
-                        log.error("Link reachability probe threw", thrownError);
-                    }
+                if (result.status !== ACTION_STATUS.SUCCESS) {
+                    log.error(result.logMessage, result.logDetails);
                     consecutiveFailures += 1;
                     if (consecutiveFailures > LINK_CHECK_MAX_RETRIES) {
                         setState({
@@ -1559,33 +1570,12 @@ function useUnreachableItemProbe({
                 }
 
                 if (result.rateLimited) {
-                    setState({
-                        checked,
-                        isActive: true,
-                        probeFailed: false,
-                        total: totalProbeable,
-                    });
                     await sleep(Math.max(1000, result.retryAfterMs));
                     continue;
                 }
 
                 consecutiveFailures = 0;
-
-                for (const item of batch) {
-                    if (item.url !== null) {
-                        probedUrls.add(item.url);
-                    }
-                }
-
-                setUnreachableUrls((previous) => {
-                    const next = new Set(previous);
-                    for (const entry of result.results) {
-                        if (entry.status === "unreachable") {
-                            next.add(entry.url);
-                        }
-                    }
-                    return next;
-                });
+                recordProbeResults(batch, result.results);
             }
         };
 
@@ -1603,6 +1593,80 @@ function useUnreachableItemProbe({
     }, [isEnabled, itemsRef, timeout]);
 
     return { ...state, unreachableUrls };
+}
+
+function mergeUnreachableProbeResults(
+    previous: ReadonlySet<string>,
+    results: readonly UrlHealthResult[]
+): ReadonlySet<string> {
+    let next: Set<string> | undefined;
+    for (const { status, url } of results) {
+        if (status !== "unreachable" || previous.has(url)) {
+            continue;
+        }
+        next ??= new Set(previous);
+        next.add(url);
+    }
+    return next ?? previous;
+}
+
+function getUnreachableProbeBatch(
+    currentItems: ArtifactWithCollections[],
+    probedUrls: ReadonlySet<string>
+) {
+    const batch: { id: string; url: string }[] = [];
+    let checked = 0;
+    let totalProbeable = 0;
+    for (const item of currentItems) {
+        const { id, url } = item;
+        if (url === null || !canCheckArtifactLink(item)) {
+            continue;
+        }
+        totalProbeable += 1;
+        if (probedUrls.has(url)) {
+            checked += 1;
+            continue;
+        }
+        if (batch.length < ARTIFACT_LINK_CHECK_BATCH_MAX) {
+            batch.push({ id, url });
+        }
+    }
+
+    return { batch, checked, totalProbeable };
+}
+
+function getProbeRetryDelayMs(consecutiveFailures: number): number {
+    return LINK_CHECK_RETRY_BACKOFF_BASE_MS * 2 ** (consecutiveFailures - 1);
+}
+
+async function probeUnreachableBatch(itemIds: string[]): Promise<
+    | Extract<
+          CheckArtifactLinkReachabilityResult,
+          { status: typeof ACTION_STATUS.SUCCESS }
+      >
+    | {
+          logDetails: unknown;
+          logMessage: string;
+          status: typeof ACTION_STATUS.ERROR;
+      }
+> {
+    try {
+        const result = await checkArtifactLinkReachability({ itemIds });
+        if (result.status === ACTION_STATUS.SUCCESS) {
+            return result;
+        }
+        return {
+            logDetails: { message: result.message },
+            logMessage: "Link reachability probe failed",
+            status: ACTION_STATUS.ERROR,
+        };
+    } catch (thrownError) {
+        return {
+            logDetails: thrownError,
+            logMessage: "Link reachability probe threw",
+            status: ACTION_STATUS.ERROR,
+        };
+    }
 }
 
 function useDuplicateRemoval({
@@ -1954,50 +2018,6 @@ function buildRemovableDuplicateItemIds({
     return collectExcessArtifactLinkIds(allItems).filter((id) =>
         filteredItemIdSet.has(id)
     );
-}
-
-function getUnreachableProbeBatch(
-    currentItems: ArtifactWithCollections[],
-    probedUrls: ReadonlySet<string>
-) {
-    const candidates: ArtifactWithCollections[] = [];
-    let totalProbeable = 0;
-    for (const item of currentItems) {
-        if (!canCheckArtifactLink(item)) {
-            continue;
-        }
-        totalProbeable += 1;
-        if (item.url === null || probedUrls.has(item.url)) {
-            continue;
-        }
-        candidates.push(item);
-    }
-
-    return {
-        batch: candidates.slice(0, ARTIFACT_LINK_CHECK_BATCH_MAX),
-        checked: totalProbeable - candidates.length,
-        totalProbeable,
-    };
-}
-
-function getProbeRetryDelayMs(consecutiveFailures: number): number {
-    return LINK_CHECK_RETRY_BACKOFF_BASE_MS * 2 ** (consecutiveFailures - 1);
-}
-
-async function probeUnreachableBatch(
-    batch: ArtifactWithCollections[]
-): Promise<{
-    result: CheckArtifactLinkReachabilityResult | null;
-    thrownError: unknown;
-}> {
-    try {
-        const result = await checkArtifactLinkReachability({
-            itemIds: batch.map((item) => item.id),
-        });
-        return { result, thrownError: null };
-    } catch (thrownError) {
-        return { result: null, thrownError };
-    }
 }
 
 function buildResultsCollectionName(searchTerms: string[]): string {
@@ -2650,7 +2670,7 @@ function collectionMembershipFilterLabel(
     return "All items";
 }
 
-function collectionItemCountLabel(count: number): string {
+function itemCountLabel(count: number): string {
     return `${count} item${count === 1 ? "" : "s"}`;
 }
 
@@ -2658,7 +2678,7 @@ function buildCollectionCommandDescription(
     collection: LibraryCollectionSummary,
     isActive: boolean
 ): string {
-    const details = [collectionItemCountLabel(collection.itemCount)];
+    const details = [itemCountLabel(collection.itemCount)];
     if (collection.hosts.length > 0) {
         details.push(collection.hosts.map(getHostLabel).join(", "));
     }
@@ -3175,6 +3195,7 @@ function buildComposerCommandGroups({
 
     if (paletteSection === "search") {
         return buildSearchCommands({
+            applyAndStay,
             clearLibraryPalette,
             collectionPreviewThumbnailUrlsById,
             collections,
@@ -3192,7 +3213,6 @@ function buildComposerCommandGroups({
             selectedCollectionIds,
             setIsComposerOpen,
             setLastVisitedFilterEnabled,
-            setQuery,
             setSearchTerms,
         });
     }
@@ -3374,6 +3394,7 @@ function buildComposerCommandGroups({
 }
 
 function buildSearchCommands({
+    applyAndStay,
     collections,
     collectionPreviewThumbnailUrlsById,
     clearLibraryPalette,
@@ -3391,9 +3412,9 @@ function buildSearchCommands({
     searchTerms,
     setIsComposerOpen,
     setLastVisitedFilterEnabled,
-    setQuery,
     setSearchTerms,
 }: {
+    applyAndStay: (fn: () => void) => () => void;
     collections: LibraryCollectionSummary[];
     collectionPreviewThumbnailUrlsById: Map<string, string[]>;
     clearLibraryPalette: () => void;
@@ -3411,7 +3432,6 @@ function buildSearchCommands({
     selectedCollectionIds: string[];
     setIsComposerOpen: (value: boolean) => void;
     setLastVisitedFilterEnabled: (value: boolean) => void;
-    setQuery: (value: string) => void;
     setSearchTerms: (value: string[] | ((value: string[]) => string[])) => void;
 }): ComposerCommandGroup[] {
     const groups: ComposerCommandGroup[] = [];
@@ -3419,17 +3439,6 @@ function buildSearchCommands({
         (term) => term.toLowerCase() === draft.toLowerCase()
     );
     const isDefaultState = draft.length === 0 && !hasAnyRefinements;
-    const showCollectionsGroup =
-        collections.length > 0 &&
-        (draft.length > 0 ||
-            selectedCollectionIds.length > 0 ||
-            isDefaultState);
-
-    const applyCollectionFilter = (fn: () => void) => () => {
-        fn();
-        setQuery("");
-        setIsComposerOpen(true);
-    };
 
     if (draft) {
         const shouldDefaultToAssistant = isMultiWordQuery(draft);
@@ -3440,13 +3449,11 @@ function buildSearchCommands({
             disabled: draftAlreadyIncluded,
             isActive: draftAlreadyIncluded,
             label: `Search "${draft}"`,
-            onSelect: () => {
+            onSelect: applyAndStay(() =>
                 setSearchTerms((current) =>
                     appendUniqueSearchTerm(current, draft)
-                );
-                setQuery("");
-                setIsComposerOpen(true);
-            },
+                )
+            ),
             shortcut: shouldDefaultToAssistant ? undefined : "Enter",
             value: `search ${draft}`,
         };
@@ -3490,59 +3497,37 @@ function buildSearchCommands({
         });
     }
 
-    if (showCollectionsGroup) {
-        if (isDefaultState) {
-            const collectionItems: ComposerCommand[] = [];
-            for (const collection of collections) {
-                if (collectionItems.length >= 4) {
-                    break;
-                }
-                const thumbnails =
-                    collectionPreviewThumbnailUrlsById.get(collection.id) ?? [];
-                if (thumbnails.length === 0) {
-                    continue;
-                }
-                collectionItems.push({
-                    children: (
-                        <div className="flex aspect-4/3 size-full flex-1 flex-col">
-                            {thumbnails.length > 0 && (
-                                <ComposerCollectionCommandThumbnail
-                                    urls={thumbnails}
-                                />
-                            )}
-                            <span className="truncate p-1 font-medium">
-                                {collection.name}
-                            </span>
-                        </div>
-                    ),
-                    isActive: selectedCollectionIds.includes(collection.id),
-                    label: collection.name,
-                    onSelect: applyCollectionFilter(() =>
-                        onToggleCollectionSelection(collection.id)
-                    ),
-                    value: `filter collection ${collection.id}`,
-                });
-            }
-
-            if (collectionItems.length > 0) {
-                groups.push({
-                    items: collectionItems,
-                    label: "Collections",
-                    layout: "horizontal",
-                });
-            }
-        } else {
+    if (isDefaultState) {
+        const collectionItems = buildFeaturedCollectionCommands({
+            collections,
+            collectionPreviewThumbnailUrlsById,
+            onToggleCollectionSelection,
+            selectedCollectionIds,
+            wrapOnSelect: applyAndStay,
+        });
+        if (collectionItems.length > 0) {
             groups.push({
-                items: buildCollectionCommands({
-                    collections,
-                    onClearCollectionFilters,
-                    onToggleCollectionSelection,
-                    selectedCollectionIds,
-                    wrapOnSelect: applyCollectionFilter,
-                }),
+                items: collectionItems,
                 label: "Collections",
+                layout: "horizontal",
             });
         }
+    }
+    if (
+        !isDefaultState &&
+        collections.length > 0 &&
+        (draft.length > 0 || selectedCollectionIds.length > 0)
+    ) {
+        groups.push({
+            items: buildCollectionCommands({
+                collections,
+                onClearCollectionFilters,
+                onToggleCollectionSelection,
+                selectedCollectionIds,
+                wrapOnSelect: applyAndStay,
+            }),
+            label: "Collections",
+        });
     }
 
     const shouldShowLastVisited =
@@ -3572,7 +3557,7 @@ function buildSearchCommands({
                                   </div>
                               ),
                               label: "Pick up where you left off",
-                              onSelect: applyCollectionFilter(() =>
+                              onSelect: applyAndStay(() =>
                                   setLastVisitedFilterEnabled(true)
                               ),
                               value: "filter last visited",
@@ -3587,13 +3572,11 @@ function buildSearchCommands({
                         </div>
                     ),
                     label: term,
-                    onSelect: () => {
+                    onSelect: applyAndStay(() =>
                         setSearchTerms((current) =>
                             appendUniqueSearchTerm(current, term)
-                        );
-                        setQuery("");
-                        setIsComposerOpen(true);
-                    },
+                        )
+                    ),
                     value: `search history ${term}`,
                 })),
                 ...(availableHistory.length > 0
@@ -3631,6 +3614,44 @@ function buildSearchCommands({
     }
 
     return groups;
+}
+
+function buildFeaturedCollectionCommands({
+    collections,
+    collectionPreviewThumbnailUrlsById,
+    onToggleCollectionSelection,
+    selectedCollectionIds,
+    wrapOnSelect,
+}: {
+    collections: LibraryCollectionSummary[];
+    collectionPreviewThumbnailUrlsById: Map<string, string[]>;
+    onToggleCollectionSelection: (id: string) => void;
+    selectedCollectionIds: string[];
+    wrapOnSelect: (fn: () => void) => () => void;
+}): ComposerCommand[] {
+    const items: ComposerCommand[] = [];
+    for (const { id, name } of collections) {
+        const thumbnails = collectionPreviewThumbnailUrlsById.get(id);
+        if (!thumbnails?.length) {
+            continue;
+        }
+        items.push({
+            children: (
+                <div className="flex aspect-4/3 size-full flex-1 flex-col">
+                    <ComposerCollectionCommandThumbnail urls={thumbnails} />
+                    <span className="truncate p-1 font-medium">{name}</span>
+                </div>
+            ),
+            isActive: selectedCollectionIds.includes(id),
+            label: name,
+            onSelect: wrapOnSelect(() => onToggleCollectionSelection(id)),
+            value: `filter collection ${id}`,
+        });
+        if (items.length >= FEATURED_COLLECTION_COMMAND_LIMIT) {
+            break;
+        }
+    }
+    return items;
 }
 
 function buildAssistantCommands({
@@ -3811,6 +3832,52 @@ function buildComposerStackEntries({
     }
 
     return entries;
+}
+
+function formatLibraryResultsSummary({
+    filteredItemCount,
+    isPreviewOnly,
+    linkProbe,
+    totalItemCount,
+    visibleItemCount,
+}: {
+    filteredItemCount: number;
+    isPreviewOnly: boolean;
+    linkProbe: UnreachableProbeProgress | undefined;
+    totalItemCount: number;
+    visibleItemCount: number;
+}): string {
+    const showsAllVisibleItems = filteredItemCount === visibleItemCount;
+    let summary = showsAllVisibleItems
+        ? itemCountLabel(totalItemCount)
+        : `${filteredItemCount} of ${totalItemCount} items`;
+    if (isPreviewOnly) {
+        summary = showsAllVisibleItems
+            ? `${itemCountLabel(visibleItemCount)} of ${totalItemCount}`
+            : `${filteredItemCount} result${filteredItemCount === 1 ? "" : "s"} from ${visibleItemCount} visible`;
+    }
+
+    if (!linkProbe || (linkProbe.total <= 0 && !linkProbe.probeFailed)) {
+        return summary;
+    }
+
+    const { checked, isActive, probeFailed, total } = linkProbe;
+    let progress = `Checked ${checked} link${checked === 1 ? "" : "s"}`;
+    if (isActive) {
+        progress = `Checking links ${checked}/${total}`;
+    }
+    if (probeFailed) {
+        progress = "Couldn't check links right now";
+    }
+
+    const remaining = total - checked;
+    if (isActive && remaining > 0) {
+        const minutesLeft = Math.ceil(
+            remaining / LINK_CHECK_ESTIMATED_PER_MINUTE
+        );
+        return `${summary} · ${progress} · ~${minutesLeft} min left`;
+    }
+    return `${summary} · ${progress}`;
 }
 
 interface ItemsListProps extends React.PropsWithChildren {
@@ -4386,36 +4453,13 @@ export function ItemsList({
 
     const isPreviewOnly = !hasAccess && lockedItemCount > 0;
 
-    let resultsSummary = `${filteredItems.length} of ${totalItemCount} items`;
-    if (filteredItems.length === items.length) {
-        resultsSummary = `${totalItemCount} item${totalItemCount === 1 ? "" : "s"}`;
-    }
-    if (isPreviewOnly) {
-        resultsSummary =
-            filteredItems.length === items.length
-                ? `${items.length} item${items.length === 1 ? "" : "s"} of ${totalItemCount}`
-                : `${filteredItems.length} result${filteredItems.length === 1 ? "" : "s"} from ${items.length} visible`;
-    }
-
-    if (
-        unreachableFilterEnabled &&
-        (unreachableProbe.total > 0 || unreachableProbe.probeFailed)
-    ) {
-        const remaining = unreachableProbe.total - unreachableProbe.checked;
-        let progressLabel: string;
-        if (unreachableProbe.probeFailed) {
-            progressLabel = "Couldn't check links right now";
-        } else if (unreachableProbe.isActive) {
-            progressLabel = `Checking links ${unreachableProbe.checked}/${unreachableProbe.total}`;
-        } else {
-            progressLabel = `Checked ${unreachableProbe.checked} link${unreachableProbe.checked === 1 ? "" : "s"}`;
-        }
-        if (unreachableProbe.isActive && remaining > 0) {
-            const minutesLeft = Math.max(1, Math.ceil(remaining / 100));
-            progressLabel = `${progressLabel} · ~${minutesLeft} min left`;
-        }
-        resultsSummary = `${resultsSummary} · ${progressLabel}`;
-    }
+    const resultsSummary = formatLibraryResultsSummary({
+        filteredItemCount: filteredItems.length,
+        isPreviewOnly,
+        linkProbe: unreachableFilterEnabled ? unreachableProbe : undefined,
+        totalItemCount,
+        visibleItemCount: items.length,
+    });
 
     const resolvedAgentViewItems = resolveAgentViewDisplayItems(
         items,
