@@ -598,102 +598,88 @@ export async function startThreadTurn(
             await tx.chatEvent.deleteMany({
                 where: { chatId: thread.id, id: orphaned.id },
             });
+            messages.pop();
         }
 
-        const saved = orphaned
-            ? messages.filter((message) => message.id !== orphaned.id)
-            : messages;
-        const retriedIndex = saved.findIndex(
+        const retriedIndex = messages.findIndex(
             (message) => message.id === args.message.id
         );
-        if (retriedIndex !== -1) {
-            const retried = saved[retriedIndex];
-            if (retried.role !== ChatEventRole.user) {
-                throw new ThreadError({
-                    code: "invalid_input",
-                    message: "This message has already been answered.",
-                    operation: "startThreadTurn",
-                    threadId: thread.id,
-                });
-            }
-            if (
-                retried.content !== args.message.content ||
-                retried.attachments.length !==
-                    args.message.attachments.length ||
-                retried.attachments.some((attachment, index) => {
-                    const incoming = args.message.attachments[index];
-                    return (
-                        attachment.filename !== incoming.filename ||
-                        attachment.mediaType !== incoming.mediaType ||
-                        attachment.url !== incoming.url
-                    );
-                })
-            ) {
-                throw new ThreadError({
-                    code: "invalid_input",
-                    message:
-                        "This message differs from the saved version. Send it as a new message.",
-                    operation: "startThreadTurn",
-                    threadId: thread.id,
-                });
-            }
-            if (retriedIndex !== saved.length - 1) {
-                const assistantMessage = saved[retriedIndex + 1];
-                if (assistantMessage?.role !== ChatEventRole.assistant) {
-                    throw new ThreadError({
-                        code: "invalid_input",
-                        message: "This message has already been answered.",
-                        operation: "startThreadTurn",
-                        threadId: thread.id,
-                    });
-                }
-                await tx.chat.update({
-                    data: {
-                        pendingExpiresAt: null,
-                        pendingMessageId: null,
-                    },
-                    where: { id: thread.id, userId: args.userId },
-                });
-                return {
-                    assistantMessage,
-                    status: "completed",
-                    threadId: thread.id,
-                };
-            }
+        if (retriedIndex === -1) {
+            const { attachments, content, id } = args.message;
+            await tx.chatEvent.create({
+                data: {
+                    attachments,
+                    chatId: thread.id,
+                    content,
+                    id,
+                    role: ChatEventRole.user,
+                },
+            });
+            messages.push({
+                attachments,
+                content,
+                createdAt: now,
+                id,
+                role: ChatEventRole.user,
+            });
+            return { messages, status: "started", threadId: thread.id };
+        }
+
+        const retried = messages[retriedIndex];
+        if (retried.role !== ChatEventRole.user) {
+            throw new ThreadError({
+                code: "invalid_input",
+                message: "This message has already been answered.",
+                operation: "startThreadTurn",
+                threadId: thread.id,
+            });
+        }
+
+        if (
+            retried.content !== args.message.content ||
+            retried.attachments.length !== args.message.attachments.length ||
+            retried.attachments.some((attachment, index) => {
+                const incoming = args.message.attachments[index];
+                return (
+                    attachment.filename !== incoming.filename ||
+                    attachment.mediaType !== incoming.mediaType ||
+                    attachment.url !== incoming.url
+                );
+            })
+        ) {
+            throw new ThreadError({
+                code: "invalid_input",
+                message:
+                    "This message differs from the saved version. Send it as a new message.",
+                operation: "startThreadTurn",
+                threadId: thread.id,
+            });
+        }
+
+        if (retriedIndex === messages.length - 1) {
             // Idempotent retry: the turn is already saved (e.g. after a
             // mid-stream failure released the claim). Reuse the trailing
             // user row instead of creating a duplicate.
-            return {
-                messages: saved.slice(0, retriedIndex + 1),
-                status: "started",
-                threadId: thread.id,
-            };
+            return { messages, status: "started", threadId: thread.id };
         }
 
-        await tx.chatEvent.create({
+        const assistantMessage = messages[retriedIndex + 1];
+        if (assistantMessage?.role !== ChatEventRole.assistant) {
+            throw new ThreadError({
+                code: "invalid_input",
+                message: "This message has already been answered.",
+                operation: "startThreadTurn",
+                threadId: thread.id,
+            });
+        }
+        await tx.chat.update({
             data: {
-                attachments: args.message.attachments,
-                chatId: thread.id,
-                content: args.message.content,
-                id: args.message.id,
-                role: ChatEventRole.user,
+                pendingExpiresAt: null,
+                pendingMessageId: null,
             },
+            where: { id: thread.id, userId: args.userId },
         });
-
-        return {
-            messages: [
-                ...saved,
-                {
-                    attachments: args.message.attachments,
-                    content: args.message.content,
-                    createdAt: now,
-                    id: args.message.id,
-                    role: ChatEventRole.user,
-                },
-            ],
-            status: "started",
-            threadId: thread.id,
-        };
+        return { assistantMessage, status: "completed", threadId: thread.id };
     });
 }
 

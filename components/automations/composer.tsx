@@ -272,6 +272,32 @@ function getMonthDayOption(monthDay: number) {
     );
 }
 
+function buildAutomationInput(
+    formState: AutomationFormState,
+    automation: AutomationComposerAutomation | undefined
+): Parameters<typeof createAutomation>[0] {
+    const collectionId = formState.collection.id;
+    const isAllLibraryPayload = collectionId === ALL_LIBRARY_COLLECTION_ID;
+    const cadence = formState.cadence.value;
+
+    return {
+        collectionId: isAllLibraryPayload ? null : collectionId,
+        payloadScope: isAllLibraryPayload ? "all_library_items" : "collection",
+        prompt: formState.prompt,
+        schedule: {
+            cadence,
+            monthDay: cadence === "monthly" ? formState.monthDay : null,
+            timeOfDayMinutes: parseTimeOfDayMinutes(formState.timeValue),
+            timezone:
+                automation?.timezone ??
+                Intl.DateTimeFormat().resolvedOptions().timeZone,
+            weekDay: cadence === "weekly" ? formState.weekDay : null,
+        },
+        templateKey: automation?.id ? undefined : automation?.templateKey,
+        title: formState.title,
+    };
+}
+
 type AutomationComposerDialogProps = {
     automation?: AutomationComposerAutomation;
     children?: React.ReactNode;
@@ -423,46 +449,8 @@ export function AutomationComposerDialog({
 
             startTransition(async () => {
                 try {
-                    const isAllLibraryPayload =
-                        formState.collection.id === ALL_LIBRARY_COLLECTION_ID;
-
-                    const payloadScope: AutomationPayloadScope =
-                        isAllLibraryPayload
-                            ? "all_library_items"
-                            : "collection";
-
-                    const timezone =
-                        automation === undefined
-                            ? Intl.DateTimeFormat().resolvedOptions().timeZone
-                            : automation.timezone;
                     const automationId = automation?.id;
-
-                    const input = {
-                        collectionId: isAllLibraryPayload
-                            ? null
-                            : formState.collection.id,
-                        payloadScope,
-                        prompt: formState.prompt,
-                        schedule: {
-                            cadence: formState.cadence.value,
-                            monthDay:
-                                formState.cadence.value === "monthly"
-                                    ? formState.monthDay
-                                    : null,
-                            timeOfDayMinutes: parseTimeOfDayMinutes(
-                                formState.timeValue
-                            ),
-                            timezone,
-                            weekDay:
-                                formState.cadence.value === "weekly"
-                                    ? formState.weekDay
-                                    : null,
-                        },
-                        templateKey: automationId
-                            ? undefined
-                            : automation?.templateKey,
-                        title: formState.title,
-                    };
+                    const input = buildAutomationInput(formState, automation);
 
                     const result = automationId
                         ? await updateAutomation({
@@ -472,10 +460,7 @@ export function AutomationComposerDialog({
                         : await createAutomation(input);
 
                     if (result.status !== "SUCCESS") {
-                        setFormState((currentState) => ({
-                            ...currentState,
-                            errorMessage: result.message,
-                        }));
+                        updateFormState({ errorMessage: result.message });
                         return;
                     }
 
@@ -486,10 +471,9 @@ export function AutomationComposerDialog({
                         });
 
                         if (resumeResult.status !== "SUCCESS") {
-                            setFormState((currentState) => ({
-                                ...currentState,
+                            updateFormState({
                                 errorMessage: resumeResult.message,
-                            }));
+                            });
 
                             return;
                         }
@@ -501,11 +485,10 @@ export function AutomationComposerDialog({
                     router.refresh();
                 } catch (error) {
                     log.error("Automation submit action failed", error);
-                    setFormState((currentState) => ({
-                        ...currentState,
+                    updateFormState({
                         errorMessage:
                             "We couldn't save this automation. Please try again.",
-                    }));
+                    });
                 } finally {
                     submissionPendingRef.current = false;
                 }
