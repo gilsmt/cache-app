@@ -16,8 +16,8 @@
         "rules": {
             "complexity": {
                 "noExcessiveCognitiveComplexity": {
-                    "level": "warn",
-                    "options": { "maxAllowedComplexity": 45 }
+                    "level": "error",
+                    "options": { "maxAllowedComplexity": 30 }
                 }
             },
             "performance": {
@@ -26,7 +26,6 @@
             },
             "suspicious": {
                 "noBitwiseOperators": "off",
-                "noConsole": "error",
                 "noUnnecessaryConditions": "off",
                 "useBaseline": "off"
             },
@@ -35,15 +34,5 @@
                 "useNamedCaptureGroup": "off"
             }
         }
-    },
-    "overrides": [
-        {
-            "includes": [
-                "lib/common/logs/console/**",
-                "components/ui/console-banner.tsx",
-                "scripts/**"
-            ],
-            "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
-        }
-    ]
+    }
 }
