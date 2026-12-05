@@ -107,6 +107,14 @@ interface ImageDimensionMeta {
     propertyWidth?: string;
 }
 
+interface OpenGraphVideoMetadata {
+    height?: string;
+    secureUrls: Array<string | undefined>;
+    types: Array<string | undefined>;
+    urls: Array<string | undefined>;
+    width?: string;
+}
+
 function accumulateImageDimensions(
     state: ImageDimensionMeta,
     name: string | undefined,
@@ -130,6 +138,49 @@ function normalizeMetadataText(value: string | undefined): string {
     return value ? normalizeWhitespace(value) : "";
 }
 
+function accumulateVideoMetadata(
+    byProperty: OpenGraphVideoMetadata,
+    byName: OpenGraphVideoMetadata,
+    name: string | undefined,
+    property: string | undefined,
+    content: string | undefined
+): void {
+    switch (true) {
+        case property === "og:video":
+            byProperty.urls.push(content);
+            return;
+        case name === "og:video":
+            byName.urls.push(content);
+            return;
+        case property === "og:video:type":
+            byProperty.types.push(content);
+            return;
+        case name === "og:video:type":
+            byName.types.push(content);
+            return;
+        case property === "og:video:secure_url":
+            byProperty.secureUrls.push(content);
+            return;
+        case name === "og:video:secure_url":
+            byName.secureUrls.push(content);
+            return;
+        case property === "og:video:width":
+            byProperty.width ??= content;
+            return;
+        case name === "og:video:width":
+            byName.width ??= content;
+            return;
+        case property === "og:video:height":
+            byProperty.height ??= content;
+            return;
+        case name === "og:video:height":
+            byName.height ??= content;
+            return;
+        default:
+            return;
+    }
+}
+
 function extractPreviewMetadataWithParser(
     html: string,
     base: URL
@@ -150,16 +201,16 @@ function extractPreviewMetadataWithParser(
     let descriptionByNameCapital: string | undefined;
     let descriptionByOg: string | undefined;
 
-    const propertyOgVideos: Array<string | undefined> = [];
-    const nameOgVideos: Array<string | undefined> = [];
-    const propertyOgVideoTypes: Array<string | undefined> = [];
-    const nameOgVideoTypes: Array<string | undefined> = [];
-    const propertyOgVideoSecureUrls: Array<string | undefined> = [];
-    const nameOgVideoSecureUrls: Array<string | undefined> = [];
-    let propertyOgVideoWidth: string | undefined;
-    let nameOgVideoWidth: string | undefined;
-    let propertyOgVideoHeight: string | undefined;
-    let nameOgVideoHeight: string | undefined;
+    const videoByProperty: OpenGraphVideoMetadata = {
+        secureUrls: [],
+        types: [],
+        urls: [],
+    };
+    const videoByName: OpenGraphVideoMetadata = {
+        secureUrls: [],
+        types: [],
+        urls: [],
+    };
     const imageDimensions: ImageDimensionMeta = {};
 
     const faviconIconUrls: string[] = [];
@@ -181,54 +232,50 @@ function extractPreviewMetadataWithParser(
             propertyOgImages.length,
             nameOgImages.length
         );
-        if (property === "og:image") {
-            hasPropertyOgImageTag = true;
-            if (content) {
-                const resolved = resolveUrl(content, base, {
-                    decodeEntities: false,
-                });
-                if (resolved) {
-                    propertyOgImages.push(resolved);
-                }
+        const isPropertyImage = property === "og:image";
+        if (isPropertyImage || (name === "og:image" && content)) {
+            hasPropertyOgImageTag ||= isPropertyImage;
+            if (!content) {
+                return;
             }
-        } else if (name === "og:image" && content) {
             const resolved = resolveUrl(content, base, {
                 decodeEntities: false,
             });
             if (resolved) {
-                nameOgImages.push(resolved);
+                const images = isPropertyImage
+                    ? propertyOgImages
+                    : nameOgImages;
+                images.push(resolved);
             }
-        } else if (property === "og:title") {
-            propertyOgTitle ??= content;
-        } else if (name === "og:title") {
-            nameOgTitle ??= content;
-        } else if (name === "description") {
-            descriptionByName ??= content;
-        } else if (name === "Description") {
-            descriptionByNameCapital ??= content;
-        } else if (property === "og:description") {
-            descriptionByOg ??= content;
-        } else if (property === "og:video") {
-            propertyOgVideos.push(content);
-        } else if (name === "og:video") {
-            nameOgVideos.push(content);
-        } else if (property === "og:video:type") {
-            propertyOgVideoTypes.push(content);
-        } else if (name === "og:video:type") {
-            nameOgVideoTypes.push(content);
-        } else if (property === "og:video:secure_url") {
-            propertyOgVideoSecureUrls.push(content);
-        } else if (name === "og:video:secure_url") {
-            nameOgVideoSecureUrls.push(content);
-        } else if (property === "og:video:width") {
-            propertyOgVideoWidth ??= content;
-        } else if (name === "og:video:width") {
-            nameOgVideoWidth ??= content;
-        } else if (property === "og:video:height") {
-            propertyOgVideoHeight ??= content;
-        } else if (name === "og:video:height") {
-            nameOgVideoHeight ??= content;
+            return;
         }
+        if (property === "og:title") {
+            propertyOgTitle ??= content;
+            return;
+        }
+        if (name === "og:title") {
+            nameOgTitle ??= content;
+            return;
+        }
+        if (name === "description") {
+            descriptionByName ??= content;
+            return;
+        }
+        if (name === "Description") {
+            descriptionByNameCapital ??= content;
+            return;
+        }
+        if (property === "og:description") {
+            descriptionByOg ??= content;
+            return;
+        }
+        accumulateVideoMetadata(
+            videoByProperty,
+            videoByName,
+            name,
+            property,
+            content
+        );
     };
 
     const handleLinkTag = (attrs: Record<string, string>) => {
@@ -344,17 +391,19 @@ function extractPreviewMetadataWithParser(
     }
 
     const videoUrls =
-        propertyOgVideos.length > 0 ? propertyOgVideos : nameOgVideos;
+        videoByProperty.urls.length > 0
+            ? videoByProperty.urls
+            : videoByName.urls;
     const videoTypes =
-        propertyOgVideoTypes.length > 0
-            ? propertyOgVideoTypes
-            : nameOgVideoTypes;
+        videoByProperty.types.length > 0
+            ? videoByProperty.types
+            : videoByName.types;
     const videoSecureUrls =
-        propertyOgVideoSecureUrls.length > 0
-            ? propertyOgVideoSecureUrls
-            : nameOgVideoSecureUrls;
-    const width = propertyOgVideoWidth || nameOgVideoWidth;
-    const height = propertyOgVideoHeight || nameOgVideoHeight;
+        videoByProperty.secureUrls.length > 0
+            ? videoByProperty.secureUrls
+            : videoByName.secureUrls;
+    const width = videoByProperty.width || videoByName.width;
+    const height = videoByProperty.height || videoByName.height;
     const videos: PreviewVideoMeta[] = [];
     for (let index = 0; index < videoUrls.length; index += 1) {
         const video = {
