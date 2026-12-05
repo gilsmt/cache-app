@@ -1,5 +1,6 @@
 import "server-only";
 
+import type Stripe from "stripe";
 import { serverEnv } from "@/env/server";
 import { withStripe } from "@/lib/billing/client";
 import type { PriceType } from "@/lib/billing/types";
@@ -8,7 +9,7 @@ import type { Prisma } from "@/prisma/client/client";
 import {
     ACTIVE_SUBSCRIPTION_STATUSES,
     isActiveSubscriptionStatus,
-    TERMINAL_SUBSCRIPTION_STATUSES,
+    isTerminalSubscriptionStatus,
 } from "./subscription-status";
 
 export async function getUserActiveSubscriptionStatus(
@@ -97,9 +98,7 @@ export async function closeUserBilling(userId: string): Promise<void> {
         }
         if (
             record.stripeSubscriptionId &&
-            !TERMINAL_SUBSCRIPTION_STATUSES.some(
-                (status) => status === record.status
-            )
+            !isTerminalSubscriptionStatus(record.status)
         ) {
             subscriptions.add(record.stripeSubscriptionId);
         }
@@ -109,27 +108,7 @@ export async function closeUserBilling(userId: string): Promise<void> {
     }
     await withStripe(async (stripe) => {
         for (const customer of customers) {
-            for await (const session of stripe.checkout.sessions.list({
-                customer,
-                status: "open",
-                limit: 100,
-            })) {
-                if (
-                    session.mode === "subscription" &&
-                    session.client_reference_id === userId
-                ) {
-                    try {
-                        await stripe.checkout.sessions.expire(session.id);
-                    } catch (error) {
-                        const current = await stripe.checkout.sessions.retrieve(
-                            session.id
-                        );
-                        if (current.status === "open") {
-                            throw error;
-                        }
-                    }
-                }
-            }
+            await expireUserCheckoutSessions(stripe, customer, userId);
             for await (const subscription of stripe.subscriptions.list({
                 customer,
                 status: "all",
@@ -137,9 +116,7 @@ export async function closeUserBilling(userId: string): Promise<void> {
             })) {
                 if (
                     subscription.metadata.referenceId === userId &&
-                    !TERMINAL_SUBSCRIPTION_STATUSES.some(
-                        (status) => status === subscription.status
-                    )
+                    !isTerminalSubscriptionStatus(subscription.status)
                 ) {
                     subscriptions.add(subscription.id);
                 }
@@ -147,13 +124,37 @@ export async function closeUserBilling(userId: string): Promise<void> {
         }
         for (const id of subscriptions) {
             const subscription = await stripe.subscriptions.retrieve(id);
-            if (
-                !TERMINAL_SUBSCRIPTION_STATUSES.some(
-                    (status) => status === subscription.status
-                )
-            ) {
+            if (!isTerminalSubscriptionStatus(subscription.status)) {
                 await stripe.subscriptions.cancel(id);
             }
         }
     });
+}
+
+async function expireUserCheckoutSessions(
+    stripe: Stripe,
+    customerId: string,
+    userId: string
+): Promise<void> {
+    for await (const session of stripe.checkout.sessions.list({
+        customer: customerId,
+        status: "open",
+        limit: 100,
+    })) {
+        if (
+            session.mode !== "subscription" ||
+            session.client_reference_id !== userId
+        ) {
+            continue;
+        }
+
+        try {
+            await stripe.checkout.sessions.expire(session.id);
+        } catch (error) {
+            const current = await stripe.checkout.sessions.retrieve(session.id);
+            if (current.status === "open") {
+                throw error;
+            }
+        }
+    }
 }
