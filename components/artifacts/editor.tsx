@@ -319,6 +319,7 @@ const EDITOR_EXTENSION = defineExtension({
                     },
                 },
             ],
+            importPunctuation: "strict-commonmark",
         }),
         MdastShortcutsExtension,
         ListExtension,
