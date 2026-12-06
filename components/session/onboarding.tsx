@@ -4,7 +4,7 @@ import { Checkbox } from "@base-ui/react/checkbox";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
 import { T, useGT } from "gt-next";
-import { Check, ChevronRight, LibraryBig } from "lucide-react";
+import { Check, LibraryBig } from "lucide-react";
 import * as React from "react";
 import { createStore } from "stan-js";
 import { storage } from "stan-js/storage";
@@ -41,44 +41,10 @@ import {
 } from "@/components/ui/menu";
 import { ProgressCircle } from "@/components/ui/progress-circle";
 import { useSidebarContext } from "@/components/ui/sidebar";
-import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import { buildPublicCollectionShareUrl } from "@/lib/collections/share/url";
 import type { LibraryCollectionSummary } from "@/lib/collections/utils";
 import { addUnique } from "@/lib/common/array";
-import { ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
-
-const ONBOARDING_TASK_META = [
-    {
-        id: "pain-point-survey",
-        label: "Answer this…",
-    },
-    {
-        id: "integration",
-        label: "Connect your first integration",
-    },
-    {
-        id: "collection",
-        label: "Create your first collection",
-    },
-    {
-        id: "smart-collections",
-        label: "Enable Smart Collections",
-    },
-    {
-        id: "note",
-        label: "Add a note",
-    },
-    {
-        id: "composer",
-        label: "Try the Composer",
-    },
-    {
-        id: "share",
-        label: "Share a collection",
-    },
-] as const;
-
-const ONBOARDING_TASK_COUNT = ONBOARDING_TASK_META.length;
+import { ACTION_STATUS, ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
 
 const PAIN_POINT_OPTIONS = [
     {
@@ -126,60 +92,32 @@ const PAIN_POINT_OPTIONS = [
     },
 ] as const;
 
-type OnboardingTaskId = (typeof ONBOARDING_TASK_META)[number]["id"];
-
 type PainPointId = (typeof PAIN_POINT_OPTIONS)[number]["id"];
+
+type OnboardingTaskId =
+    | "pain-point-survey"
+    | "integration"
+    | "collection"
+    | "smart-collections"
+    | "note"
+    | "composer"
+    | "share";
 
 type StoredOnboardingTaskId = Extract<
     OnboardingTaskId,
     "composer" | "pain-point-survey"
 >;
 
-interface CompletedTaskInput {
-    collections: LibraryCollectionSummary[];
-    completedOnboardingTaskIds: StoredOnboardingTaskId[];
-    hasUsedIntegration: boolean;
-    items: ArtifactWithCollections[];
-    smartCollectionsEnabled: boolean;
+interface OnboardingTask {
+    id: OnboardingTaskId;
+    isCompleted: boolean;
+    label: string;
+    onSelect: () => void | Promise<void>;
 }
 
 const { useStore: useLibraryOnboardingStore } = createStore({
     completedOnboardingTaskIds: storage<StoredOnboardingTaskId[]>([]),
 });
-
-function getCompletedTaskIdSet({
-    completedOnboardingTaskIds,
-    collections,
-    hasUsedIntegration,
-    items,
-    smartCollectionsEnabled,
-}: CompletedTaskInput): Set<OnboardingTaskId> {
-    const completed = new Set<OnboardingTaskId>();
-
-    if (hasUsedIntegration) {
-        completed.add("integration");
-    }
-    if (collections.length > 0) {
-        completed.add("collection");
-    }
-    if (items.some((item) => item.kind === ITEM_KIND_DOCUMENT)) {
-        completed.add("note");
-    }
-    if (completedOnboardingTaskIds.includes("composer")) {
-        completed.add("composer");
-    }
-    if (completedOnboardingTaskIds.includes("pain-point-survey")) {
-        completed.add("pain-point-survey");
-    }
-    if (collections.some(isSharedCollection)) {
-        completed.add("share");
-    }
-    if (smartCollectionsEnabled) {
-        completed.add("smart-collections");
-    }
-
-    return completed;
-}
 
 function isSharedCollection(
     collection: LibraryCollectionSummary
@@ -229,21 +167,14 @@ export function OnboardingMenu({
     const [surveyDialogSelections, setSurveyDialogSelections] = React.useState<
         Set<PainPointId>
     >(() => new Set());
+    const [completedTaskIdsAtOpen, setCompletedTaskIdsAtOpen] =
+        React.useState<ReadonlySet<OnboardingTaskId> | null>(null);
 
     const isShareActionPending =
         pendingShareCollection !== null &&
         isCollectionActionPending("share", pendingShareCollection.id);
 
-    const completedTaskIdSet = getCompletedTaskIdSet({
-        collections,
-        completedOnboardingTaskIds,
-        hasUsedIntegration,
-        items,
-        smartCollectionsEnabled: isSmartCollectionsEnabled ?? false,
-    });
-    const completedTaskCount = completedTaskIdSet.size;
-    const isOnboardingCompleted = completedTaskCount === ONBOARDING_TASK_COUNT;
-    const progressValue = (completedTaskCount / ONBOARDING_TASK_COUNT) * 100;
+    const sharedCollection = collections.find(isSharedCollection);
 
     const markTaskCompleted = useStableCallback(
         (taskId: StoredOnboardingTaskId) => {
@@ -271,7 +202,6 @@ export function OnboardingMenu({
     });
 
     const handleRequestShare = useStableCallback(async () => {
-        const sharedCollection = collections.find(isSharedCollection);
         if (sharedCollection) {
             await copyToClipboard(
                 buildPublicCollectionShareUrl(sharedCollection.shareId)
@@ -319,7 +249,7 @@ export function OnboardingMenu({
                     collectionId: collection.id,
                 });
 
-                if (result.status !== "SHARED") {
+                if (result.status !== ACTION_STATUS.SHARED) {
                     setShareErrorMessage(result.message);
                     return;
                 }
@@ -348,12 +278,15 @@ export function OnboardingMenu({
     const handleTogglePainPoint = useStableCallback(
         (painPointId: PainPointId, checked: boolean) => {
             setSurveyDialogSelections((current) => {
+                if (current.has(painPointId) === checked) {
+                    return current;
+                }
+
                 const next = new Set(current);
                 if (checked) {
-                    next.add(painPointId);
-                } else {
-                    next.delete(painPointId);
+                    return next.add(painPointId);
                 }
+                next.delete(painPointId);
                 return next;
             });
         }
@@ -364,29 +297,89 @@ export function OnboardingMenu({
         setIsSurveySubmitted(true);
     });
 
-    const taskHandlerMap: Record<OnboardingTaskId, () => void | Promise<void>> =
+    const tasks: OnboardingTask[] = [
         {
-            collection: onCreateCollection,
-            composer: handleOpenComposer,
-            integration: handleOpenIntegrations,
-            note: onCreateNote,
-            "pain-point-survey": handleOpenSurveyDialog,
-            share: handleRequestShare,
-            "smart-collections": handleEnableSmartCollections,
-        };
+            id: "pain-point-survey",
+            isCompleted:
+                completedOnboardingTaskIds.includes("pain-point-survey"),
+            label: "Answer this…",
+            onSelect: handleOpenSurveyDialog,
+        },
+        {
+            id: "integration",
+            isCompleted: hasUsedIntegration,
+            label: "Connect your first integration",
+            onSelect: handleOpenIntegrations,
+        },
+        {
+            id: "collection",
+            isCompleted: collections.length > 0,
+            label: "Create your first collection",
+            onSelect: onCreateCollection,
+        },
+        {
+            id: "smart-collections",
+            isCompleted: isSmartCollectionsEnabled ?? false,
+            label: "Enable Smart Collections",
+            onSelect: handleEnableSmartCollections,
+        },
+        {
+            id: "note",
+            isCompleted: items.some((item) => item.kind === ITEM_KIND_DOCUMENT),
+            label: "Add a note",
+            onSelect: onCreateNote,
+        },
+        {
+            id: "composer",
+            isCompleted: completedOnboardingTaskIds.includes("composer"),
+            label: "Try the Composer",
+            onSelect: handleOpenComposer,
+        },
+        {
+            id: "share",
+            isCompleted: !!sharedCollection,
+            label: "Share a collection",
+            onSelect: handleRequestShare,
+        },
+    ];
 
+    const completedTaskIdSet = new Set<OnboardingTaskId>();
+    for (const task of tasks) {
+        if (task.isCompleted) {
+            completedTaskIdSet.add(task.id);
+        }
+    }
+
+    const completedTaskCount = completedTaskIdSet.size;
+    const isOnboardingCompleted = completedTaskCount === tasks.length;
+    const progressValue = (completedTaskCount / tasks.length) * 100;
+
+    const handleMenuOpenChange = useStableCallback((open: boolean) => {
+        if (open) {
+            setCompletedTaskIdsAtOpen(completedTaskIdSet);
+        }
+    });
+
+    // Freeze completion-based ordering while the menu is open so items cannot move under the pointer.
+    const orderingCompletedTaskIds =
+        completedTaskIdsAtOpen ?? completedTaskIdSet;
+    const orderedTasks = tasks.toSorted(
+        (first, second) =>
+            Number(orderingCompletedTaskIds.has(first.id)) -
+            Number(orderingCompletedTaskIds.has(second.id))
+    );
     const triggerLabel = gt(
         "Get to know Cache, {completedTaskCount} of {totalTasks} checklist items complete",
         {
             completedTaskCount,
-            totalTasks: ONBOARDING_TASK_COUNT,
+            totalTasks: tasks.length,
         }
     );
     // The dialogs stay mounted after completion so the survey answers remain visible as the final step.
     return (
         <>
             {isOnboardingCompleted ? null : (
-                <Menu>
+                <Menu onOpenChange={handleMenuOpenChange}>
                     <MenuTrigger
                         aria-label={triggerLabel}
                         openOnHover
@@ -405,16 +398,16 @@ export function OnboardingMenu({
                             <MenuGroupLabel>
                                 <T>Complete this checklist</T>
                             </MenuGroupLabel>
-                            {ONBOARDING_TASK_META.map((meta) => (
-                                <OnboardingMenuItem
-                                    isCompleted={completedTaskIdSet.has(
-                                        meta.id
-                                    )}
-                                    key={meta.id}
-                                    label={meta.label}
-                                    onSelect={taskHandlerMap[meta.id]}
-                                />
-                            ))}
+                            {orderedTasks.map(
+                                ({ id, isCompleted, label, onSelect }) => (
+                                    <OnboardingMenuItem
+                                        isCompleted={isCompleted}
+                                        key={id}
+                                        label={label}
+                                        onSelect={onSelect}
+                                    />
+                                )
+                            )}
                         </MenuGroup>
                     </MenuPopup>
                 </Menu>
@@ -456,34 +449,19 @@ function OnboardingMenuItem({
 }: OnboardingMenuItemProps) {
     return (
         <MenuItem onClick={onSelect}>
-            <OnboardingTaskStateIndicator isCompleted={isCompleted} />
-            <span className="mr-2 min-w-0 flex-1 truncate">{label}</span>
-            <ChevronRight className="ml-auto inline-block size-3.5 shrink-0 opacity-50" />
+            {isCompleted ? (
+                <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600">
+                    <Check className="size-3" />
+                </span>
+            ) : (
+                <ProgressCircle
+                    aria-hidden
+                    className="inline-block size-4 shrink-0"
+                    value={0}
+                />
+            )}
+            <span className="min-w-0 flex-1 truncate">{label}</span>
         </MenuItem>
-    );
-}
-
-interface OnboardingTaskStateIndicatorProps {
-    isCompleted: boolean;
-}
-
-function OnboardingTaskStateIndicator({
-    isCompleted,
-}: OnboardingTaskStateIndicatorProps) {
-    if (isCompleted) {
-        return (
-            <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600">
-                <Check className="size-3" />
-            </span>
-        );
-    }
-
-    return (
-        <ProgressCircle
-            aria-hidden
-            className="inline-block size-4 shrink-0"
-            value={0}
-        />
     );
 }
 
@@ -525,9 +503,9 @@ function ShareDialog({
                         {collections.map((entry) => (
                             <ShareCollectionButton
                                 collection={entry}
+                                isSelected={entry.id === collection.id}
                                 key={entry.id}
                                 onSelect={onSelectShareCollection}
-                                selectedId={collection.id}
                             />
                         ))}
                     </DialogPanel>
@@ -572,10 +550,6 @@ function SurveyDialog({
     open,
     selections,
 }: SurveyDialogProps) {
-    const selectedOptions = PAIN_POINT_OPTIONS.filter((option) =>
-        selections.has(option.id)
-    );
-
     return (
         <Dialog onOpenChange={onOpenChange} open={open}>
             <DialogPopup>
@@ -588,19 +562,25 @@ function SurveyDialog({
                             </DialogDescription>
                         </DialogHeader>
                         <DialogPanel className="grid gap-3">
-                            {selectedOptions.map((option) => (
-                                <div
-                                    className="border-border grid gap-1 rounded-md border p-3"
-                                    key={option.id}
-                                >
-                                    <p className="text-foreground text-sm leading-tight font-medium">
-                                        {option.label}
-                                    </p>
-                                    <p className="text-muted-foreground text-sm leading-snug">
-                                        {option.solution}
-                                    </p>
-                                </div>
-                            ))}
+                            {PAIN_POINT_OPTIONS.map((option) => {
+                                if (!selections.has(option.id)) {
+                                    return null;
+                                }
+
+                                return (
+                                    <div
+                                        className="border-border grid gap-1 rounded-md border p-3"
+                                        key={option.id}
+                                    >
+                                        <p className="text-foreground text-sm leading-tight font-medium">
+                                            {option.label}
+                                        </p>
+                                        <p className="text-muted-foreground text-sm leading-snug">
+                                            {option.solution}
+                                        </p>
+                                    </div>
+                                );
+                            })}
                         </DialogPanel>
                         <DialogFooter>
                             <DialogClose render={<Button size="sm" />}>
@@ -652,23 +632,22 @@ function SurveyDialog({
     );
 }
 
+interface ShareCollectionButtonProps {
+    collection: LibraryCollectionSummary;
+    isSelected: boolean;
+    onSelect: (collection: LibraryCollectionSummary) => void;
+}
+
 function ShareCollectionButton({
     collection,
+    isSelected,
     onSelect,
-    selectedId,
-}: {
-    collection: LibraryCollectionSummary;
-    onSelect: (collection: LibraryCollectionSummary) => void;
-    selectedId: string;
-}) {
+}: ShareCollectionButtonProps) {
     const handleClick = useStableCallback(() => onSelect(collection));
 
     return (
         <Button
-            className={cn(
-                "w-full justify-start",
-                selectedId === collection.id && "bg-accent"
-            )}
+            className={cn("w-full justify-start", isSelected && "bg-accent")}
             onClick={handleClick}
             size="sm"
             variant="ghost"
@@ -679,19 +658,21 @@ function ShareCollectionButton({
     );
 }
 
-function PainPointOption({
-    id,
-    isChecked,
-    label,
-    description,
-    onCheckedChange,
-}: {
+interface PainPointOptionProps {
+    description: string;
     id: PainPointId;
     isChecked: boolean;
     label: string;
-    description: string;
     onCheckedChange: (painPointId: PainPointId, checked: boolean) => void;
-}) {
+}
+
+function PainPointOption({
+    description,
+    id,
+    isChecked,
+    label,
+    onCheckedChange,
+}: PainPointOptionProps) {
     const handleCheckedChange = useStableCallback((checked: boolean) =>
         onCheckedChange(id, checked)
     );
