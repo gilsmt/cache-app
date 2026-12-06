@@ -125,12 +125,11 @@ function isSharedCollection(
     return !!(collection.shareId && collection.sharedAt);
 }
 
-interface OnboardingMenuProps {
+interface OnboardingMenuProps extends React.ComponentProps<typeof MenuTrigger> {
     hasUsedIntegration: boolean;
     onCreateCollection: () => void;
     onCreateNote: () => void;
     onOpenComposer: () => void;
-    render?: React.ComponentProps<typeof MenuTrigger>["render"];
 }
 
 export function OnboardingMenu({
@@ -138,7 +137,8 @@ export function OnboardingMenu({
     onCreateCollection,
     onCreateNote,
     onOpenComposer,
-    render,
+    openOnHover = true,
+    ...props
 }: OnboardingMenuProps) {
     const gt = useGT();
     const { isCollectionActionPending } = useCollectionsPendingActionsContext();
@@ -151,12 +151,11 @@ export function OnboardingMenu({
     const { completedOnboardingTaskIds, setCompletedOnboardingTaskIds } =
         useLibraryOnboardingStore();
     const {
+        enable: enableSmartCollections,
         isEnabled: isSmartCollectionsEnabled,
-        isLoading: isSmartCollectionsLoading,
-        setEnabled: setSmartCollectionsEnabled,
     } = useSmartCollectionsToggle();
 
-    const [pendingShareCollection, setPendingShareCollection] =
+    const [collectionToShare, setCollectionToShare] =
         React.useState<LibraryCollectionSummary | null>(null);
     const [shareErrorMessage, setShareErrorMessage] = React.useState<
         string | null
@@ -167,16 +166,17 @@ export function OnboardingMenu({
     const [surveyDialogSelections, setSurveyDialogSelections] = React.useState<
         Set<PainPointId>
     >(() => new Set());
-    const [completedTaskIdsAtOpen, setCompletedTaskIdsAtOpen] =
-        React.useState<ReadonlySet<OnboardingTaskId> | null>(null);
+    const [completedTaskIdsAtOpen, setCompletedTaskIdsAtOpen] = React.useState<
+        readonly OnboardingTaskId[] | null
+    >(null);
 
     const isShareActionPending =
-        pendingShareCollection !== null &&
-        isCollectionActionPending("share", pendingShareCollection.id);
+        collectionToShare !== null &&
+        isCollectionActionPending("share", collectionToShare.id);
 
     const sharedCollection = collections.find(isSharedCollection);
 
-    const markTaskCompleted = useStableCallback(
+    const markTaskAsCompleted = useStableCallback(
         (taskId: StoredOnboardingTaskId) => {
             setCompletedOnboardingTaskIds((current) =>
                 addUnique(current, taskId)
@@ -185,20 +185,13 @@ export function OnboardingMenu({
     );
 
     const handleOpenComposer = useStableCallback(() => {
-        markTaskCompleted("composer");
+        markTaskAsCompleted("composer");
         onOpenComposer();
     });
 
-    const handleOpenIntegrations = useStableCallback(() => {
+    const handleOpenIntegrationsList = useStableCallback(() => {
         setIsSidebarOpen(true);
         openIntegrationsList();
-    });
-
-    const handleEnableSmartCollections = useStableCallback(async () => {
-        if (isSmartCollectionsLoading || isSmartCollectionsEnabled) {
-            return;
-        }
-        await setSmartCollectionsEnabled(true);
     });
 
     const handleRequestShare = useStableCallback(async () => {
@@ -219,7 +212,7 @@ export function OnboardingMenu({
             return;
         }
 
-        setPendingShareCollection(shareCandidate);
+        setCollectionToShare(shareCandidate);
         setIsShareDialogOpen(true);
     });
 
@@ -234,7 +227,7 @@ export function OnboardingMenu({
     );
 
     const handleConfirmShare = useStableCallback(() => {
-        const collection = pendingShareCollection;
+        const collection = collectionToShare;
         if (!collection) {
             return;
         }
@@ -265,7 +258,7 @@ export function OnboardingMenu({
     const handleSelectShareCollection = useStableCallback(
         (collection: LibraryCollectionSummary) => {
             setShareErrorMessage(null);
-            setPendingShareCollection(collection);
+            setCollectionToShare(collection);
         }
     );
 
@@ -293,7 +286,7 @@ export function OnboardingMenu({
     );
 
     const handleSubmitSurvey = useStableCallback(() => {
-        markTaskCompleted("pain-point-survey");
+        markTaskAsCompleted("pain-point-survey");
         setIsSurveySubmitted(true);
     });
 
@@ -309,7 +302,7 @@ export function OnboardingMenu({
             id: "integration",
             isCompleted: hasUsedIntegration,
             label: "Connect your first integration",
-            onSelect: handleOpenIntegrations,
+            onSelect: handleOpenIntegrationsList,
         },
         {
             id: "collection",
@@ -321,7 +314,7 @@ export function OnboardingMenu({
             id: "smart-collections",
             isCompleted: isSmartCollectionsEnabled ?? false,
             label: "Enable Smart Collections",
-            onSelect: handleEnableSmartCollections,
+            onSelect: enableSmartCollections,
         },
         {
             id: "note",
@@ -343,47 +336,38 @@ export function OnboardingMenu({
         },
     ];
 
-    const completedTaskIdSet = new Set<OnboardingTaskId>();
-    for (const task of tasks) {
-        if (task.isCompleted) {
-            completedTaskIdSet.add(task.id);
-        }
-    }
-
-    const completedTaskCount = completedTaskIdSet.size;
+    const completedTaskIds = tasks.flatMap(({ id, isCompleted }) =>
+        isCompleted ? [id] : []
+    );
+    const completedTaskCount = completedTaskIds.length;
     const isOnboardingCompleted = completedTaskCount === tasks.length;
     const progressValue = (completedTaskCount / tasks.length) * 100;
 
-    const handleMenuOpenChange = useStableCallback((open: boolean) => {
-        if (open) {
-            setCompletedTaskIdsAtOpen(completedTaskIdSet);
+    const handleMenuOpenChange = useStableCallback((nextOpen: boolean) => {
+        if (nextOpen) {
+            setCompletedTaskIdsAtOpen(completedTaskIds);
         }
     });
 
     // Freeze completion-based ordering while the menu is open so items cannot move under the pointer.
-    const orderingCompletedTaskIds =
-        completedTaskIdsAtOpen ?? completedTaskIdSet;
+    const orderingCompletedTaskIds = completedTaskIdsAtOpen ?? completedTaskIds;
     const orderedTasks = tasks.toSorted(
         (first, second) =>
-            Number(orderingCompletedTaskIds.has(first.id)) -
-            Number(orderingCompletedTaskIds.has(second.id))
+            Number(orderingCompletedTaskIds.includes(first.id)) -
+            Number(orderingCompletedTaskIds.includes(second.id))
     );
-    const triggerLabel = gt(
-        "Get to know Cache, {completedTaskCount} of {totalTasks} checklist items complete",
-        {
-            completedTaskCount,
-            totalTasks: tasks.length,
-        }
-    );
-    // The dialogs stay mounted after completion so the survey answers remain visible as the final step.
+
     return (
         <>
             {isOnboardingCompleted ? null : (
                 <Menu onOpenChange={handleMenuOpenChange}>
                     <MenuTrigger
-                        aria-label={triggerLabel}
-                        openOnHover
-                        render={render}
+                        {...props}
+                        openOnHover={openOnHover}
+                        title={gt(
+                            "Get to know Cache, {completedTaskCount} of {totalTasks} checklist items complete",
+                            { completedTaskCount, totalTasks: tasks.length }
+                        )}
                     >
                         <ProgressCircle
                             aria-hidden
@@ -404,7 +388,7 @@ export function OnboardingMenu({
                                         isCompleted={isCompleted}
                                         key={id}
                                         label={label}
-                                        onSelect={onSelect}
+                                        onClick={onSelect}
                                     />
                                 )
                             )}
@@ -412,9 +396,9 @@ export function OnboardingMenu({
                     </MenuPopup>
                 </Menu>
             )}
-            {pendingShareCollection ? (
+            {collectionToShare ? (
                 <ShareDialog
-                    collection={pendingShareCollection}
+                    collection={collectionToShare}
                     collections={collections}
                     isShareActionPending={isShareActionPending}
                     onConfirm={handleConfirmShare}
@@ -436,19 +420,18 @@ export function OnboardingMenu({
     );
 }
 
-interface OnboardingMenuItemProps {
+interface OnboardingMenuItemProps
+    extends React.ComponentProps<typeof MenuItem> {
     isCompleted: boolean;
-    label: string;
-    onSelect: () => void | Promise<void>;
 }
 
 function OnboardingMenuItem({
     isCompleted,
     label,
-    onSelect,
+    ...props
 }: OnboardingMenuItemProps) {
     return (
-        <MenuItem onClick={onSelect}>
+        <MenuItem {...props}>
             {isCompleted ? (
                 <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600">
                     <Check className="size-3" />
