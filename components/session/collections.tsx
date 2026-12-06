@@ -885,7 +885,14 @@ export function useSmartCollectionsToggle() {
         }
     });
 
-    return { isEnabled, isLoading, setEnabled };
+    const enable = useStableCallback(async () => {
+        if (isLoading || isEnabled) {
+            return;
+        }
+        await setEnabled(true);
+    });
+
+    return { enable, isEnabled, isLoading, setEnabled };
 }
 
 export function useCollectionAccessGate() {
@@ -4708,7 +4715,8 @@ function CollectionsCreateDialog() {
     const { showSuccess } = useCollectionStatus();
     const { closeCreateDialog, createSubmissionPendingRef, syncCreated } =
         useCollectionsListActionsContext();
-    const { isEnabled, setEnabled } = useSmartCollectionsToggle();
+    const { enable: enableSmartCollections, isEnabled } =
+        useSmartCollectionsToggle();
     const { mutate: mutateSuggestions } = useCollectionsSuggestions();
 
     const {
@@ -4892,10 +4900,6 @@ function CollectionsCreateDialog() {
         }
     });
 
-    const handleEnableSmartCollections = useStableCallback(async () => {
-        await setEnabled(true);
-    });
-
     const handleCreateFromTemplate = useStableCallback(
         (value: string | null) => {
             if (!value) {
@@ -5053,9 +5057,7 @@ function CollectionsCreateDialog() {
                                     {isEnabled === false ? (
                                         <Button
                                             className="inline-flex h-fit! w-fit px-0 leading-tight text-inherit!"
-                                            onClick={
-                                                handleEnableSmartCollections
-                                            }
+                                            onClick={enableSmartCollections}
                                             size="xs"
                                             type="button"
                                             variant="link"
