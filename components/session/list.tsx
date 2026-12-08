@@ -106,9 +106,16 @@ import {
     useItemsActionsContext,
     useItemsStateContext,
 } from "@/components/session/items";
-import { OnboardingMenu } from "@/components/session/onboarding";
+import {
+    OnboardingMenu,
+    OnboardingMenuItem,
+    OnboardingMenuList,
+    OnboardingMenuTrigger,
+} from "@/components/session/onboarding";
 import {
     Summary,
+    SummaryDataList,
+    SummaryDataListTrigger,
     SummaryPopup,
     SummaryTrigger,
 } from "@/components/session/summary";
@@ -5137,13 +5144,31 @@ export function ItemsList({
                                                     onOpenComposer={
                                                         handleOpenComposerFromOnboarding
                                                     }
-                                                    render={
-                                                        <Button
-                                                            size="xs"
-                                                            variant="ghost"
-                                                        />
-                                                    }
-                                                />
+                                                >
+                                                    <OnboardingMenuTrigger
+                                                        render={
+                                                            <Button
+                                                                size="xs"
+                                                                variant="ghost"
+                                                            />
+                                                        }
+                                                    />
+                                                    <OnboardingMenuList>
+                                                        {(task) => (
+                                                            <OnboardingMenuItem
+                                                                isCompleted={
+                                                                    task.isCompleted
+                                                                }
+                                                                key={task.id}
+                                                                onClick={
+                                                                    task.onSelect
+                                                                }
+                                                            >
+                                                                {task.label}
+                                                            </OnboardingMenuItem>
+                                                        )}
+                                                    </OnboardingMenuList>
+                                                </OnboardingMenu>
                                                 <PaletteActionRemoveDuplicates />
                                             </ComposerActionsList>
                                         </ComposerInput>

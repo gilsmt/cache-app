@@ -1,6 +1,7 @@
 "use client";
 
 import { Checkbox } from "@base-ui/react/checkbox";
+import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
 import { T, useGT } from "gt-next";
@@ -46,7 +47,7 @@ import type { LibraryCollectionSummary } from "@/lib/collections/utils";
 import { addUnique } from "@/lib/common/array";
 import { ACTION_STATUS, ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
 
-const PAIN_POINT_OPTIONS = [
+const OPTIONS = [
     {
         description: "I lose track of articles, videos, and links I've saved.",
         id: "losing-saved",
@@ -92,7 +93,7 @@ const PAIN_POINT_OPTIONS = [
     },
 ] as const;
 
-type PainPointId = (typeof PAIN_POINT_OPTIONS)[number]["id"];
+type PainPointId = (typeof OPTIONS)[number]["id"];
 
 type OnboardingTaskId =
     | "pain-point-survey"
@@ -115,9 +116,29 @@ interface OnboardingTask {
     onSelect: () => void | Promise<void>;
 }
 
+interface OnboardingMenuContext {
+    completedTaskIds: readonly OnboardingTaskId[];
+    orderingCompletedTaskIds: readonly OnboardingTaskId[];
+    tasks: OnboardingTask[];
+}
+
 const { useStore: useLibraryOnboardingStore } = createStore({
     completedOnboardingTaskIds: storage<StoredOnboardingTaskId[]>([]),
 });
+
+const OnboardingMenuContext = React.createContext<OnboardingMenuContext | null>(
+    null
+);
+
+function useOnboardingMenuContext() {
+    const context = React.use(OnboardingMenuContext);
+    if (!context) {
+        throw new Error(
+            "Onboarding menu parts must be used within OnboardingMenu."
+        );
+    }
+    return context;
+}
 
 function isSharedCollection(
     collection: LibraryCollectionSummary
@@ -125,7 +146,8 @@ function isSharedCollection(
     return !!(collection.shareId && collection.sharedAt);
 }
 
-interface OnboardingMenuProps extends React.ComponentProps<typeof MenuTrigger> {
+interface OnboardingMenuProps {
+    children: React.ReactNode;
     hasUsedIntegration: boolean;
     onCreateCollection: () => void;
     onCreateNote: () => void;
@@ -133,21 +155,17 @@ interface OnboardingMenuProps extends React.ComponentProps<typeof MenuTrigger> {
 }
 
 export function OnboardingMenu({
+    children,
     hasUsedIntegration,
     onCreateCollection,
     onCreateNote,
     onOpenComposer,
-    openOnHover = true,
-    ...props
 }: OnboardingMenuProps) {
-    const gt = useGT();
-    const { isCollectionActionPending } = useCollectionsPendingActionsContext();
-    const { collections, syncCollectionShare } = useCollectionsContext();
+    const { collections } = useCollectionsContext();
     const { items } = useItemsStateContext();
     const { setIsOpen: setIsSidebarOpen } = useSidebarContext();
     const { copyToClipboard } = useCopyToClipboard();
     const ensureAccess = useCollectionAccessGate();
-    const { runCollectionAction } = useCollectionActionRunner();
     const { completedOnboardingTaskIds, setCompletedOnboardingTaskIds } =
         useLibraryOnboardingStore();
     const {
@@ -157,22 +175,11 @@ export function OnboardingMenu({
 
     const [collectionToShare, setCollectionToShare] =
         React.useState<LibraryCollectionSummary | null>(null);
-    const [shareErrorMessage, setShareErrorMessage] = React.useState<
-        string | null
-    >(null);
     const [isShareDialogOpen, setIsShareDialogOpen] = React.useState(false);
     const [isSurveyDialogOpen, setIsSurveyDialogOpen] = React.useState(false);
-    const [isSurveySubmitted, setIsSurveySubmitted] = React.useState(false);
-    const [surveyDialogSelections, setSurveyDialogSelections] = React.useState<
-        Set<PainPointId>
-    >(() => new Set());
     const [completedTaskIdsAtOpen, setCompletedTaskIdsAtOpen] = React.useState<
         readonly OnboardingTaskId[] | null
     >(null);
-
-    const isShareActionPending =
-        collectionToShare !== null &&
-        isCollectionActionPending("share", collectionToShare.id);
 
     const sharedCollection = collections.find(isSharedCollection);
 
@@ -216,78 +223,12 @@ export function OnboardingMenu({
         setIsShareDialogOpen(true);
     });
 
-    const handleShareDialogOpenChange = useStableCallback(
-        (nextOpen: boolean) => {
-            if (nextOpen || isShareActionPending) {
-                return;
-            }
-            setShareErrorMessage(null);
-            setIsShareDialogOpen(false);
-        }
-    );
-
-    const handleConfirmShare = useStableCallback(() => {
-        const collection = collectionToShare;
-        if (!collection) {
-            return;
-        }
-
-        runCollectionAction({
-            action: "share",
-            collection,
-            run: async () => {
-                setShareErrorMessage(null);
-
-                const result = await shareCollectionPubliclySafely({
-                    collectionId: collection.id,
-                });
-
-                if (result.status !== ACTION_STATUS.SHARED) {
-                    setShareErrorMessage(result.message);
-                    return;
-                }
-
-                syncCollectionShare(result.collection);
-                setIsShareDialogOpen(false);
-
-                await copyToClipboard(result.shareUrl);
-            },
-        });
-    });
-
-    const handleSelectShareCollection = useStableCallback(
-        (collection: LibraryCollectionSummary) => {
-            setShareErrorMessage(null);
-            setCollectionToShare(collection);
-        }
-    );
-
     const handleOpenSurveyDialog = useStableCallback(() => {
-        setSurveyDialogSelections(new Set());
-        setIsSurveySubmitted(false);
         setIsSurveyDialogOpen(true);
     });
 
-    const handleTogglePainPoint = useStableCallback(
-        (painPointId: PainPointId, checked: boolean) => {
-            setSurveyDialogSelections((current) => {
-                if (current.has(painPointId) === checked) {
-                    return current;
-                }
-
-                const next = new Set(current);
-                if (checked) {
-                    return next.add(painPointId);
-                }
-                next.delete(painPointId);
-                return next;
-            });
-        }
-    );
-
-    const handleSubmitSurvey = useStableCallback(() => {
+    const handleSurveyCompleted = useStableCallback(() => {
         markTaskAsCompleted("pain-point-survey");
-        setIsSurveySubmitted(true);
     });
 
     const tasks: OnboardingTask[] = [
@@ -339,9 +280,7 @@ export function OnboardingMenu({
     const completedTaskIds = tasks.flatMap(({ id, isCompleted }) =>
         isCompleted ? [id] : []
     );
-    const completedTaskCount = completedTaskIds.length;
-    const isOnboardingCompleted = completedTaskCount === tasks.length;
-    const progressValue = (completedTaskCount / tasks.length) * 100;
+    const isOnboardingCompleted = completedTaskIds.length === tasks.length;
 
     const handleMenuOpenChange = useStableCallback((nextOpen: boolean) => {
         if (nextOpen) {
@@ -351,72 +290,92 @@ export function OnboardingMenu({
 
     // Freeze completion-based ordering while the menu is open so items cannot move under the pointer.
     const orderingCompletedTaskIds = completedTaskIdsAtOpen ?? completedTaskIds;
-    const orderedTasks = tasks.toSorted(
+    const contextValue: OnboardingMenuContext = {
+        completedTaskIds,
+        orderingCompletedTaskIds,
+        tasks,
+    };
+
+    return (
+        <OnboardingMenuContext value={contextValue}>
+            {isOnboardingCompleted ? null : (
+                <Menu onOpenChange={handleMenuOpenChange}>{children}</Menu>
+            )}
+            {collectionToShare &&
+            (isShareDialogOpen || !isOnboardingCompleted) ? (
+                <ShareCollectionDialog
+                    collection={collectionToShare}
+                    collections={collections}
+                    onOpenChange={setIsShareDialogOpen}
+                    onSelectShareCollection={setCollectionToShare}
+                    open={isShareDialogOpen}
+                />
+            ) : null}
+            {isSurveyDialogOpen || !isOnboardingCompleted ? (
+                <PainPointSurveyDialog
+                    onCompleted={handleSurveyCompleted}
+                    onOpenChange={setIsSurveyDialogOpen}
+                    open={isSurveyDialogOpen}
+                />
+            ) : null}
+        </OnboardingMenuContext>
+    );
+}
+
+export function OnboardingMenuTrigger({
+    openOnHover = true,
+    ...props
+}: React.ComponentProps<typeof MenuTrigger>) {
+    const gt = useGT();
+    const { completedTaskIds, tasks } = useOnboardingMenuContext();
+
+    const progressValue = (completedTaskIds.length / tasks.length) * 100;
+
+    return (
+        <MenuTrigger
+            {...props}
+            openOnHover={openOnHover}
+            title={gt(
+                "Get to know Cache, {completedTaskCount} of {totalTasks} checklist items complete",
+                {
+                    completedTaskCount: completedTaskIds.length,
+                    totalTasks: tasks.length,
+                }
+            )}
+        >
+            <ProgressCircle
+                aria-hidden
+                className="inline-block size-4 shrink-0"
+                size={9}
+                value={progressValue}
+            />
+            <T>Get to know Cache</T>
+        </MenuTrigger>
+    );
+}
+
+interface OnboardingMenuListProps {
+    children: (task: OnboardingTask) => React.ReactNode;
+}
+
+export function OnboardingMenuList({ children }: OnboardingMenuListProps) {
+    const { orderingCompletedTaskIds, tasks } = useOnboardingMenuContext();
+
+    const tasksOrdered = tasks.toSorted(
         (first, second) =>
             Number(orderingCompletedTaskIds.includes(first.id)) -
             Number(orderingCompletedTaskIds.includes(second.id))
     );
 
     return (
-        <>
-            {isOnboardingCompleted ? null : (
-                <Menu onOpenChange={handleMenuOpenChange}>
-                    <MenuTrigger
-                        {...props}
-                        openOnHover={openOnHover}
-                        title={gt(
-                            "Get to know Cache, {completedTaskCount} of {totalTasks} checklist items complete",
-                            { completedTaskCount, totalTasks: tasks.length }
-                        )}
-                    >
-                        <ProgressCircle
-                            aria-hidden
-                            className="inline-block size-4 shrink-0"
-                            size={9}
-                            value={progressValue}
-                        />
-                        <T>Get to know Cache</T>
-                    </MenuTrigger>
-                    <MenuPopup align="start" className="min-w-72">
-                        <MenuGroup>
-                            <MenuGroupLabel>
-                                <T>Complete this checklist</T>
-                            </MenuGroupLabel>
-                            {orderedTasks.map(
-                                ({ id, isCompleted, label, onSelect }) => (
-                                    <OnboardingMenuItem
-                                        isCompleted={isCompleted}
-                                        key={id}
-                                        label={label}
-                                        onClick={onSelect}
-                                    />
-                                )
-                            )}
-                        </MenuGroup>
-                    </MenuPopup>
-                </Menu>
-            )}
-            {collectionToShare ? (
-                <ShareDialog
-                    collection={collectionToShare}
-                    collections={collections}
-                    isShareActionPending={isShareActionPending}
-                    onConfirm={handleConfirmShare}
-                    onOpenChange={handleShareDialogOpenChange}
-                    onSelectShareCollection={handleSelectShareCollection}
-                    open={isShareDialogOpen}
-                    shareErrorMessage={shareErrorMessage}
-                />
-            ) : null}
-            <SurveyDialog
-                isResponseStep={isSurveySubmitted}
-                onCheckedChange={handleTogglePainPoint}
-                onOpenChange={setIsSurveyDialogOpen}
-                onSubmit={handleSubmitSurvey}
-                open={isSurveyDialogOpen}
-                selections={surveyDialogSelections}
-            />
-        </>
+        <MenuPopup align="start" className="min-w-72">
+            <MenuGroup>
+                <MenuGroupLabel>
+                    <T>Complete this checklist</T>
+                </MenuGroupLabel>
+                {tasksOrdered.map(children)}
+            </MenuGroup>
+        </MenuPopup>
     );
 }
 
@@ -425,9 +384,9 @@ interface OnboardingMenuItemProps
     isCompleted: boolean;
 }
 
-function OnboardingMenuItem({
+export function OnboardingMenuItem({
     isCompleted,
-    label,
+    children,
     ...props
 }: OnboardingMenuItemProps) {
     return (
@@ -443,34 +402,80 @@ function OnboardingMenuItem({
                     value={0}
                 />
             )}
-            <span className="min-w-0 flex-1 truncate">{label}</span>
+            <span className="min-w-0 flex-1 truncate">{children}</span>
         </MenuItem>
     );
 }
 
-interface ShareDialogProps {
+interface ShareCollectionDialogProps {
     collection: LibraryCollectionSummary;
     collections: LibraryCollectionSummary[];
-    isShareActionPending: boolean;
-    onConfirm: () => void;
     onOpenChange: (open: boolean) => void;
     onSelectShareCollection: (collection: LibraryCollectionSummary) => void;
     open: boolean;
-    shareErrorMessage: string | null;
 }
 
-function ShareDialog({
+function ShareCollectionDialog({
     collection,
     collections,
-    isShareActionPending,
-    onConfirm,
     onOpenChange,
     onSelectShareCollection,
     open,
-    shareErrorMessage,
-}: ShareDialogProps) {
+}: ShareCollectionDialogProps) {
+    const { isCollectionActionPending } = useCollectionsPendingActionsContext();
+    const { syncCollectionShare } = useCollectionsContext();
+    const { copyToClipboard } = useCopyToClipboard();
+    const { runCollectionAction } = useCollectionActionRunner();
+    const [shareErrorMessage, setShareErrorMessage] = React.useState<
+        string | null
+    >(null);
+
+    const isShareActionPending = isCollectionActionPending(
+        "share",
+        collection.id
+    );
+
+    const handleOpenChange = useStableCallback((nextOpen: boolean) => {
+        if (nextOpen || isShareActionPending) {
+            return;
+        }
+        setShareErrorMessage(null);
+        onOpenChange(false);
+    });
+
+    const handleConfirmShare = useStableCallback(() => {
+        runCollectionAction({
+            action: "share",
+            collection,
+            run: async () => {
+                setShareErrorMessage(null);
+
+                const result = await shareCollectionPubliclySafely({
+                    collectionId: collection.id,
+                });
+
+                if (result.status !== ACTION_STATUS.SHARED) {
+                    setShareErrorMessage(result.message);
+                    return;
+                }
+
+                syncCollectionShare(result.collection);
+                onOpenChange(false);
+
+                await copyToClipboard(result.shareUrl);
+            },
+        });
+    });
+
+    const handleSelectShareCollection = useStableCallback(
+        (entry: LibraryCollectionSummary) => {
+            setShareErrorMessage(null);
+            onSelectShareCollection(entry);
+        }
+    );
+
     return (
-        <Dialog onOpenChange={onOpenChange} open={open}>
+        <Dialog onOpenChange={handleOpenChange} open={open}>
             <DialogPopup>
                 <DialogHeader>
                     <div className="flex items-center gap-1.5">
@@ -484,11 +489,11 @@ function ShareDialog({
                 {collections.length > 1 ? (
                     <DialogPanel className="grid gap-1">
                         {collections.map((entry) => (
-                            <ShareCollectionButton
+                            <ShareCollectionItem
                                 collection={entry}
                                 isSelected={entry.id === collection.id}
                                 key={entry.id}
-                                onSelect={onSelectShareCollection}
+                                onSelect={handleSelectShareCollection}
                             />
                         ))}
                     </DialogPanel>
@@ -505,7 +510,7 @@ function ShareDialog({
                     </DialogClose>
                     <Button
                         isLoading={isShareActionPending}
-                        onClick={onConfirm}
+                        onClick={handleConfirmShare}
                         size="sm"
                     >
                         Share and copy link
@@ -516,23 +521,53 @@ function ShareDialog({
     );
 }
 
-interface SurveyDialogProps {
-    isResponseStep: boolean;
-    onCheckedChange: (painPointId: PainPointId, checked: boolean) => void;
+interface PainPointSurveyDialogProps {
+    onCompleted: () => void;
     onOpenChange: (open: boolean) => void;
-    onSubmit: () => void;
     open: boolean;
-    selections: Set<PainPointId>;
 }
 
-function SurveyDialog({
-    isResponseStep,
-    onCheckedChange,
+function PainPointSurveyDialog({
+    onCompleted,
     onOpenChange,
-    onSubmit,
     open,
-    selections,
-}: SurveyDialogProps) {
+}: PainPointSurveyDialogProps) {
+    const [selections, setSelections] = React.useState<Set<PainPointId>>(
+        () => new Set()
+    );
+    const [isResponseStep, setIsResponseStep] = React.useState(false);
+
+    const handleCheckedChange = useStableCallback(
+        (painPointId: PainPointId, checked: boolean) => {
+            setSelections((current) => {
+                if (current.has(painPointId) === checked) {
+                    return current;
+                }
+
+                const next = new Set(current);
+                if (checked) {
+                    return next.add(painPointId);
+                }
+                next.delete(painPointId);
+                return next;
+            });
+        }
+    );
+
+    const handleSubmit = useStableCallback(() => {
+        onCompleted();
+        setIsResponseStep(true);
+    });
+
+    // Reset before paint so reopening never shows the previous answers.
+    useIsoLayoutEffect(() => {
+        if (!open) {
+            return;
+        }
+        setSelections((current) => (current.size === 0 ? current : new Set()));
+        setIsResponseStep(false);
+    }, [open]);
+
     return (
         <Dialog onOpenChange={onOpenChange} open={open}>
             <DialogPopup>
@@ -545,7 +580,7 @@ function SurveyDialog({
                             </DialogDescription>
                         </DialogHeader>
                         <DialogPanel className="grid gap-3">
-                            {PAIN_POINT_OPTIONS.map((option) => {
+                            {OPTIONS.map((option) => {
                                 if (!selections.has(option.id)) {
                                     return null;
                                 }
@@ -583,14 +618,14 @@ function SurveyDialog({
                             </DialogDescription>
                         </DialogHeader>
                         <DialogPanel className="grid gap-1.5">
-                            {PAIN_POINT_OPTIONS.map((option) => (
-                                <PainPointOption
+                            {OPTIONS.map((option) => (
+                                <PainPointOptionItem
                                     description={option.description}
                                     id={option.id}
                                     isChecked={selections.has(option.id)}
                                     key={option.id}
                                     label={option.label}
-                                    onCheckedChange={onCheckedChange}
+                                    onCheckedChange={handleCheckedChange}
                                 />
                             ))}
                         </DialogPanel>
@@ -602,7 +637,7 @@ function SurveyDialog({
                             </DialogClose>
                             <Button
                                 disabled={selections.size === 0}
-                                onClick={onSubmit}
+                                onClick={handleSubmit}
                                 size="sm"
                             >
                                 Continue
@@ -615,17 +650,17 @@ function SurveyDialog({
     );
 }
 
-interface ShareCollectionButtonProps {
+interface ShareCollectionItemProps {
     collection: LibraryCollectionSummary;
     isSelected: boolean;
     onSelect: (collection: LibraryCollectionSummary) => void;
 }
 
-function ShareCollectionButton({
+function ShareCollectionItem({
     collection,
     isSelected,
     onSelect,
-}: ShareCollectionButtonProps) {
+}: ShareCollectionItemProps) {
     const handleClick = useStableCallback(() => onSelect(collection));
 
     return (
@@ -641,7 +676,7 @@ function ShareCollectionButton({
     );
 }
 
-interface PainPointOptionProps {
+interface PainPointOptionItemProps {
     description: string;
     id: PainPointId;
     isChecked: boolean;
@@ -649,13 +684,13 @@ interface PainPointOptionProps {
     onCheckedChange: (painPointId: PainPointId, checked: boolean) => void;
 }
 
-function PainPointOption({
+function PainPointOptionItem({
     description,
     id,
     isChecked,
     label,
     onCheckedChange,
-}: PainPointOptionProps) {
+}: PainPointOptionItemProps) {
     const handleCheckedChange = useStableCallback((checked: boolean) =>
         onCheckedChange(id, checked)
     );
