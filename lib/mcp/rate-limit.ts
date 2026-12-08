@@ -1,28 +1,3 @@
-/**
- * Per-userId rate limiting for the MCP tools.
- *
- * The threat we're guarding against is a stolen MCP Bearer token. A leaked
- * grant gives the holder the user's library access until the user revokes it,
- * which they can do at any time by rotating their MCP tokens
- * (`rotateMcpTokens`). Rate limits bound what the token can do in the window
- * before that revocation lands.
- *
- * Implementation: a fixed-window counter in Redis, keyed by `userId` and
- * the bucket name. Each request increments the counter and repairs its TTL
- * when it is missing. The bucket limit gives the operator an easy knob. The
- * window is short enough that an attacker can't amortize the burst and long
- * enough not to feel like a quota.
- *
- * When Redis is unavailable, `checkMcpRateLimit` reports not-limited
- * (fail-open) because we'd rather degrade UX than block legitimate user
- * actions during an infrastructure blip. The danger is bounded: stealing
- * a token still gives the user their existing library access; rate-limits
- * are a defense in depth, not the only line.
- *
- * No `import "server-only"` here on purpose: this module's only caller is
- * the MCP route handler (a Next.js server route); pulling in the client
- * import attempt would be caught at the route, not at this leaf.
- */
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getRedisClient } from "@/lib/common/redis";
 

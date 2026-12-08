@@ -60,6 +60,7 @@ export async function listMcpArtifacts(args: ListMcpArtifactsArgs) {
         deletedAt: null,
         userId: args.userId,
     } satisfies Prisma.ArtifactWhereInput;
+
     const terms = splitWords(args.search ?? "");
 
     const { query, totalMatches } = await resolveArtifactPageQuery({
@@ -93,30 +94,33 @@ export async function addArtifact(
         return (await saveArtifactLink(args)).item;
     }
 
-    const markdown =
+    const content =
         "contentMarkdown" in args
             ? args.contentMarkdown
             : plainTextToMarkdown(args.contentText);
+
     const result = await createArtifactNote(
         args.userId,
-        markdown,
+        content,
         [],
         `mcp:${args.idempotencyKey}`
     );
+
     return result.item;
 }
 
 export function updateArtifact(
     args: z.infer<typeof McpUpdateArtifactInputSchema> & { userId: string }
 ): Promise<ArtifactWithCollections> {
-    const markdown =
+    const content =
         "contentMarkdown" in args
             ? args.contentMarkdown
             : plainTextToMarkdown(args.contentText);
+
     return updateArtifactNote(
         args.userId,
         args.itemId,
-        markdown,
+        content,
         new Date(args.expectedUpdatedAt)
     );
 }
@@ -134,6 +138,7 @@ export async function generateMcpSetupPrompt(
     const token = await generateMcpToken(userId, scopes);
     const endpoint = `${BASE_URL}/mcp`;
     const availableCapabilities: string[] = [];
+
     if (scopes.includes("library:read")) {
         availableCapabilities.push(
             "- list_library_items — Search, browse, and paginate my saved bookmarks and notes (optional: collectionId, limit, offset, search). Note text is a short preview.",
@@ -141,6 +146,7 @@ export async function generateMcpSetupPrompt(
             "- list_collections — See my collections with item counts"
         );
     }
+
     if (scopes.includes("library:write")) {
         availableCapabilities.push(
             "- add_library_item — Save a link ({url, caption?}) or note ({contentMarkdown, idempotencyKey} or {contentText, idempotencyKey}). Retry with the same key and content. Use a new key for a new note."
@@ -184,13 +190,13 @@ If you are Claude Desktop, add this to your claude_desktop_config.json:
   }
 }
 
-If you are Cursor or another client, use the endpoint and Bearer token above.`;
+If you are another client, use the endpoint and Bearer token above.`;
 
     return { endpoint, prompt, token };
 }
 
 /**
- * Verifies a Bearer token for `withMcpAuth`: signature and expiry from the token
+ * Verifies a Bearer token for `withMcpAuth()`: signature and expiry from the token
  * bytes, then the per-user revocation check. Tokens minted before the user's
  * `mcpTokenMinIssuedAt` point are rejected, so a leaked grant is cut by
  * `rotateMcpTokens` without rotating `BETTER_AUTH_SECRET`.

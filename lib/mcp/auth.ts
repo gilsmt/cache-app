@@ -36,7 +36,7 @@ interface TokenPayload {
     userId: string;
 }
 
-function encodePayload(
+function encodePayloadString(
     userId: string,
     issuedAt: number,
     expiresAt: number,
@@ -45,7 +45,7 @@ function encodePayload(
     return `${userId}.${issuedAt}.${expiresAt}.${scopes.join("+")}`;
 }
 
-function decodePayload(payload: string): TokenPayload | null {
+function decodePayloadString(payload: string): TokenPayload | null {
     const parts = payload.split(".");
     if (parts.length < 4) {
         return null;
@@ -83,15 +83,6 @@ export function isMcpScope(value: string): value is McpScope {
 
 /**
  * Generates a stateless HMAC token for MCP authentication.
- *
- * The token encodes `userId`, `issuedAt`, `expiresAt` (TTL: 30 days) and the
- * granted `scopes`, and signs the joined string with `BETTER_AUTH_SECRET`.
- * `scopes` is required so no caller mints a full-access token by omission.
- *
- * Revocation is server-side: `verifyMcpAuthToken` rejects a token whose signed
- * `issuedAt` predates the user's `mcpTokenMinIssuedAt` point, which
- * `rotateMcpTokens` advances. A leaked grant therefore needs no
- * `BETTER_AUTH_SECRET` rotation.
  */
 export async function generateMcpToken(
     userId: string,
@@ -103,7 +94,12 @@ export async function generateMcpToken(
     if (normalized.length === 0) {
         throw new Error("generateMcpToken requires at least one scope.");
     }
-    const payload = encodePayload(userId, issuedAt, expiresAt, normalized);
+    const payload = encodePayloadString(
+        userId,
+        issuedAt,
+        expiresAt,
+        normalized
+    );
     const key = await importKey();
     const signature = await crypto.subtle.sign(
         "HMAC",
@@ -172,7 +168,7 @@ export async function verifyMcpToken(
         return null;
     }
 
-    const parsed = decodePayload(payload);
+    const parsed = decodePayloadString(payload);
     if (!parsed) {
         return null;
     }
