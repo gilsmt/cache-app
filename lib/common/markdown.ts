@@ -118,97 +118,107 @@ function prepareChildren(
         ) {
             changed = true;
         }
-        switch (node.type) {
-            case "html":
-                unsupported.htmlCount += 1;
-                children.splice(index, 1);
-                changed = true;
-                break;
-            case "image":
-            case "imageReference":
-                unsupported.imageCount += 1;
-                children[index] = { type: "text", value: node.alt ?? "" };
-                changed = true;
-                break;
-            case "table":
-                unsupported.tableCount += 1;
-                children[index] = {
-                    children: [{ type: "text", value: nodeText(node) }],
-                    type: "paragraph",
-                };
-                changed = true;
-                break;
-            case "listItem":
-                if (typeof node.checked === "boolean") {
-                    const marker = {
-                        type: "text",
-                        value: node.checked ? "☒ " : "☐ ",
-                    } as const;
-                    const first = node.children[0];
-                    if (first?.type === "paragraph") {
-                        first.children.unshift(marker);
-                    } else {
-                        node.children.unshift({
-                            children: [marker],
-                            type: "paragraph",
-                        });
-                    }
-                    node.checked = null;
-                    unsupported.taskListCount += 1;
-                    changed = true;
-                }
-                break;
-            case "link":
-                if (!SAFE_DOCUMENT_LINK.test(node.url)) {
-                    children.splice(index, 1, ...node.children);
-                    changed = true;
-                }
-                break;
-            case "linkReference":
-                if (
-                    !SAFE_DOCUMENT_LINK.test(
-                        definitions.get(node.identifier) ?? ""
-                    )
-                ) {
-                    children.splice(index, 1, ...node.children);
-                    changed = true;
-                }
-                break;
-            case "definition":
-                if (!SAFE_DOCUMENT_LINK.test(node.url)) {
-                    children.splice(index, 1);
-                    changed = true;
-                }
-                break;
-            case "footnoteReference":
-                children[index] = {
-                    type: "text",
-                    value: `[${node.label ?? node.identifier}]`,
-                };
-                changed = true;
-                break;
-            case "footnoteDefinition":
-                children.splice(
-                    index,
-                    1,
-                    {
-                        children: [
-                            {
-                                type: "text",
-                                value: `[${node.label ?? node.identifier}]`,
-                            },
-                        ],
-                        type: "paragraph",
-                    },
-                    ...node.children
-                );
-                changed = true;
-                break;
-            default:
-                break;
+        if (prepareNodeAt(children, index, definitions, unsupported)) {
+            changed = true;
         }
     }
     return changed;
+}
+
+/** Rewrites the node at `index` in place, reporting whether it changed. */
+function prepareNodeAt(
+    children: Nodes[],
+    index: number,
+    definitions: ReadonlyMap<string, string>,
+    unsupported: UnsupportedConstructReport
+): boolean {
+    const node = children[index];
+    if (!node) {
+        return false;
+    }
+    switch (node.type) {
+        case "html":
+            unsupported.htmlCount += 1;
+            children.splice(index, 1);
+            return true;
+        case "image":
+        case "imageReference":
+            unsupported.imageCount += 1;
+            children[index] = { type: "text", value: node.alt ?? "" };
+            return true;
+        case "table":
+            unsupported.tableCount += 1;
+            children[index] = {
+                children: [{ type: "text", value: nodeText(node) }],
+                type: "paragraph",
+            };
+            return true;
+        case "listItem": {
+            if (typeof node.checked !== "boolean") {
+                return false;
+            }
+            const marker = {
+                type: "text",
+                value: node.checked ? "☒ " : "☐ ",
+            } as const;
+            const first = node.children[0];
+            if (first?.type === "paragraph") {
+                first.children.unshift(marker);
+            } else {
+                node.children.unshift({
+                    children: [marker],
+                    type: "paragraph",
+                });
+            }
+            node.checked = null;
+            unsupported.taskListCount += 1;
+            return true;
+        }
+        case "link":
+            if (SAFE_DOCUMENT_LINK.test(node.url)) {
+                return false;
+            }
+            children.splice(index, 1, ...node.children);
+            return true;
+        case "linkReference":
+            if (
+                SAFE_DOCUMENT_LINK.test(definitions.get(node.identifier) ?? "")
+            ) {
+                return false;
+            }
+            children.splice(index, 1, ...node.children);
+            return true;
+        case "definition":
+            if (SAFE_DOCUMENT_LINK.test(node.url)) {
+                return false;
+            }
+            children.splice(index, 1);
+            return true;
+        case "footnoteReference":
+            children[index] = {
+                type: "text",
+                value: `[${node.label ?? node.identifier}]`,
+            };
+            return true;
+        case "footnoteDefinition":
+            children.splice(
+                index,
+                1,
+                {
+                    children: [
+                        {
+                            type: "text",
+                            value: `[${node.label ?? node.identifier}]`,
+                        },
+                    ],
+                    type: "paragraph",
+                },
+                ...node.children
+            );
+            return true;
+        default:
+            return false;
+    }
 }
 
 function nodeText(node: Nodes): string {
