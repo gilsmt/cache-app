@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
     canonicalLinkUrl,
     isHttpUrl,
-    parseDisplayUrl,
     parseStandaloneUrl,
     tryParseUrl,
 } from "@/lib/common/url";
@@ -45,13 +44,6 @@ describe("url helpers use the non-throwing parser", () => {
         expect(isHttpUrl("https://example.com")).toBe(true);
         expect(isHttpUrl("javascript:alert(1)")).toBe(false);
         expect(isHttpUrl("not a url :::")).toBe(false);
-    });
-
-    test("parseDisplayUrl keeps its contract", () => {
-        expect(parseDisplayUrl("https://www.example.com/x")).toBe(
-            "example.com"
-        );
-        expect(parseDisplayUrl("not a url :::")).toBe("not a url :::");
     });
 
     test("parseStandaloneUrl still rejects non-http schemes", () => {

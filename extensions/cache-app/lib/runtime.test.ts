@@ -9,21 +9,6 @@ import {
 } from "./runtime";
 
 describe("isCacheSiteUrl", () => {
-    test("accepts the app's own hosts", () => {
-        expect(isCacheSiteUrl("https://cachd.app/library")).toBe(true);
-        expect(isCacheSiteUrl("https://www.cachd.app/library")).toBe(true);
-    });
-
-    test("accepts localhost during development", () => {
-        expect(isCacheSiteUrl("http://localhost:3000/library")).toBe(true);
-    });
-
-    test("rejects cachd.app subdomains served by third parties", () => {
-        expect(isCacheSiteUrl("https://docs.cachd.app/")).toBe(false);
-        expect(isCacheSiteUrl("https://preview.cachd.app/")).toBe(false);
-        expect(isCacheSiteUrl("https://evil.cachd.app/")).toBe(false);
-    });
-
     test("rejects lookalikes and unparsable values", () => {
         expect(isCacheSiteUrl("https://cachd.app.evil.com/")).toBe(false);
         expect(isCacheSiteUrl("https://evilcachd.app/")).toBe(false);

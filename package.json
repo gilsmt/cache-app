@@ -27,6 +27,7 @@
         "lint:fix": "ultracite fix",
         "prepare": "husky",
         "start": "next start",
+        "test": "bun test --parallel",
         "translate": "gt translate --ignore-errors",
         "type-check": "tsc --noEmit"
     },

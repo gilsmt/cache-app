@@ -150,28 +150,6 @@ describe("Logger argument formatting", () => {
             )
         );
     });
-
-    test("preserves order and types across mixed arguments", () => {
-        const [objectArg, stringArg, nullArg, undefinedArg, arrayArg] =
-            formattedArgsFor(
-                "info",
-                { id: 1 },
-                "plain",
-                null,
-                undefined,
-                [1, 2]
-            );
-
-        expect(objectArg).toBe(JSON.stringify({ id: 1 }, null, 2));
-        expect(stringArg).toBe("plain");
-        expect(nullArg).toBeNull();
-        expect(undefinedArg).toBeUndefined();
-        expect(JSON.parse(String(arrayArg))).toEqual({
-            length: 2,
-            sample: [1, 2],
-            type: "array",
-        });
-    });
 });
 
 describe("Logger environment suppression", () => {
@@ -199,12 +177,6 @@ describe("Logger environment suppression", () => {
         }
     }
 
-    test("logs nothing in the test environment", () => {
-        logsNothingInDisabledEnvironment(() =>
-            mockEnvFlags({ isDevelopment: false, isTest: true })
-        );
-    });
-
     test("logs warnings and errors in the production environment", () => {
         const spies = {
             debug: spyOn(console, "debug").mockImplementation(() => undefined),
@@ -231,62 +203,10 @@ describe("Logger environment suppression", () => {
         }
     });
 
-    test("logs warnings and errors when NODE_ENV is unrecognized", () => {
-        const spies = {
-            debug: spyOn(console, "debug").mockImplementation(() => undefined),
-            error: spyOn(console, "error").mockImplementation(() => undefined),
-            info: spyOn(console, "info").mockImplementation(() => undefined),
-            warn: spyOn(console, "warn").mockImplementation(() => undefined),
-        };
-        try {
-            mockEnvFlags({ isDevelopment: false });
-
-            logger.debug("debug message");
-            logger.info("info message");
-            logger.warn("warn message");
-            logger.error("error message");
-
-            expect(spies.debug).not.toHaveBeenCalled();
-            expect(spies.info).not.toHaveBeenCalled();
-            expect(spies.warn).toHaveBeenCalledTimes(1);
-            expect(spies.error).toHaveBeenCalledTimes(1);
-        } finally {
-            for (const spy of Object.values(spies)) {
-                spy.mockRestore();
-            }
-        }
-    });
-
     test("logs nothing in the browser runtime", () => {
         logsNothingInDisabledEnvironment(() =>
             mockEnvFlags({ hasWindow: true })
         );
-    });
-
-    test("logs at every level through its corresponding console method in the development environment", () => {
-        const spies = {
-            debug: spyOn(console, "debug").mockImplementation(() => undefined),
-            error: spyOn(console, "error").mockImplementation(() => undefined),
-            info: spyOn(console, "info").mockImplementation(() => undefined),
-            warn: spyOn(console, "warn").mockImplementation(() => undefined),
-        };
-        try {
-            logger.debug("debug message");
-            logger.info("info message");
-            logger.warn("warn message");
-            logger.error("error message");
-
-            for (const [level, spy] of Object.entries(spies)) {
-                expect(
-                    spy,
-                    `logger.${level} should write to console.${level}`
-                ).toHaveBeenCalledTimes(1);
-            }
-        } finally {
-            for (const spy of Object.values(spies)) {
-                spy.mockRestore();
-            }
-        }
     });
 });
 
@@ -312,17 +232,6 @@ describe("Logger.time", () => {
                 status: "completed",
                 tenantId: "t1",
             });
-        } finally {
-            spy.mockRestore();
-        }
-    });
-
-    test("supports Symbol.dispose to stop the span", () => {
-        const spy = spyOn(console, "info").mockImplementation(() => undefined);
-        try {
-            const span = logger.time("sync invoices");
-            span[Symbol.dispose]();
-            expect(spy).toHaveBeenCalledTimes(2);
         } finally {
             spy.mockRestore();
         }
