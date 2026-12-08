@@ -1,16 +1,21 @@
 import type { ArtifactHost } from "@/lib/artifacts/host";
 import { getHostLabel } from "@/lib/artifacts/host";
 import { getChartColorsFromKeys } from "@/lib/common/color";
-import { parseDate } from "@/lib/common/date";
+import { parseDate, toLocalDateKey } from "@/lib/common/date";
 import { collectDuplicateArtifactLinkIds } from "./duplicates";
 
 const RECENT_ITEM_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
-interface HostSegment {
+export interface HostSegment {
     color: string;
     key: ArtifactHost;
     label: string;
     value: number;
+}
+
+export interface HostBreakdown {
+    itemCount: number;
+    segments: readonly HostSegment[];
 }
 
 export interface ArtifactSummary {
@@ -18,14 +23,12 @@ export interface ArtifactSummary {
     addedInLast30DaysCount: number;
     duplicateCount: number;
     favoriteCount: number;
-    hostSegments: readonly HostSegment[];
     itemCount: number;
 }
 
 interface SummaryItem {
     createdAt: Date | string;
     favoritedAt: Date | string | null;
-    host: ArtifactHost;
     id: string;
     kind: "link" | "document";
     url: string | null;
@@ -34,15 +37,12 @@ interface SummaryItem {
 export function buildArtifactSummary(
     items: readonly SummaryItem[]
 ): ArtifactSummary {
-    const hostCounts = new Map<ArtifactHost, number>();
     const addedCountsByDate = new Map<string, number>();
     const nowMs = Date.now();
     let addedInLast30DaysCount = 0;
     let favoriteCount = 0;
 
     for (const item of items) {
-        hostCounts.set(item.host, (hostCounts.get(item.host) ?? 0) + 1);
-
         if (item.favoritedAt !== null) {
             favoriteCount += 1;
         }
@@ -59,31 +59,9 @@ export function buildArtifactSummary(
             addedInLast30DaysCount += 1;
         }
 
-        const date = [
-            String(addedAt.getFullYear()).padStart(4, "0"),
-            String(addedAt.getMonth() + 1).padStart(2, "0"),
-            String(addedAt.getDate()).padStart(2, "0"),
-        ].join("-");
+        const date = toLocalDateKey(addedAt);
         addedCountsByDate.set(date, (addedCountsByDate.get(date) ?? 0) + 1);
     }
-
-    const colorsByHost = getChartColorsFromKeys([...hostCounts.keys()]);
-    const hostSegments: HostSegment[] = [];
-    for (const [host, value] of hostCounts) {
-        const label = getHostLabel(host);
-        const color = colorsByHost.get(host);
-        if (!color) {
-            throw new Error(
-                `Invariant violated: missing chart color for host ${host}`
-            );
-        }
-        hostSegments.push({ color, key: host, label, value });
-    }
-    hostSegments.sort(
-        (first, second) =>
-            second.value - first.value ||
-            first.label.localeCompare(second.label)
-    );
 
     return {
         addedActivity: Array.from(addedCountsByDate, ([date, count]) => ({
@@ -94,6 +72,34 @@ export function buildArtifactSummary(
         duplicateCount: collectDuplicateArtifactLinkIds(items).size,
         favoriteCount,
         itemCount: items.length,
-        hostSegments,
     };
+}
+
+export function buildHostBreakdown(
+    items: readonly { host: ArtifactHost }[]
+): HostBreakdown {
+    const hostCounts = new Map<ArtifactHost, number>();
+    for (const item of items) {
+        hostCounts.set(item.host, (hostCounts.get(item.host) ?? 0) + 1);
+    }
+
+    const colorsByHost = getChartColorsFromKeys([...hostCounts.keys()]);
+    const segments: HostSegment[] = [];
+    for (const [host, value] of hostCounts) {
+        const label = getHostLabel(host);
+        const color = colorsByHost.get(host);
+        if (!color) {
+            throw new Error(
+                `Invariant violated: missing chart color for host ${host}`
+            );
+        }
+        segments.push({ color, key: host, label, value });
+    }
+    segments.sort(
+        (first, second) =>
+            second.value - first.value ||
+            first.label.localeCompare(second.label)
+    );
+
+    return { itemCount: items.length, segments };
 }

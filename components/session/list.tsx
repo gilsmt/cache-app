@@ -216,7 +216,10 @@ import {
     canCheckArtifactLink,
 } from "@/lib/artifacts/link";
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
-import { buildArtifactSummary } from "@/lib/artifacts/summary";
+import {
+    buildArtifactSummary,
+    buildHostBreakdown,
+} from "@/lib/artifacts/summary";
 import type {
     ArtifactCollectionsUpdateResult,
     ArtifactsCollectionsUpdateResult,
@@ -4108,7 +4111,7 @@ export function ItemsList({
         ? lastVisitedItemIds
         : [];
 
-    const baseFilteredItems = filterItems(items, {
+    const filterItemsInput = {
         collectionMembershipFilter,
         domainFilters,
         duplicateItemIds,
@@ -4116,11 +4119,20 @@ export function ItemsList({
         lastVisitedItemIds: activeLastVisitedItemIds,
         searchTerms,
         selectedCollectionIds,
-        hostFilters,
         unreachableFilterEnabled,
         unreachableItemIds,
+    };
+    const baseFilteredItems = filterItems(items, {
+        ...filterItemsInput,
+        hostFilters,
     });
     const filteredItems = filterItemsToAgentView(baseFilteredItems, agentView);
+    const hostBreakdown = buildHostBreakdown(
+        filterItemsToAgentView(
+            filterItems(items, { ...filterItemsInput, hostFilters: [] }),
+            agentView
+        )
+    );
 
     // `groups` projects this list into sections and repeats items that belong to
     // several collections. Result counts and exports must read this list instead.
@@ -4666,6 +4678,14 @@ export function ItemsList({
         setAgentView(null);
     });
 
+    const handleToggleDuplicatesFilter = useStableCallback(() => {
+        setDuplicatesFilterEnabled(!duplicatesFilterEnabled);
+    });
+
+    const handleToggleHostFilter = useStableCallback((host: ArtifactHost) => {
+        setHostFilters((current) => toggleValue(current, host));
+    });
+
     const stackEntries = buildComposerStackEntries({
         agentViewTitle: agentView?.title ?? null,
         collectionMembershipFilter,
@@ -5120,16 +5140,41 @@ export function ItemsList({
                                                             "none"
                                                         }
                                                     />
-                                                    <SummaryPopup
-                                                        onClearFilters={
-                                                            canClear
-                                                                ? clearLibraryPalette
-                                                                : undefined
-                                                        }
-                                                        summary={buildArtifactSummary(
-                                                            filteredItems
-                                                        )}
-                                                    />
+                                                    <SummaryPopup>
+                                                        <SummaryDataList
+                                                            activeHosts={
+                                                                hostFilters
+                                                            }
+                                                            hostBreakdown={
+                                                                hostBreakdown
+                                                            }
+                                                            isDuplicatesFilterActive={
+                                                                duplicatesFilterEnabled
+                                                            }
+                                                            onToggleDuplicates={
+                                                                handleToggleDuplicatesFilter
+                                                            }
+                                                            onToggleHost={
+                                                                handleToggleHostFilter
+                                                            }
+                                                            summary={buildArtifactSummary(
+                                                                filteredItems
+                                                            )}
+                                                        >
+                                                            {canClear ? (
+                                                                <SummaryDataListTrigger
+                                                                    onClick={
+                                                                        clearLibraryPalette
+                                                                    }
+                                                                >
+                                                                    <T>
+                                                                        Reset
+                                                                        filters
+                                                                    </T>
+                                                                </SummaryDataListTrigger>
+                                                            ) : null}
+                                                        </SummaryDataList>
+                                                    </SummaryPopup>
                                                 </Summary>
                                                 <OnboardingMenu
                                                     hasUsedIntegration={

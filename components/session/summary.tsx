@@ -1,11 +1,14 @@
 "use client";
 
+import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
+import { T, useGT } from "gt-next";
 import * as HeatGraph from "heat-graph";
 import type { LucideIcon } from "lucide-react";
 import {
     CalendarDays,
     ChartPie,
+    Check,
     Clock,
     Files,
     Grid2x2,
@@ -32,7 +35,13 @@ import {
     PopoverPopup,
     PopoverTrigger,
 } from "@/components/ui/popover";
-import type { ArtifactSummary } from "@/lib/artifacts/summary";
+import type { ArtifactHost } from "@/lib/artifacts/host";
+import type {
+    ArtifactSummary,
+    HostBreakdown,
+    HostSegment,
+} from "@/lib/artifacts/summary";
+import { toLocalDateKey } from "@/lib/common/date";
 import { formatSharePercent } from "@/lib/common/number";
 
 const ACTIVITY_COLOR_SCALE = [
@@ -49,9 +58,26 @@ const ACTIVITY_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
     year: "numeric",
 });
 
+const ACTIVITY_MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+});
+
+const ACTIVITY_WINDOW_DAY_COUNT = 365;
+
+interface ActivityWindow {
+    activity: HeatGraph.DataPoint[];
+    end: Date;
+    start: Date;
+    totalCount: number;
+}
+
 interface DataListRow {
     icon: LucideIcon;
-    label: string;
+    isActive?: boolean;
+    isDisabled?: boolean;
+    key: string;
+    label: React.ReactNode;
+    onSelect?: () => void;
     value: number;
 }
 
@@ -71,8 +97,37 @@ function formatShareValue(value: number, total: number): React.ReactNode {
     );
 }
 
-function formatItemCount(count: number): string {
-    return `${count} item${count === 1 ? "" : "s"}`;
+function formatAddedCount(count: number, gt: ReturnType<typeof useGT>): string {
+    return count === 1
+        ? gt("1 item added")
+        : gt("{count} items added", { count });
+}
+
+function getActivityWindow(
+    activity: ArtifactSummary["addedActivity"]
+): ActivityWindow {
+    const now = new Date();
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const start = new Date(
+        end.getFullYear(),
+        end.getMonth(),
+        end.getDate() - (ACTIVITY_WINDOW_DAY_COUNT - 1)
+    );
+    const startKey = toLocalDateKey(start);
+    const endKey = toLocalDateKey(end);
+    const windowedActivity = activity.filter(
+        (point) => point.date >= startKey && point.date <= endKey
+    );
+
+    return {
+        activity: windowedActivity,
+        end,
+        start,
+        totalCount: windowedActivity.reduce(
+            (total, point) => total + point.count,
+            0
+        ),
+    };
 }
 
 export function Summary(props: React.ComponentProps<typeof Popover>) {
@@ -113,20 +168,13 @@ export function SummaryTrigger({
     );
 }
 
-interface SummaryPopupProps extends React.ComponentProps<typeof PopoverPopup> {
-    onClearFilters?: () => void;
-    summary: ArtifactSummary;
-}
-
 export function SummaryPopup({
     className,
-    summary,
-    onClearFilters,
     side = "top",
     align = "start",
     positionMethod = "fixed",
     ...props
-}: SummaryPopupProps) {
+}: React.ComponentProps<typeof PopoverPopup>) {
     return (
         <PopoverPopup
             {...props}
@@ -134,34 +182,27 @@ export function SummaryPopup({
             className={cn("min-w-72", className)}
             positionMethod={positionMethod}
             side={side}
-        >
-            <SummaryDataList
-                actions={
-                    onClearFilters ? (
-                        <PopoverClose
-                            render={
-                                <DataListItemButton onClick={onClearFilters} />
-                            }
-                        >
-                            Reset filters
-                        </PopoverClose>
-                    ) : undefined
-                }
-                summary={summary}
-            />
-        </PopoverPopup>
+        />
     );
 }
 
-interface SummaryDataListProps
-    extends Omit<React.ComponentProps<typeof DataList>, "children"> {
-    actions?: React.ReactNode;
+interface SummaryDataListProps extends React.ComponentProps<typeof DataList> {
+    activeHosts: readonly ArtifactHost[];
+    hostBreakdown: HostBreakdown;
+    isDuplicatesFilterActive: boolean;
+    onToggleDuplicates: () => void;
+    onToggleHost: (host: ArtifactHost) => void;
     summary: ArtifactSummary;
 }
 
-function SummaryDataList({
-    actions,
+export function SummaryDataList({
+    activeHosts,
+    children,
     className,
+    hostBreakdown,
+    isDuplicatesFilterActive,
+    onToggleDuplicates,
+    onToggleHost,
     summary,
     ...props
 }: SummaryDataListProps) {
@@ -171,46 +212,54 @@ function SummaryDataList({
         duplicateCount,
         favoriteCount,
         itemCount,
-        hostSegments,
     } = summary;
+    const { itemCount: hostItemCount, segments: hostSegments } = hostBreakdown;
 
-    const rows: readonly DataListRow[] = [
-        { icon: Star, label: "Favorites", value: favoriteCount },
+    const items: readonly DataListRow[] = [
+        {
+            icon: Star,
+            key: "favorites",
+            label: <T>Favorites</T>,
+            value: favoriteCount,
+        },
         {
             icon: Clock,
-            label: "Added in last 30 days",
+            key: "added-in-last-30-days",
+            label: <T>Added in last 30 days</T>,
             value: addedInLast30DaysCount,
         },
         {
             icon: Files,
-            label: "Duplicates",
+            isActive: isDuplicatesFilterActive,
+            isDisabled: duplicateCount === 0 && !isDuplicatesFilterActive,
+            key: "duplicates",
+            label: <T>Duplicates</T>,
+            onSelect: onToggleDuplicates,
             value: duplicateCount,
         },
     ];
 
     const hasHostSegments = hostSegments.length > 0;
 
+    const endAddon = hasHostSegments ? (
+        <DataListBarChart
+            className="ml-auto max-w-1/3 group-data-open/collapsible:hidden"
+            isDecorative
+            segments={hostSegments}
+        />
+    ) : null;
+
     return (
         <DataList {...props} className={cn("-my-2", className)}>
-            {actions ? (
+            {children ? (
                 <>
-                    {actions}
+                    {children}
                     <DataListSeparator />
                 </>
             ) : null}
             <DataListSection defaultOpen>
-                <DataListSectionTrigger
-                    endAddon={
-                        hasHostSegments ? (
-                            <DataListBarChart
-                                className="ml-auto max-w-1/3 group-data-open/collapsible:hidden"
-                                isDecorative
-                                segments={hostSegments}
-                            />
-                        ) : null
-                    }
-                >
-                    Summary
+                <DataListSectionTrigger endAddon={endAddon}>
+                    <T>Summary</T>
                 </DataListSectionTrigger>
                 <DataListSectionContent>
                     {hasHostSegments ? (
@@ -221,86 +270,209 @@ function SummaryDataList({
                             />
                             <DataListGroup>
                                 {hostSegments.map((segment) => (
-                                    <DataListItem
+                                    <SummaryHostSegmentItem
+                                        isActive={activeHosts.includes(
+                                            segment.key
+                                        )}
+                                        itemCount={hostItemCount}
                                         key={segment.key}
-                                        segmentKey={segment.key}
-                                    >
-                                        <DataListLabel>
-                                            {segment.label}
-                                        </DataListLabel>
-                                        <DataListValue>
-                                            <span className="flex size-4 shrink-0 items-center justify-center sm:size-3.5">
-                                                <span
-                                                    aria-hidden
-                                                    className="size-2 shrink-0 rounded-full"
-                                                    style={{
-                                                        backgroundColor:
-                                                            segment.color,
-                                                    }}
-                                                />
-                                            </span>
-                                            {formatShareValue(
-                                                segment.value,
-                                                itemCount
-                                            )}
-                                        </DataListValue>
-                                    </DataListItem>
+                                        onToggleHost={onToggleHost}
+                                        segment={segment}
+                                    />
                                 ))}
                             </DataListGroup>
                         </>
                     ) : (
                         <SummaryEmpty
-                            description="Saved items show up here grouped by host."
+                            description={
+                                <T>Saved items show up here grouped by host.</T>
+                            }
                             icon={ChartPie}
-                            title="No hosts yet"
+                            title={<T>No saved items yet</T>}
                         />
                     )}
                 </DataListSectionContent>
             </DataListSection>
             <DataListSeparator />
             <DataListSection>
-                <DataListSectionTrigger>Library</DataListSectionTrigger>
+                <DataListSectionTrigger>
+                    <T>Library</T>
+                </DataListSectionTrigger>
                 <DataListSectionContent>
                     <DataListGroup>
-                        {rows.map(({ icon: Icon, label, value }) => (
-                            <DataListItem key={label}>
-                                <DataListLabel>{label}</DataListLabel>
-                                <DataListValue>
-                                    <Icon aria-hidden focusable="false" />
-                                    {formatShareValue(value, itemCount)}
-                                </DataListValue>
-                            </DataListItem>
-                        ))}
+                        {items.map(
+                            ({
+                                icon: Icon,
+                                isActive = false,
+                                isDisabled = false,
+                                key,
+                                label,
+                                onSelect,
+                                value,
+                            }) => (
+                                <DataListItem
+                                    className={
+                                        onSelect ? "relative" : undefined
+                                    }
+                                    key={key}
+                                >
+                                    <DataListLabel>
+                                        {onSelect ? (
+                                            <SummaryDataListAction
+                                                isActive={isActive}
+                                                isDisabled={isDisabled}
+                                                onClick={onSelect}
+                                            >
+                                                {label}
+                                            </SummaryDataListAction>
+                                        ) : (
+                                            label
+                                        )}
+                                    </DataListLabel>
+                                    <DataListValue>
+                                        <Icon aria-hidden focusable="false" />
+                                        {formatShareValue(value, itemCount)}
+                                    </DataListValue>
+                                </DataListItem>
+                            )
+                        )}
                     </DataListGroup>
                 </DataListSectionContent>
             </DataListSection>
             <DataListSeparator />
             <DataListSection>
-                <DataListSectionTrigger>Activity</DataListSectionTrigger>
+                <DataListSectionTrigger>
+                    <T>Activity</T>
+                </DataListSectionTrigger>
                 <DataListSectionContent>
-                    <ActivityHeatGraph activity={addedActivity} />
+                    <SummaryActivity activity={addedActivity} />
                 </DataListSectionContent>
             </DataListSection>
         </DataList>
     );
 }
 
-interface ActivityHeatGraphProps {
+export function SummaryDataListTrigger(
+    props: React.ComponentProps<typeof PopoverClose>
+) {
+    return <PopoverClose {...props} render={<DataListItemButton />} />;
+}
+
+interface SummaryEmptyProps {
+    description: React.ReactNode;
+    icon: LucideIcon;
+    title: React.ReactNode;
+}
+
+function SummaryEmpty({ description, icon: Icon, title }: SummaryEmptyProps) {
+    return (
+        <div className="col-span-full flex flex-col items-center gap-1.5 px-2 py-6 text-center">
+            <span className="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-full">
+                <Icon aria-hidden className="size-4" focusable="false" />
+            </span>
+            <p className="text-foreground text-xs leading-tight font-medium">
+                {title}
+            </p>
+            <p className="text-muted-foreground max-w-55 text-xs leading-snug text-balance">
+                {description}
+            </p>
+        </div>
+    );
+}
+
+interface SummaryDataListActionProps {
+    children: React.ReactNode;
+    isActive: boolean;
+    isDisabled?: boolean;
+    onClick: () => void;
+}
+
+function SummaryDataListAction({
+    children,
+    isActive,
+    isDisabled = false,
+    onClick,
+}: SummaryDataListActionProps) {
+    return (
+        <button
+            aria-pressed={isActive}
+            className="focus-visible:after:ring-ring inline-flex max-w-full cursor-pointer items-center gap-1 text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 disabled:cursor-default disabled:opacity-50"
+            disabled={isDisabled}
+            onClick={onClick}
+            type="button"
+        >
+            {children}
+            {isActive ? (
+                <Check
+                    aria-hidden
+                    className="size-3 shrink-0"
+                    focusable="false"
+                />
+            ) : null}
+        </button>
+    );
+}
+
+interface SummaryHostSegmentItemProps {
+    isActive: boolean;
+    itemCount: number;
+    onToggleHost: (host: ArtifactHost) => void;
+    segment: HostSegment;
+}
+
+function SummaryHostSegmentItem({
+    isActive,
+    itemCount,
+    onToggleHost,
+    segment,
+}: SummaryHostSegmentItemProps) {
+    const handleToggleHost = useStableCallback(() => {
+        onToggleHost(segment.key);
+    });
+
+    return (
+        <DataListItem className="relative" segmentKey={segment.key}>
+            <DataListLabel>
+                <SummaryDataListAction
+                    isActive={isActive}
+                    onClick={handleToggleHost}
+                >
+                    {segment.label}
+                </SummaryDataListAction>
+            </DataListLabel>
+            <DataListValue>
+                <span className="flex size-4 shrink-0 items-center justify-center sm:size-3.5">
+                    <span
+                        aria-hidden
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: segment.color }}
+                    />
+                </span>
+                {formatShareValue(segment.value, itemCount)}
+            </DataListValue>
+        </DataListItem>
+    );
+}
+
+interface SummaryActivityProps {
     activity: ArtifactSummary["addedActivity"];
 }
 
-function ActivityHeatGraph({ activity }: ActivityHeatGraphProps) {
-    const totalAddedCount = activity.reduce(
-        (total, point) => total + point.count,
-        0
-    );
+function SummaryActivity({ activity }: SummaryActivityProps) {
+    const gt = useGT();
+    const {
+        activity: windowedActivity,
+        end,
+        start,
+        totalCount,
+    } = getActivityWindow(activity);
 
-    if (totalAddedCount <= 0) {
+    if (totalCount <= 0) {
         return (
             <SummaryEmpty
-                description="New saves light up this year view."
+                description={<T>New saves light up this year view.</T>}
                 icon={CalendarDays}
-                title="No activity yet"
+                title={<T>No activity in the past year</T>}
             />
         );
     }
@@ -308,11 +480,20 @@ function ActivityHeatGraph({ activity }: ActivityHeatGraphProps) {
     return (
         <div className="col-span-full grid w-full min-w-0 gap-2">
             <HeatGraph.Root
-                aria-label={`Daily activity graph over the past year, ${formatItemCount(totalAddedCount)} added`}
+                aria-label={
+                    totalCount === 1
+                        ? gt("Daily activity over the past year, 1 item added")
+                        : gt(
+                              "Daily activity over the past year, {count} items added",
+                              { count: totalCount }
+                          )
+                }
                 className="grid gap-2"
                 colorScale={ACTIVITY_COLOR_SCALE}
-                data={[...activity]}
+                data={windowedActivity}
+                end={end}
                 role="img"
+                start={start}
                 weekStart="monday"
             >
                 <div className="text-muted-foreground/80 relative h-3 text-[10px]">
@@ -329,7 +510,9 @@ function ActivityHeatGraph({ activity }: ActivityHeatGraphProps) {
                                         left: `${(label.column / totalWeeks) * 100}%`,
                                     }}
                                 >
-                                    {HeatGraph.MONTH_SHORT[label.month]}
+                                    {ACTIVITY_MONTH_FORMATTER.format(
+                                        new Date(2000, label.month, 1)
+                                    )}
                                 </span>
                             ) : null
                         }
@@ -343,7 +526,7 @@ function ActivityHeatGraph({ activity }: ActivityHeatGraphProps) {
                 <HeatGraph.Tooltip className="bg-popover text-popover-foreground z-50 rounded-md border px-2 py-1 text-xs shadow-md">
                     {({ cell }) => (
                         <>
-                            {formatItemCount(cell.count)} added{" "}
+                            {formatAddedCount(cell.count, gt)}{" "}
                             {ACTIVITY_DATE_FORMATTER.format(cell.date)}
                         </>
                     )}
@@ -353,7 +536,9 @@ function ActivityHeatGraph({ activity }: ActivityHeatGraphProps) {
                 aria-hidden="true"
                 className="text-muted-foreground flex items-center justify-end gap-0.75 text-[10px]"
             >
-                <span>Less</span>
+                <span>
+                    <T>Less</T>
+                </span>
                 {ACTIVITY_COLOR_SCALE.map((color) => (
                     <span
                         className="size-1.5 rounded-xs"
@@ -361,30 +546,10 @@ function ActivityHeatGraph({ activity }: ActivityHeatGraphProps) {
                         style={{ backgroundColor: color }}
                     />
                 ))}
-                <span>More</span>
+                <span>
+                    <T>More</T>
+                </span>
             </div>
-        </div>
-    );
-}
-
-interface SummaryEmptyProps {
-    description: string;
-    icon: LucideIcon;
-    title: string;
-}
-
-function SummaryEmpty({ description, icon: Icon, title }: SummaryEmptyProps) {
-    return (
-        <div className="col-span-full flex flex-col items-center gap-1.5 px-2 py-6 text-center">
-            <span className="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-full">
-                <Icon aria-hidden className="size-4" focusable="false" />
-            </span>
-            <p className="text-foreground text-xs leading-tight font-medium">
-                {title}
-            </p>
-            <p className="text-muted-foreground max-w-55 text-xs leading-snug text-balance">
-                {description}
-            </p>
         </div>
     );
 }
