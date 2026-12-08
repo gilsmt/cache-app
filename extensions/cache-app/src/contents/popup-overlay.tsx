@@ -1,6 +1,6 @@
 import cssText from "data-text:../popup.module.css";
 import type { PlasmoCSConfig, PlasmoGetOverlayAnchor } from "plasmo";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type {
     ClipResponse,
     CreateCollectionResponse,
@@ -424,7 +424,22 @@ function PopupPanel({
     const [clipError, setClipError] = useState<string | null>(null);
     const [isClipping, setIsClipping] = useState(false);
     const [clipSuccess, setClipSuccess] = useState(false);
+    const successCloseTimeoutRef = useRef<number | null>(null);
+    const isDisposedRef = useRef(false);
     const clipLabelId = useId();
+
+    // The panel unmounts on close, so a reopen starts a fresh instance. Mark this
+    // one disposed so a late clip result cannot schedule a close for the new popup,
+    // and clear any pending success close.
+    useEffect(
+        () => () => {
+            isDisposedRef.current = true;
+            if (successCloseTimeoutRef.current !== null) {
+                window.clearTimeout(successCloseTimeoutRef.current);
+            }
+        },
+        []
+    );
 
     const isUnsupported = isUnsupportedClipUrl(tab.url);
     const isSocial = !isUnsupported && isSocialImportUrl(tab.url);
@@ -551,8 +566,14 @@ function PopupPanel({
                 collectionIds: ids,
             });
             void persistLastClipCollectionIds(ids);
+            if (isDisposedRef.current) {
+                return;
+            }
             setClipSuccess(true);
-            window.setTimeout(onClose, POPUP_SUCCESS_CLOSE_DELAY_MS);
+            successCloseTimeoutRef.current = window.setTimeout(() => {
+                successCloseTimeoutRef.current = null;
+                onClose();
+            }, POPUP_SUCCESS_CLOSE_DELAY_MS);
         } catch (error) {
             setClipError(
                 error instanceof Error
