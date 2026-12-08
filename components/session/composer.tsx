@@ -45,16 +45,21 @@ import {
 import { blobToDataURL } from "@/lib/common/blob";
 import type { FileAttachment } from "@/lib/common/file";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import { normalizeWhitespace } from "@/lib/common/string";
 import { AI_INPUT_MAX_LENGTH } from "@/lib/session/ai/constants";
 import {
     THREAD_ATTACHMENT_ACCEPT,
+    THREAD_ATTACHMENT_FILENAME_MAX_LENGTH,
     THREAD_ATTACHMENT_MAX_COUNT,
     THREAD_ATTACHMENT_MAX_SIZE_BYTES,
+    THREAD_ATTACHMENT_MEDIA_TYPES,
 } from "@/lib/session/threads/attachments";
 
 const log = createLogger("Composer");
 
-const ATTACHMENT_MEDIA_TYPES = new Set(THREAD_ATTACHMENT_ACCEPT.split(","));
+const ATTACHMENT_MEDIA_TYPES = new Set<string>(THREAD_ATTACHMENT_MEDIA_TYPES);
+
+const EMPTY_ITEMS: readonly never[] = [];
 
 const MARKDOWN_CODE_FENCE_PATTERN = /```[\s\S]*?(?:```|$)/gu;
 const MARKDOWN_IMAGE_PATTERN = /!\[([^\]]*)\]\([^)]*\)/gu;
@@ -69,7 +74,6 @@ const MARKDOWN_TABLE_ROW_PATTERN = /^[ \t]*\|?[ \t:|-]+\|?[ \t]*$/gmu;
 const MARKDOWN_TABLE_EDGE_PIPE_PATTERN = /^[ \t]*\||\|[ \t]*$/gmu;
 const MARKDOWN_TABLE_PIPE_PATTERN = /\|/gu;
 const MARKDOWN_EMPHASIS_PATTERN = /(\*\*|__|\*|~~)(.+?)\1/gu;
-const WHITESPACE_COLLAPSE_PATTERN = /\s+/gu;
 
 export interface ComposerAttachment extends FileAttachment {
     id: string;
@@ -130,7 +134,55 @@ function toSpeakableText(markdown: string): string {
         text = text.replace(MARKDOWN_EMPHASIS_PATTERN, "$2");
     }
 
-    return text.replace(WHITESPACE_COLLAPSE_PATTERN, " ").trim();
+    return normalizeWhitespace(text);
+}
+
+function getAttachmentSelectionError(
+    files: FileList,
+    attachments: readonly DraftAttachment[],
+    gt: ReturnType<typeof useGT>
+): string | null {
+    if (attachments.length + files.length > THREAD_ATTACHMENT_MAX_COUNT) {
+        return gt("Attach up to {count} files.", {
+            count: THREAD_ATTACHMENT_MAX_COUNT,
+        });
+    }
+
+    let sizeBytes = 0;
+    for (const attachment of attachments) {
+        sizeBytes += attachment.sizeBytes;
+    }
+    for (const file of files) {
+        if (
+            !ATTACHMENT_MEDIA_TYPES.has(file.type) ||
+            file.name.length > THREAD_ATTACHMENT_FILENAME_MAX_LENGTH
+        ) {
+            return gt(
+                "Choose a PNG, JPEG, WebP, GIF, PDF, or plain text file with a name up to {maxLength} characters.",
+                { maxLength: THREAD_ATTACHMENT_FILENAME_MAX_LENGTH }
+            );
+        }
+        sizeBytes += file.size;
+    }
+
+    if (sizeBytes > THREAD_ATTACHMENT_MAX_SIZE_BYTES) {
+        return gt("Files must total {size} MiB or less.", {
+            size: THREAD_ATTACHMENT_MAX_SIZE_BYTES / (1024 * 1024),
+        });
+    }
+
+    return null;
+}
+
+async function toDraftAttachment(file: File): Promise<DraftAttachment> {
+    return {
+        filename: file.name,
+        id: crypto.randomUUID(),
+        mediaType: file.type,
+        sizeBytes: file.size,
+        type: "file",
+        url: await blobToDataURL(file),
+    };
 }
 
 interface ComposerProps {
@@ -180,47 +232,21 @@ export function Composer({
             return;
         }
         setAttachmentError(null);
-        if (attachments.length + files.length > THREAD_ATTACHMENT_MAX_COUNT) {
-            setAttachmentError(gt("Attach up to 5 files."));
-            return;
-        }
-        let sizeBytes = 0;
-        for (const attachment of attachments) {
-            sizeBytes += attachment.sizeBytes;
-        }
-        for (const file of files) {
-            if (
-                !ATTACHMENT_MEDIA_TYPES.has(file.type) ||
-                file.name.length > 255
-            ) {
-                setAttachmentError(
-                    gt(
-                        "Choose a PNG, JPEG, WebP, GIF, PDF, or plain text file with a name under 256 characters."
-                    )
-                );
-                return;
-            }
-            sizeBytes += file.size;
-        }
-        if (sizeBytes > THREAD_ATTACHMENT_MAX_SIZE_BYTES) {
-            setAttachmentError(gt("Files must total 3 MiB or less."));
+
+        const selectionError = getAttachmentSelectionError(
+            files,
+            attachments,
+            gt
+        );
+        if (selectionError) {
+            setAttachmentError(selectionError);
             return;
         }
         isPreparingFilesRef.current = true;
         setIsPreparingFiles(true);
         try {
             const next = await Promise.all(
-                Array.from(
-                    files,
-                    async (file): Promise<DraftAttachment> => ({
-                        filename: file.name,
-                        id: crypto.randomUUID(),
-                        mediaType: file.type,
-                        sizeBytes: file.size,
-                        type: "file",
-                        url: await blobToDataURL(file),
-                    })
-                )
+                Array.from(files, toDraftAttachment)
             );
             setAttachments((current) => [...current, ...next]);
         } catch (error) {
@@ -316,7 +342,7 @@ export function ComposerInput({
     children,
     className,
     filteredItems,
-    items = [],
+    items = EMPTY_ITEMS,
     maxLength = AI_INPUT_MAX_LENGTH,
     onKeyDown,
     onPaste,
@@ -351,11 +377,13 @@ export function ComposerInput({
             if (event.currentTarget.tagName !== "TEXTAREA") {
                 return;
             }
+            const hasNavigableItems =
+                items.length > 0 || !!filteredItems?.length;
             if (
                 event.key === "Home" ||
                 event.key === "End" ||
                 ((event.key === "ArrowUp" || event.key === "ArrowDown") &&
-                    ((items.length === 0 && !filteredItems?.length) ||
+                    (!hasNavigableItems ||
                         event.shiftKey ||
                         event.ctrlKey ||
                         event.metaKey ||
@@ -538,7 +566,7 @@ export function ComposerChip({ label, onRemove }: ComposerChipProps) {
                 type="button"
                 variant="ghost"
             >
-                <XIcon className="size-3.5" />
+                <XIcon aria-hidden className="size-3.5" />
             </Button>
         </span>
     );
@@ -578,7 +606,7 @@ export function ComposerAttachmentChip({
                     size="icon-xs"
                     type="button"
                 >
-                    <XIcon className="size-3.5" />
+                    <XIcon aria-hidden className="size-3.5" />
                 </AttachmentRemove>
             </Attachment>
             <PopoverPopup align="start" className="max-w-80 p-2">
@@ -634,9 +662,12 @@ export function CopyResponseButton({ value }: CopyResponseButtonProps) {
             variant="ghost"
         >
             {isCopied ? (
-                <Check className="text-success size-3.5" />
+                <Check aria-hidden className="text-success size-3.5" />
             ) : (
-                <CopyIcon className="text-muted-foreground size-3.5" />
+                <CopyIcon
+                    aria-hidden
+                    className="text-muted-foreground size-3.5"
+                />
             )}
         </Button>
     );
@@ -650,26 +681,33 @@ export function ReadAloudResponseButton({
     value,
 }: ReadAloudResponseButtonProps) {
     const gt = useGT();
-    const { isSpeaking, isSupported, stop, toggle } = useSpeechSynthesis();
-
-    const speakable = toSpeakableText(value);
-    const spokenTextRef = React.useRef<string | null>(null);
-    const activeSpeakable = isSpeaking ? speakable : null;
+    const { isSpeaking, isSupported, speak, stop } = useSpeechSynthesis();
+    const spokenValueRef = React.useRef<string | null>(null);
 
     React.useEffect(() => {
+        if (!isSpeaking) {
+            spokenValueRef.current = null;
+            return;
+        }
         if (
-            activeSpeakable !== null &&
-            activeSpeakable !== spokenTextRef.current
+            spokenValueRef.current !== null &&
+            spokenValueRef.current !== value
         ) {
             stop();
         }
-    }, [activeSpeakable, stop]);
+    }, [isSpeaking, value, stop]);
 
     const handleToggle = useStableCallback(() => {
-        if (!isSpeaking) {
-            spokenTextRef.current = speakable;
+        if (isSpeaking) {
+            stop();
+            return;
         }
-        toggle(speakable);
+        const speakable = toSpeakableText(value);
+        if (speakable.length === 0) {
+            return;
+        }
+        spokenValueRef.current = value;
+        speak(speakable);
     });
 
     const label = isSpeaking
@@ -682,8 +720,8 @@ export function ReadAloudResponseButton({
 
     return (
         <Button
-            aria-pressed={isSpeaking}
-            disabled={speakable.length === 0}
+            aria-label={label}
+            disabled={value.trim().length === 0}
             onClick={handleToggle}
             size="icon-xs"
             title={label}

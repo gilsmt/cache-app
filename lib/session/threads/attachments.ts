@@ -1,7 +1,15 @@
 import * as z from "zod";
 
-export const THREAD_ATTACHMENT_ACCEPT =
-    "image/png,image/jpeg,image/webp,image/gif,text/plain,application/pdf";
+export const THREAD_ATTACHMENT_MEDIA_TYPES = [
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/gif",
+    "text/plain",
+    "application/pdf",
+] as const;
+export const THREAD_ATTACHMENT_ACCEPT = THREAD_ATTACHMENT_MEDIA_TYPES.join(",");
+export const THREAD_ATTACHMENT_FILENAME_MAX_LENGTH = 255;
 export const THREAD_ATTACHMENT_MAX_COUNT = 5;
 export const THREAD_ATTACHMENT_MAX_SIZE_BYTES = 3 * 1024 * 1024;
 
@@ -12,15 +20,11 @@ const BASE64_INVALID_CHARACTER = /[^A-Za-z0-9+/]/u;
 export const ThreadAttachmentsSchema = z
     .array(
         z.strictObject({
-            filename: z.string().max(255).optional(),
-            mediaType: z.enum([
-                "image/png",
-                "image/jpeg",
-                "image/webp",
-                "image/gif",
-                "text/plain",
-                "application/pdf",
-            ]),
+            filename: z
+                .string()
+                .max(THREAD_ATTACHMENT_FILENAME_MAX_LENGTH)
+                .optional(),
+            mediaType: z.enum(THREAD_ATTACHMENT_MEDIA_TYPES),
             type: z.literal("file"),
             url: z.string(),
         })
