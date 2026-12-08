@@ -480,6 +480,69 @@ export async function getThreadIdForMessage(args: {
     return thread?.id ?? null;
 }
 
+/**
+ * Resolves the thread a turn belongs to, creating it when the turn opens a new
+ * chat. Throws when an existing thread id no longer points at a live chat.
+ */
+async function resolveTurnThread(
+    tx: Prisma.TransactionClient,
+    args: {
+        message: { id: string };
+        userId: string;
+    } & ({ threadId: string } | { title: string })
+): Promise<{ id: string; pendingMessageId: string | null }> {
+    if ("threadId" in args) {
+        const thread = await tx.chat.findFirst({
+            select: { id: true, pendingMessageId: true },
+            where: { id: args.threadId, userId: args.userId },
+        });
+        if (thread) {
+            return thread;
+        }
+    } else {
+        const existingThread = await findThreadForMessage(tx, {
+            messageId: args.message.id,
+            userId: args.userId,
+        });
+        if (existingThread) {
+            return existingThread;
+        }
+        return await tx.chat.create({
+            data: {
+                title: buildThreadTitle(args.title),
+                userId: args.userId,
+            },
+            select: { id: true, pendingMessageId: true },
+        });
+    }
+
+    throw new ThreadError({
+        code: "not_found",
+        message: "That chat is no longer available.",
+        operation: "startThreadTurn",
+    });
+}
+
+function isSameThreadMessage(
+    saved: ThreadMessageItem,
+    incoming: { attachments: ThreadAttachment[]; content: string }
+): boolean {
+    if (
+        saved.content !== incoming.content ||
+        saved.attachments.length !== incoming.attachments.length
+    ) {
+        return false;
+    }
+    return saved.attachments.every((attachment, index) => {
+        const next = incoming.attachments[index];
+        return (
+            attachment.filename === next.filename &&
+            attachment.mediaType === next.mediaType &&
+            attachment.url === next.url
+        );
+    });
+}
+
 export async function startThreadTurn(
     args: {
         message: {
@@ -504,37 +567,7 @@ export async function startThreadTurn(
     );
 
     return await prisma.$transaction(async (tx) => {
-        let thread =
-            "threadId" in args
-                ? await tx.chat.findFirst({
-                      select: { id: true, pendingMessageId: true },
-                      where: { id: args.threadId, userId: args.userId },
-                  })
-                : null;
-        if (!("threadId" in args)) {
-            const existingThread = await findThreadForMessage(tx, {
-                messageId: args.message.id,
-                userId: args.userId,
-            });
-            thread =
-                existingThread ??
-                (await tx.chat.create({
-                    data: {
-                        title: buildThreadTitle(args.title),
-                        userId: args.userId,
-                    },
-                    select: { id: true, pendingMessageId: true },
-                }));
-        }
-
-        if (!thread) {
-            throw new ThreadError({
-                code: "not_found",
-                message: "That chat is no longer available.",
-                operation: "startThreadTurn",
-            });
-        }
-
+        const thread = await resolveTurnThread(tx, args);
         const previousPendingId = thread.pendingMessageId;
 
         const claimed = await tx.chat.updateMany({
@@ -635,18 +668,7 @@ export async function startThreadTurn(
             });
         }
 
-        if (
-            retried.content !== args.message.content ||
-            retried.attachments.length !== args.message.attachments.length ||
-            retried.attachments.some((attachment, index) => {
-                const incoming = args.message.attachments[index];
-                return (
-                    attachment.filename !== incoming.filename ||
-                    attachment.mediaType !== incoming.mediaType ||
-                    attachment.url !== incoming.url
-                );
-            })
-        ) {
+        if (!isSameThreadMessage(retried, args.message)) {
             throw new ThreadError({
                 code: "invalid_input",
                 message:

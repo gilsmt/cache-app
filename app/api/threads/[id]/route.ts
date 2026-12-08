@@ -1,4 +1,11 @@
-import type { ModelMessage, ToolSet, UIMessage, UIMessageChunk } from "ai";
+import type {
+    ModelMessage,
+    ToolSet,
+    UIMessage,
+    UIMessageChunk,
+    UIMessageStreamOnEndCallback,
+    UIMessageStreamWriter,
+} from "ai";
 import {
     convertToModelMessages,
     createUIMessageStream,
@@ -352,56 +359,15 @@ export async function POST(request: Request, { params }: ThreadRouteParams) {
             writer.merge(
                 toUIMessageStream({
                     generateMessageId: generateId,
-                    onEnd: async ({ isAborted, outcome, responseMessage }) => {
-                        if (isAborted || outcome.status !== "completed") {
-                            log.info("Thread follow-up did not complete", {
-                                outcome: outcome.status,
-                                threadId,
-                            });
-                            await releaseClaim();
-                            return;
-                        }
-
-                        const text = getMessageText(responseMessage);
-                        if (!text.trim()) {
-                            await releaseClaim();
-                            return;
-                        }
-
-                        try {
-                            const stored = await completeThreadTurn({
-                                assistantMessage: {
-                                    content: text,
-                                    id: responseMessage.id,
-                                },
-                                threadId,
-                                userId,
-                                userMessageId,
-                            });
-                            if (!stored) {
-                                log.warn(
-                                    "Dropped stale thread follow-up reply",
-                                    {
-                                        messageId: responseMessage.id,
-                                        threadId,
-                                    }
-                                );
-                            }
-                        } catch (error) {
-                            log.error("Failed to persist thread follow-up", {
-                                error,
-                                messageId: responseMessage.id,
-                                threadId,
-                                userId,
-                            });
-                            await releaseClaim();
-                            writer.write({
-                                errorText:
-                                    "This answer could not be saved. Copy it before leaving this page.",
-                                type: "error",
-                            });
-                        }
-                    },
+                    onEnd: (event) =>
+                        settleThreadTurn({
+                            event,
+                            releaseClaim,
+                            threadId,
+                            userId,
+                            userMessageId,
+                            writer,
+                        }),
                     onError: (error) => {
                         log.error("Thread stream failed", {
                             error,
@@ -422,6 +388,66 @@ export async function POST(request: Request, { params }: ThreadRouteParams) {
     });
 
     return createUIMessageStreamResponse({ stream });
+}
+
+/**
+ * Settles a finished follow-up stream: persists the assistant reply or releases
+ * the turn claim so the user can retry.
+ */
+async function settleThreadTurn(args: {
+    event: Parameters<UIMessageStreamOnEndCallback<UIMessage>>[0];
+    releaseClaim: (options?: { deleteMessage?: boolean }) => Promise<void>;
+    threadId: string;
+    userId: string;
+    userMessageId: string;
+    writer: UIMessageStreamWriter<UIMessage>;
+}): Promise<void> {
+    const { isAborted, outcome, responseMessage } = args.event;
+    if (isAborted || outcome.status !== "completed") {
+        log.info("Thread follow-up did not complete", {
+            outcome: outcome.status,
+            threadId: args.threadId,
+        });
+        await args.releaseClaim();
+        return;
+    }
+
+    const text = getMessageText(responseMessage);
+    if (!text.trim()) {
+        await args.releaseClaim();
+        return;
+    }
+
+    try {
+        const stored = await completeThreadTurn({
+            assistantMessage: {
+                content: text,
+                id: responseMessage.id,
+            },
+            threadId: args.threadId,
+            userId: args.userId,
+            userMessageId: args.userMessageId,
+        });
+        if (!stored) {
+            log.warn("Dropped stale thread follow-up reply", {
+                messageId: responseMessage.id,
+                threadId: args.threadId,
+            });
+        }
+    } catch (error) {
+        log.error("Failed to persist thread follow-up", {
+            error,
+            messageId: responseMessage.id,
+            threadId: args.threadId,
+            userId: args.userId,
+        });
+        await args.releaseClaim();
+        args.writer.write({
+            errorText:
+                "This answer could not be saved. Copy it before leaving this page.",
+            type: "error",
+        });
+    }
 }
 
 async function parseIncomingThreadMessage(
