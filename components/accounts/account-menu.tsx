@@ -639,7 +639,7 @@ function AccountActionsSubMenu(
                             />
                         }
                     >
-                        <T>Cache App status</T>
+                        <T>Status Page</T>
                         <ArrowUpRight className="text-muted-foreground ml-auto! inline-block size-3.5" />
                     </MenuItem>
                     <MenuItem
@@ -652,7 +652,7 @@ function AccountActionsSubMenu(
                             />
                         }
                     >
-                        <T>GitHub</T>
+                        <T>GitHub repository</T>
                         <ArrowUpRight className="text-muted-foreground ml-auto! inline-block size-3.5" />
                     </MenuItem>
                     <ShortcutsDialogTrigger

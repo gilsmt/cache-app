@@ -131,7 +131,7 @@ Route handlers are the exception, and only for clients that cannot call an actio
 
 Instrument critical paths. Log errors with context. Emit metrics for failure rates. Trace requests across service boundaries.
 
-Logging lives at `lib/common/logs/console/logger.ts`:
+Logging module lives at `lib/common/logs/console/logger.ts`:
 `createLogger(module)` returns a scoped logger with `.debug/.info/.warn/.error` and a `.time()` helper for spans.
 
 Tagged error module lives at `lib/common/error.ts`:

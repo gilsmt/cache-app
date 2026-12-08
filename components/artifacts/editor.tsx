@@ -1153,7 +1153,7 @@ function EditorExportMenuItem({
             label = gt("Open in Codex");
             break;
         case "cursor":
-            label = gt("Open in Cursor");
+            label = gt("Open in Grok Build");
             break;
         case "google-docs":
             label = gt("Open in Google Docs");
