@@ -1,15 +1,24 @@
 "use server";
 
 import { headers } from "next/headers";
+import type { AccountErrorCode } from "@/lib/accounts/error";
+import { AccountError } from "@/lib/accounts/error";
 import { deleteUserAccount } from "@/lib/accounts/service";
 import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { asRecord } from "@/lib/common/object";
 
 const log = createLogger("accounts:actions");
 
 const DELETE_ACCOUNT_ERROR_MESSAGE =
     "We couldn't delete your account. Please try again.";
+
+const DELETE_ACCOUNT_ERROR_MESSAGES: Record<AccountErrorCode, string> = {
+    deletion_disabled:
+        "Account deletion is not available right now. Please contact support.",
+    session_expired:
+        "For your security, please sign in again before deleting your account.",
+    unauthenticated: "Please sign in again to delete your account.",
+};
 
 type DeleteAccountActionResult =
     | { message: ""; redirect: string; status: "success" }
@@ -42,44 +51,11 @@ export async function deleteAccountAction(): Promise<DeleteAccountActionResult> 
         });
 
         return {
-            message: getDeleteAccountErrorMessage(error),
+            message: AccountError.isInstance(error)
+                ? DELETE_ACCOUNT_ERROR_MESSAGES[error.data.code]
+                : DELETE_ACCOUNT_ERROR_MESSAGE,
             redirect: null,
             status: "error",
         };
     }
-}
-
-function getDeleteAccountErrorMessage(error: unknown): string {
-    if (!(error instanceof Error)) {
-        return DELETE_ACCOUNT_ERROR_MESSAGE;
-    }
-
-    const details = asRecord(error);
-    const code =
-        typeof details?.code === "string"
-            ? details.code
-            : asRecord(details?.body)?.code;
-    const message = error.message.toLowerCase();
-
-    if (
-        code === "SESSION_EXPIRED" ||
-        message.includes("session_expired") ||
-        message.includes("session is expired") ||
-        message.includes("fresh session")
-    ) {
-        return "For your security, please sign in again before deleting your account.";
-    }
-
-    if (
-        message.includes("unauthorized") ||
-        message.includes("not authenticated")
-    ) {
-        return "Please sign in again to delete your account.";
-    }
-
-    if (message.includes("delete user is disabled")) {
-        return "Account deletion is not available right now. Please contact support.";
-    }
-
-    return DELETE_ACCOUNT_ERROR_MESSAGE;
 }
