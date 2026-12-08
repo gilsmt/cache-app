@@ -3440,36 +3440,16 @@ function buildSearchCommands({
     );
     const isDefaultState = draft.length === 0 && !hasAnyRefinements;
 
-    if (draft) {
-        const shouldDefaultToAssistant = isMultiWordQuery(draft);
-        const addSearchItem: ComposerCommand = {
-            description: draftAlreadyIncluded
-                ? "Already included in the search"
-                : "Add this search term",
-            disabled: draftAlreadyIncluded,
-            isActive: draftAlreadyIncluded,
-            label: `Search "${draft}"`,
-            onSelect: applyAndStay(() =>
-                setSearchTerms((current) =>
-                    appendUniqueSearchTerm(current, draft)
-                )
-            ),
-            shortcut: shouldDefaultToAssistant ? undefined : "Enter",
-            value: `search ${draft}`,
-        };
-        const assistantItem: ComposerCommand = {
-            description: "AI",
-            label: `Ask the assistant "${draft}"`,
-            onSelect: () => onAssistantSubmit(draft),
-            shortcut: shouldDefaultToAssistant ? "Enter" : "Tab",
-            value: `assistant ${draft}`,
-        };
+    const draftGroup = buildDraftSearchCommands({
+        applyAndStay,
+        draft,
+        draftAlreadyIncluded,
+        onAssistantSubmit,
+        setSearchTerms,
+    });
 
-        groups.push({
-            items: shouldDefaultToAssistant
-                ? [assistantItem, addSearchItem]
-                : [addSearchItem, assistantItem],
-        });
+    if (draftGroup) {
+        groups.push(draftGroup);
     }
 
     if (searchTerms.length > 0) {
@@ -3614,6 +3594,52 @@ function buildSearchCommands({
     }
 
     return groups;
+}
+
+function buildDraftSearchCommands({
+    applyAndStay,
+    draft,
+    draftAlreadyIncluded,
+    onAssistantSubmit,
+    setSearchTerms,
+}: {
+    applyAndStay: (fn: () => void) => () => void;
+    draft: string;
+    draftAlreadyIncluded: boolean;
+    onAssistantSubmit: (prompt: string) => void | Promise<void>;
+    setSearchTerms: (value: string[] | ((value: string[]) => string[])) => void;
+}): ComposerCommandGroup | null {
+    if (!draft) {
+        return null;
+    }
+
+    const shouldDefaultToAssistant = isMultiWordQuery(draft);
+    const addSearchItem: ComposerCommand = {
+        description: draftAlreadyIncluded
+            ? "Already included in the search"
+            : "Add this search term",
+        disabled: draftAlreadyIncluded,
+        isActive: draftAlreadyIncluded,
+        label: `Search "${draft}"`,
+        onSelect: applyAndStay(() =>
+            setSearchTerms((current) => appendUniqueSearchTerm(current, draft))
+        ),
+        shortcut: shouldDefaultToAssistant ? undefined : "Enter",
+        value: `search ${draft}`,
+    };
+    const assistantItem: ComposerCommand = {
+        description: "AI",
+        label: `Ask the assistant "${draft}"`,
+        onSelect: () => onAssistantSubmit(draft),
+        shortcut: shouldDefaultToAssistant ? "Enter" : "Tab",
+        value: `assistant ${draft}`,
+    };
+
+    return {
+        items: shouldDefaultToAssistant
+            ? [assistantItem, addSearchItem]
+            : [addSearchItem, assistantItem],
+    };
 }
 
 function buildFeaturedCollectionCommands({
@@ -4663,6 +4689,23 @@ export function ItemsList({
         unreachableFilterEnabled,
     });
 
+    const handlePaletteEscape = useStableCallback(
+        (event: BaseUIEvent<React.KeyboardEvent<HTMLInputElement>>) => {
+            if (query.trim() !== "") {
+                event.preventBaseUIHandler();
+                setQuery("");
+                focusPaletteInput(true);
+                return;
+            }
+            if (paletteSection !== "search") {
+                returnToSearchSection();
+                return;
+            }
+
+            event.currentTarget.blur();
+        }
+    );
+
     const handlePaletteInputKeyDown = useStableCallback(
         (event: BaseUIEvent<React.KeyboardEvent<HTMLInputElement>>) => {
             if (
@@ -4672,18 +4715,7 @@ export function ItemsList({
                 event.preventDefault();
                 event.stopPropagation();
                 if (event.key === "Escape") {
-                    if (query.trim() !== "") {
-                        event.preventBaseUIHandler();
-                        setQuery("");
-                        focusPaletteInput(true);
-                        return;
-                    }
-                    if (paletteSection !== "search") {
-                        returnToSearchSection();
-                        return;
-                    }
-
-                    event.currentTarget.blur();
+                    handlePaletteEscape(event);
                     return;
                 }
                 handleAssistantSubmit(query).catch((error) => {

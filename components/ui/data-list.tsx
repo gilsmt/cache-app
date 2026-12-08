@@ -35,6 +35,7 @@ export function DataList({
     const [activeSegmentKey, setActiveSegmentKey] = React.useState<
         string | null
     >(null);
+
     const defaultProps = {
         className: cn(
             "grid w-full grid-cols-[minmax(0,1fr)_auto] gap-1.5 [&>*]:col-span-2",
@@ -43,7 +44,10 @@ export function DataList({
         "data-slot": "data-list",
     };
 
-    const contextValue = { activeSegmentKey, setActiveSegmentKey };
+    const contextValue: DataListContext = {
+        activeSegmentKey,
+        setActiveSegmentKey,
+    };
 
     return (
         <DataListContext value={contextValue}>
@@ -304,7 +308,9 @@ export function DataListBarChart({
     ...props
 }: DataListBarChartProps) {
     const hoverContext = useDataListContext();
+
     const activeSegmentKey = hoverContext?.activeSegmentKey ?? null;
+
     function handlePointerOver(event: React.PointerEvent<HTMLDivElement>) {
         const target = event.target;
         const segmentKey =

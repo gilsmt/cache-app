@@ -662,7 +662,8 @@ function ThreadsListItem({ item }: ThreadsListItemProps) {
     return (
         <div className="group/thread-item relative">
             <ThreadsListItemTrigger item={item}>
-                <ThreadsListItemLabel>{item.title}</ThreadsListItemLabel>
+                <ThreadsListItemIcon />
+                <ThreadsListItemValue>{item.title}</ThreadsListItemValue>
             </ThreadsListItemTrigger>
             <ThreadsListItemControls
                 isArchived={item.isArchived}
@@ -675,6 +676,14 @@ function ThreadsListItem({ item }: ThreadsListItemProps) {
                 {errorMessage}
             </ErrorMessage>
         </div>
+    );
+}
+
+function ThreadsListItemIcon() {
+    return (
+        <span className="bg-muted/90 pointer-events-none absolute top-1/2 left-1.25 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md">
+            <MessageCircle aria-hidden className="size-4" focusable="false" />
+        </span>
     );
 }
 
@@ -813,30 +822,19 @@ function ThreadsListItemTrigger({
     );
 }
 
-interface ThreadsListItemLabelProps {
+interface ThreadsListItemValueProps {
     children: string;
 }
 
-function ThreadsListItemLabel({ children }: ThreadsListItemLabelProps) {
+function ThreadsListItemValue({ children }: ThreadsListItemValueProps) {
     const { textMatchQuery } = useThreadsListContext();
 
     return (
-        <>
-            <span className="bg-muted/90 pointer-events-none absolute top-1/2 left-1.25 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md">
-                <MessageCircle
-                    aria-hidden
-                    className="size-4"
-                    focusable="false"
-                />
-            </span>
-            <SidebarItemValue className="mask-r-from-90%">
-                <Ticker className="text-sm leading-none font-medium tracking-tight [--accent-color:var(--primary)]">
-                    <HighlightMark query={textMatchQuery}>
-                        {children}
-                    </HighlightMark>
-                </Ticker>
-            </SidebarItemValue>
-        </>
+        <SidebarItemValue className="mask-r-from-90%">
+            <Ticker className="text-sm leading-none font-medium tracking-tight [--accent-color:var(--primary)]">
+                <HighlightMark query={textMatchQuery}>{children}</HighlightMark>
+            </Ticker>
+        </SidebarItemValue>
     );
 }
 

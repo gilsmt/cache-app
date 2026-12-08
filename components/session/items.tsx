@@ -39,9 +39,7 @@ export const ItemsInternalsContext =
 export const ItemsActionsContext =
     React.createContext<ItemsActionsContext | null>(null);
 
-export const ItemsStateContext = React.createContext<ItemsStateContext | null>(
-    null
-);
+const ItemsStateContext = React.createContext<ItemsStateContext | null>(null);
 
 export function useItemsContext(): ItemsInternalsContext {
     const context = React.use(ItemsInternalsContext);

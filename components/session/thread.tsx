@@ -142,6 +142,7 @@ export function Thread({ initialMessages, sources, threadId }: ThreadProps) {
     const createdThreadIdRef = React.useRef<string | null>(
         threadId === THREAD_NEW_ROUTE_ID ? null : threadId
     );
+
     const { error, messages, regenerate, sendMessage, status, stop } = useChat({
         id: threadId,
         messages: initialMessages,
@@ -409,7 +410,7 @@ export function ThreadMessage({
                 </Markdown>
                 <AssistantMessageActions>
                     {hasSources ? (
-                        <ThreadMessageSources>
+                        <ThreadMessageSourcesList>
                             {displaySources?.map((source) => {
                                 const key =
                                     source.type === "library_item"
@@ -424,7 +425,7 @@ export function ThreadMessage({
                                     </ThreadMessageSource>
                                 );
                             })}
-                        </ThreadMessageSources>
+                        </ThreadMessageSourcesList>
                     ) : null}
                     {hasText ? (
                         <>
@@ -466,6 +467,7 @@ function ThreadMessageTimestamp({
 }: ThreadMessageTimestampProps) {
     const created = dayjs(createdAt);
     const shouldUse24HourClock = uses24HourClock();
+
     const label = created.isToday()
         ? created.format(shouldUse24HourClock ? "HH:mm" : "h:mm A")
         : created.format(shouldUse24HourClock ? "dddd HH:mm" : "dddd h:mm A");
@@ -481,11 +483,11 @@ function ThreadMessageTimestamp({
     );
 }
 
-interface ThreadMessageSourcesProps {
+interface ThreadMessageSourcesListProps {
     children: React.ReactNode;
 }
 
-function ThreadMessageSources({ children }: ThreadMessageSourcesProps) {
+function ThreadMessageSourcesList({ children }: ThreadMessageSourcesListProps) {
     return (
         <CollapsibleListHorizontal maxVisible={2}>
             {children}

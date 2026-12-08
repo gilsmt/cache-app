@@ -2396,7 +2396,7 @@ export function Collections() {
                             >
                                 <CollectionsListItemPriorityCombobox />
                                 <CollectionsListItemTrigger>
-                                    <CollectionsListItemLabel />
+                                    <CollectionsListItemValue />
                                 </CollectionsListItemTrigger>
                                 <CollectionsListItemControls>
                                     {dayjs(collection.updatedAt).fromNow(true)}
@@ -2438,7 +2438,7 @@ export function Collections() {
                             >
                                 <CollectionsListItemPriorityCombobox />
                                 <CollectionsListItemTrigger>
-                                    <CollectionsListItemLabel />
+                                    <CollectionsListItemValue />
                                 </CollectionsListItemTrigger>
                                 <CollectionsListItemControls>
                                     {COMPACT_NUMBER_FORMATTER.format(
@@ -2455,7 +2455,7 @@ export function Collections() {
                                 key={collection.value}
                             >
                                 <CollectionsListSuggestionsItemTrigger>
-                                    <CollectionsListSuggestionsItemLabel />
+                                    <CollectionsListSuggestionsItemValue />
                                 </CollectionsListSuggestionsItemTrigger>
                             </CollectionsListSuggestionsItem>
                         )}
@@ -2660,10 +2660,13 @@ function CollectionsListGroup({
     label,
 }: CollectionsListGroupProps) {
     return (
-        <div className="flex flex-col">
+        <div className="group/group-header flex flex-col">
             <div className="bg-background sticky -top-9 flex items-center justify-between p-2.5">
                 <span className="text-muted-foreground min-w-0 truncate text-[11px]">
                     {label}
+                </span>
+                <span className="text-muted-foreground ml-auto text-[11px] opacity-0 transition-opacity group-hover/group-header:opacity-100">
+                    {collections.length}
                 </span>
             </div>
             <CollapsibleListVertical className="ml-1.25" maxVisible={10}>
@@ -2709,7 +2712,7 @@ interface CollectionsListSummaryTriggerProps
     > {
     children: React.ReactElement;
     description?: string;
-    isOpen: boolean;
+    isCollectionsListOpen: boolean;
     labels: string[];
     placeholder: string;
     priorityCounts?: Partial<Record<CollectionPriority, number>>;
@@ -2719,7 +2722,7 @@ interface CollectionsListSummaryTriggerProps
 function CollectionsListSummaryTrigger({
     children,
     description,
-    isOpen,
+    isCollectionsListOpen: isOpen,
     labels,
     placeholder,
     priorityCounts,
@@ -2807,7 +2810,7 @@ function CollectionsListTrigger(
 
     return (
         <CollectionsListSummaryTrigger
-            isOpen={isCollectionsListOpen}
+            isCollectionsListOpen={isCollectionsListOpen}
             labels={collectionLabels}
             placeholder="No collections yet"
             priorityCounts={priorityCounts}
@@ -2850,8 +2853,8 @@ function CollectionsListFavoritesTrigger(
 ) {
     const { favoriteItems } = useItemsContext();
     const { isFavoritesListOpen } = useCollectionsListStore();
-
     const favoriteCollections = useFavoriteCollections();
+
     const collectionLabels = favoriteCollections.map(
         (collection) => collection.name
     );
@@ -2866,7 +2869,7 @@ function CollectionsListFavoritesTrigger(
                 collectionLabels,
                 favoriteItems.length
             )}
-            isOpen={isFavoritesListOpen}
+            isCollectionsListOpen={isFavoritesListOpen}
             labels={collectionLabels}
             placeholder="No favorites yet"
             priorityCounts={priorityCounts}
@@ -3669,7 +3672,7 @@ function CollectionsListSuggestionsItemTrigger({
     );
 }
 
-function CollectionsListSuggestionsItemLabel() {
+function CollectionsListSuggestionsItemValue() {
     const { template } = useCollectionsListSuggestionsItemContext();
 
     return (
@@ -3914,7 +3917,7 @@ function CollectionsListItemPreview({
     );
 }
 
-function CollectionsListItemLabel() {
+function CollectionsListItemValue() {
     const { collection, isSelected } = useCollectionsListItemContext();
     const { textMatchQuery } = useCollectionsListStore();
 
@@ -3944,7 +3947,6 @@ function CollectionsListItemPriorityCombobox() {
     const { collection, source } = useCollectionsListItemContext();
     const { isCollectionActionPending } = useCollectionsPendingActionsContext();
 
-    const SelectedPriorityIcon = getPriorityOption(collection.priority).icon;
     const isOpen =
         pendingPriorityComboboxOpen?.collectionId === collection.id &&
         pendingPriorityComboboxOpen.source === source;
@@ -3952,6 +3954,7 @@ function CollectionsListItemPriorityCombobox() {
         "priority",
         collection.id
     );
+    const SelectedPriorityIcon = getPriorityOption(collection.priority).icon;
 
     const handleOpenChange = useStableCallback((nextOpen: boolean) => {
         if (isPriorityPending) {
