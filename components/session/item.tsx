@@ -1467,7 +1467,7 @@ function ItemCardCommentComposer() {
     const { item } = useItemCardDataContext();
     const { isOverlayOpen } = useItemCardSurfaceContext();
 
-    return <CommentComposer isOpen={isOverlayOpen} itemId={item.id} />;
+    return isOverlayOpen ? <CommentComposer itemId={item.id} /> : null;
 }
 
 function ItemCardPopupContent({ surface }: { surface: ItemCardActionVariant }) {

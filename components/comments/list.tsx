@@ -43,7 +43,14 @@ export function CommentsList({ comments }: CommentsListProps) {
             <CommentsListEmpty />
             <CommentsListContent>
                 {(comment) => (
-                    <CommentsListItem comment={comment} key={comment.id} />
+                    <CommentsListItem comment={comment} key={comment.id}>
+                        <CommentsListItemIcon />
+                        <CommentsListItemContent>
+                            <CommentsListItemDetails />
+                            <CommentsListItemValue />
+                            <CommentsListItemTimestamp />
+                        </CommentsListItemContent>
+                    </CommentsListItem>
                 )}
             </CommentsListContent>
         </CommentsListContext>
@@ -92,47 +99,71 @@ function CommentsListEmpty() {
     );
 }
 
+const CommentsListItemContext = React.createContext<ItemCommentWithItem | null>(
+    null
+);
+
+function useCommentsListItemContext() {
+    const comment = React.use(CommentsListItemContext);
+
+    if (!comment) {
+        throw new Error("Comments list item parts require a CommentsListItem.");
+    }
+
+    return comment;
+}
+
 interface CommentsListItemProps {
+    children: React.ReactNode;
     comment: ItemCommentWithItem;
 }
 
-function CommentsListItem({ comment }: CommentsListItemProps) {
+function CommentsListItem({ children, comment }: CommentsListItemProps) {
+    const { item } = comment;
     const href =
-        comment.item.kind === ITEM_KIND_DOCUMENT
-            ? FALLBACK_URL
-            : toValidUrl(comment.item.url);
-
-    if (href === FALLBACK_URL) {
-        return (
-            <li className="bg-muted/60 list-none rounded-2xl">
-                <div className="flex items-start gap-4 p-4">
-                    <CommentsListItemValue comment={comment} />
-                </div>
-            </li>
-        );
-    }
+        item.kind === ITEM_KIND_DOCUMENT ? FALLBACK_URL : toValidUrl(item.url);
 
     return (
-        <li className="bg-muted/60 list-none rounded-2xl">
-            <a
-                className="hover:bg-muted flex items-start gap-4 rounded-2xl p-4"
-                href={href}
-                rel="noopener noreferrer"
-                target="_blank"
-            >
-                <CommentsListItemValue comment={comment} />
-            </a>
-        </li>
+        <CommentsListItemContext value={comment}>
+            <li className="bg-muted/60 list-none rounded-2xl">
+                {href === FALLBACK_URL ? (
+                    <div className="flex items-start gap-4 p-4">{children}</div>
+                ) : (
+                    <a
+                        className="hover:bg-muted flex items-start gap-4 rounded-2xl p-4"
+                        href={href}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                    >
+                        {children}
+                    </a>
+                )}
+            </li>
+        </CommentsListItemContext>
     );
 }
 
-interface CommentsListItemValueProps {
-    comment: ItemCommentWithItem;
+function CommentsListItemIcon() {
+    const { item } = useCommentsListItemContext();
+    const HostIcon = getHostIcon(item.host) ?? MessageSquare;
+
+    return (
+        <div className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-lg">
+            <HostIcon aria-hidden className="size-5" focusable="false" />
+        </div>
+    );
 }
 
-function CommentsListItemValue({ comment }: CommentsListItemValueProps) {
-    const { item } = comment;
-    const HostIcon = getHostIcon(item.host) ?? MessageSquare;
+interface CommentsListItemContentProps {
+    children: React.ReactNode;
+}
+
+function CommentsListItemContent({ children }: CommentsListItemContentProps) {
+    return <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>;
+}
+
+function CommentsListItemDetails() {
+    const { item } = useCommentsListItemContext();
     const displayUrl = getArtifactDisplayUrl(item);
     const title =
         item.kind === ITEM_KIND_DOCUMENT
@@ -141,36 +172,43 @@ function CommentsListItemValue({ comment }: CommentsListItemValueProps) {
 
     return (
         <>
-            <div className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-lg">
-                <HostIcon aria-hidden className="size-5" focusable="false" />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="text-foreground truncate text-sm font-medium">
-                    {title}
+            <p className="text-foreground truncate text-sm font-medium">
+                {title}
+            </p>
+            {displayUrl ? (
+                <p className="text-muted-foreground truncate text-xs">
+                    {displayUrl}
                 </p>
-                {displayUrl ? (
-                    <p className="text-muted-foreground truncate text-xs">
-                        {displayUrl}
-                    </p>
-                ) : null}
-                <p className="wrap-break-words text-foreground text-sm whitespace-pre-wrap">
-                    {comment.contentText}
-                </p>
-                <time
-                    className="text-muted-foreground text-xs"
-                    dateTime={comment.updatedAt.toISOString()}
-                    suppressHydrationWarning
-                    title={dayjs(comment.updatedAt).format(
-                        "MMM DD, YYYY, h:mm A"
-                    )}
-                >
-                    {comment.updatedAt.toLocaleDateString(undefined, {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                    })}
-                </time>
-            </div>
+            ) : null}
         </>
+    );
+}
+
+function CommentsListItemValue() {
+    const { contentText } = useCommentsListItemContext();
+
+    return (
+        <p className="wrap-break-words text-foreground text-sm whitespace-pre-wrap">
+            {contentText}
+        </p>
+    );
+}
+
+function CommentsListItemTimestamp() {
+    const { updatedAt } = useCommentsListItemContext();
+
+    return (
+        <time
+            className="text-muted-foreground text-xs"
+            dateTime={updatedAt.toISOString()}
+            suppressHydrationWarning
+            title={dayjs(updatedAt).format("MMM DD, YYYY, h:mm A")}
+        >
+            {updatedAt.toLocaleDateString(undefined, {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+            })}
+        </time>
     );
 }

@@ -16,49 +16,85 @@ import { updateById } from "@/lib/common/array";
 import { ACTION_STATUS } from "@/lib/common/constants";
 import { stopPropagationForMenuTextInputKeys } from "@/lib/common/dom";
 
-async function fetchArtifactComments([_key, artifactId]: readonly [
+type ArtifactComment = Awaited<
+    ReturnType<typeof fetchArtifactComments>
+>[number];
+
+type CommentComposerContext = ReturnType<typeof useCommentComposerState> | null;
+
+const CommentComposerContext =
+    React.createContext<CommentComposerContext>(null);
+
+function useCommentComposerContext() {
+    const context = React.use(CommentComposerContext);
+    if (!context) {
+        throw new Error(
+            "Comment composer parts require a CommentComposerRoot."
+        );
+    }
+    return context;
+}
+
+async function fetchArtifactComments([_key, itemId]: readonly [
     string,
     string,
 ]) {
-    const result = await getArtifactComments(artifactId);
+    const result = await getArtifactComments(itemId);
     if (result.status !== ACTION_STATUS.SUCCESS) {
         throw new Error(result.message);
     }
     return result.data;
 }
 
-interface CommentComposerProps {
-    isOpen: boolean;
-    itemId: string;
+function reconcileSavedComment(
+    comments: ArtifactComment[],
+    saved: ArtifactComment | null,
+    previousId: string | undefined
+) {
+    if (!saved) {
+        return comments.filter((comment) => comment.id !== previousId);
+    }
+    if (comments.some((comment) => comment.id === saved.id)) {
+        return updateById(comments, saved.id, () => saved);
+    }
+    return [...comments, saved];
 }
 
-export function CommentComposer(props: CommentComposerProps) {
-    return props.isOpen ? (
-        <CommentComposerImpl key={props.itemId} {...props} />
-    ) : null;
-}
-
-function CommentComposerImpl({ itemId }: CommentComposerProps) {
+function useCommentComposerState(itemId: string) {
     const gt = useGT();
     const { data, error, isLoading, mutate } = useSWR(
         ["artifact-comments", itemId] as const,
         fetchArtifactComments
     );
+
     const [content, setContent] = React.useState("");
-    const [commentId, setCommentId] = React.useState<string>();
-    const [savedContent, setSavedContent] = React.useState("");
+    const [savedComment, setSavedComment] =
+        React.useState<ArtifactComment | null>(null);
     const [saveError, setSaveError] = React.useState<string>();
+
+    // A queued autosave can flush after unmount, before React renders the ID
+    // assigned to a just-created comment. It must update that same comment.
     const commentIdRef = React.useRef<string>(undefined);
 
+    const selectComment = useStableCallback(
+        (comment: ArtifactComment | null) => {
+            commentIdRef.current = comment?.id;
+            setSavedComment(comment);
+            setContent(comment?.contentText ?? "");
+            setSaveError(undefined);
+        }
+    );
+
     async function save(contentToSave: string) {
-        const id = commentIdRef.current;
-        if (!(id || contentToSave)) {
+        const previousId = commentIdRef.current;
+        if (!(previousId || contentToSave)) {
             return "";
         }
+
         setSaveError(undefined);
         try {
             const result = await saveArtifactComment({
-                commentId: id,
+                commentId: previousId,
                 contentText: contentToSave || null,
                 itemId,
             });
@@ -66,23 +102,16 @@ function CommentComposerImpl({ itemId }: CommentComposerProps) {
                 setSaveError(result.message);
                 return false;
             }
+
             const saved = result.data;
             commentIdRef.current = saved?.id;
-            setCommentId(saved?.id);
-            setSavedContent(contentToSave);
+            setSavedComment(saved);
             await mutate(
-                (current = []) => {
-                    if (!saved) {
-                        return current.filter((comment) => comment.id !== id);
-                    }
-                    if (current.some((comment) => comment.id === saved.id)) {
-                        return updateById(current, saved.id, () => saved);
-                    }
-                    return [...current, saved];
-                },
+                (current = []) =>
+                    reconcileSavedComment(current, saved, previousId),
                 { revalidate: false }
             );
-            return contentToSave;
+            return saved?.contentText ?? "";
         } catch {
             setSaveError(gt("Could not save your changes. Try again."));
             return false;
@@ -92,42 +121,56 @@ function CommentComposerImpl({ itemId }: CommentComposerProps) {
     const { isDirty, status, saveImmediately } = useAutosave({
         content: content.trim(),
         onSave: save,
-        savedContent,
+        savedContent: savedComment?.contentText ?? "",
     });
     const isSaving = status === "saving";
 
-    const deleteComment = useStableCallback(() => setContent(""));
+    return {
+        comments: data,
+        content,
+        isEditing: savedComment !== null,
+        isLoading,
+        isSaving,
+        isSelectionLocked: isDirty || isSaving,
+        isUnavailable: !!error && data === undefined,
+        saveError: isDirty ? saveError : undefined,
+        saveImmediately,
+        selectComment,
+        setContent,
+    };
+}
 
-    const startComment = useStableCallback(() => {
-        commentIdRef.current = undefined;
-        setCommentId(undefined);
-        setContent("");
-        setSavedContent("");
-        setSaveError(undefined);
-    });
+interface CommentComposerProps {
+    itemId: string;
+}
 
-    const editComment = useStableCallback(
-        (event: React.MouseEvent<HTMLButtonElement>) => {
-            const comment = data?.find(
-                (entry) => entry.id === event.currentTarget.dataset.commentId
-            );
-            if (comment) {
-                commentIdRef.current = comment.id;
-                setSavedContent(comment.contentText);
-                setCommentId(comment.id);
-                setContent(comment.contentText);
-                setSaveError(undefined);
-            }
-        }
+export function CommentComposer({ itemId }: CommentComposerProps) {
+    return (
+        <CommentComposerRoot itemId={itemId} key={itemId}>
+            <CommentComposerList>
+                {(comment) => (
+                    <CommentComposerListItem comment={comment} key={comment.id}>
+                        <CommentComposerListItemValue />
+                        <CommentComposerListItemControls />
+                    </CommentComposerListItem>
+                )}
+            </CommentComposerList>
+            <CommentComposerInput />
+            <CommentComposerActions />
+            <CommentComposerStatus />
+        </CommentComposerRoot>
     );
+}
 
-    const changeContent = useStableCallback(
-        (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-            setContent(event.currentTarget.value);
-        }
-    );
+interface CommentComposerRootProps {
+    children: React.ReactNode;
+    itemId: string;
+}
 
-    if (error && data === undefined) {
+function CommentComposerRoot({ children, itemId }: CommentComposerRootProps) {
+    const state = useCommentComposerState(itemId);
+
+    if (state.isUnavailable) {
         return (
             <p className="text-muted-foreground px-2 py-2 text-xs">
                 <T>Comments unavailable</T>
@@ -136,74 +179,165 @@ function CommentComposerImpl({ itemId }: CommentComposerProps) {
     }
 
     return (
-        <div
-            aria-busy={isLoading || isSaving}
-            className="mt-1 mb-1.5 space-y-2 px-0.5"
+        <CommentComposerContext value={state}>
+            <div
+                aria-busy={state.isLoading || state.isSaving}
+                className="mt-1 mb-1.5 space-y-2 px-0.5"
+            >
+                {children}
+            </div>
+        </CommentComposerContext>
+    );
+}
+
+interface CommentComposerListProps {
+    children: (comment: ArtifactComment, index: number) => React.ReactNode;
+}
+
+function CommentComposerList({ children }: CommentComposerListProps) {
+    const { comments } = useCommentComposerContext();
+
+    if (!comments?.length) {
+        return null;
+    }
+
+    return (
+        <ul className="max-h-48 space-y-2 overflow-y-auto">
+            {comments.map(children)}
+        </ul>
+    );
+}
+
+const CommentComposerListItemContext =
+    React.createContext<ArtifactComment | null>(null);
+
+function useCommentComposerListItemContext() {
+    const comment = React.use(CommentComposerListItemContext);
+
+    if (!comment) {
+        throw new Error(
+            "Comment composer list item parts require a CommentComposerListItem."
+        );
+    }
+
+    return comment;
+}
+
+interface CommentComposerListItemProps {
+    children: React.ReactNode;
+    comment: ArtifactComment;
+}
+
+function CommentComposerListItem({
+    children,
+    comment,
+}: CommentComposerListItemProps) {
+    return (
+        <CommentComposerListItemContext value={comment}>
+            <li className="bg-muted rounded-md px-2 py-1">{children}</li>
+        </CommentComposerListItemContext>
+    );
+}
+
+function CommentComposerListItemValue() {
+    const comment = useCommentComposerListItemContext();
+
+    return (
+        <p className="text-xs wrap-anywhere whitespace-pre-wrap">
+            {comment.contentText}
+        </p>
+    );
+}
+
+function CommentComposerListItemControls() {
+    const comment = useCommentComposerListItemContext();
+    const { isSelectionLocked, selectComment } = useCommentComposerContext();
+
+    const edit = useStableCallback(() => selectComment(comment));
+
+    return (
+        <Button
+            disabled={isSelectionLocked}
+            onClick={edit}
+            size="xs"
+            variant="ghost"
         >
-            {!!data && data.length > 0 && (
-                <ul className="max-h-48 space-y-2 overflow-y-auto">
-                    {data.map((comment) => (
-                        <li
-                            className="bg-muted rounded-md px-2 py-1"
-                            key={comment.id}
-                        >
-                            <p className="text-xs wrap-anywhere whitespace-pre-wrap">
-                                {comment.contentText}
-                            </p>
-                            <Button
-                                data-comment-id={comment.id}
-                                disabled={isDirty || isSaving}
-                                onClick={editComment}
-                                size="xs"
-                                variant="ghost"
-                            >
-                                <T>Edit</T>
-                            </Button>
-                        </li>
-                    ))}
-                </ul>
-            )}
-            <Textarea
-                aria-label={
-                    commentId ? gt("Edit comment") : gt("Add a comment")
-                }
-                disabled={isLoading}
-                maxLength={COMMENT_TEXT_MAX_LENGTH}
-                onChange={changeContent}
-                onKeyDown={stopPropagationForMenuTextInputKeys}
-                placeholder={gt("Add a comment…")}
-                rows={4}
-                size="sm"
-                value={content}
-            />
-            {!!commentId && (
-                <div className="flex gap-1">
-                    <Button
-                        disabled={isDirty || isSaving}
-                        onClick={startComment}
-                        size="xs"
-                        variant="ghost"
-                    >
-                        <T>Add another comment</T>
-                    </Button>
-                    <Button
-                        disabled={isDirty || isSaving}
-                        onClick={deleteComment}
-                        size="xs"
-                        variant="ghost"
-                    >
-                        <T>Delete comment</T>
-                    </Button>
-                </div>
-            )}
-            {isDirty && !!saveError && (
-                <p aria-live="polite" className="text-destructive text-xs">
-                    {saveError}
-                    <Button onClick={saveImmediately} size="xs" variant="ghost">
-                        <T>Retry</T>
-                    </Button>
-                </p>
-            )}
+            <T>Edit</T>
+        </Button>
+    );
+}
+
+function CommentComposerInput() {
+    const gt = useGT();
+    const { content, isEditing, isLoading, setContent } =
+        useCommentComposerContext();
+
+    const changeContent = useStableCallback(
+        (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+            setContent(event.currentTarget.value);
+        }
+    );
+
+    return (
+        <Textarea
+            aria-label={isEditing ? gt("Edit comment") : gt("Add a comment")}
+            disabled={isLoading}
+            maxLength={COMMENT_TEXT_MAX_LENGTH}
+            onChange={changeContent}
+            onKeyDown={stopPropagationForMenuTextInputKeys}
+            placeholder={gt("Add a comment…")}
+            rows={4}
+            size="sm"
+            value={content}
+        />
+    );
+}
+
+function CommentComposerActions() {
+    const { isEditing, isSelectionLocked, selectComment, setContent } =
+        useCommentComposerContext();
+
+    const start = useStableCallback(() => selectComment(null));
+    const remove = useStableCallback(() => setContent(""));
+
+    if (!isEditing) {
+        return null;
+    }
+    return (
+        <div className="flex gap-1">
+            <Button
+                disabled={isSelectionLocked}
+                onClick={start}
+                size="xs"
+                variant="ghost"
+            >
+                <T>Add another comment</T>
+            </Button>
+            <Button
+                disabled={isSelectionLocked}
+                onClick={remove}
+                size="xs"
+                variant="ghost"
+            >
+                <T>Delete comment</T>
+            </Button>
         </div>
+    );
+}
+
+function CommentComposerStatus() {
+    const { saveError, saveImmediately } = useCommentComposerContext();
+
+    if (!saveError) {
+        return null;
+    }
+
+    return (
+        <p aria-live="polite" className="text-destructive text-xs">
+            {saveError}
+            <Button onClick={saveImmediately} size="xs" variant="ghost">
+                <T>Retry</T>
+            </Button>
+        </p>
     );
 }
