@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import * as z from "zod";
 import { requireRouteUserId } from "@/lib/auth/session";
+import { createLogger } from "@/lib/common/logs/console/logger";
 import { resolveProviderAccountAccessToken } from "@/lib/integrations/account";
 import { IntegrationApiError } from "@/lib/integrations/error";
 import {
@@ -13,6 +15,8 @@ import {
 } from "@/lib/integrations/sources/google-photos/service";
 import { GOOGLE_PHOTOS_PERMISSION_MESSAGE } from "@/lib/integrations/sources/google-photos/shared";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
+
+const log = createLogger("integrations:google-photos:picker-import");
 
 const bodySchema = z.object({
     accountId: z.string().min(1),
@@ -71,9 +75,19 @@ export async function POST(request: Request) {
                 userId,
             });
 
-        await deletePickerSession(accessToken, parsedBody.data.sessionId);
-
         scheduleSmartCollections(userId, smartCollectionItemIds);
+        after(async () => {
+            try {
+                await deletePickerSession(
+                    accessToken,
+                    parsedBody.data.sessionId
+                );
+            } catch {
+                log.warn("Could not clean up Google Photos picker session", {
+                    userId,
+                });
+            }
+        });
 
         return Response.json({
             importedCount,

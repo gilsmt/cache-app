@@ -115,7 +115,7 @@ async function fetchAndImportFeed(
     },
     now: Date,
     userId: string
-): Promise<{ importedCount: number }> {
+): Promise<number | null> {
     const parsed = await parseFeed(feed.feedUrl);
 
     const items: Array<{
@@ -143,24 +143,16 @@ async function fetchAndImportFeed(
         });
     }
 
-    if (items.length > 0) {
-        const result = await importArtifactLinks({
-            items,
-            userId,
-        });
-
-        await updateFeedAfterFetch({ feed, now, parsed });
-
-        log.info("Feed fetched and imported", {
-            feedId: feed.id,
-            importedCount: result.importedCount,
-        });
-
-        return { importedCount: result.importedCount };
+    const importedCount =
+        items.length > 0
+            ? (await importArtifactLinks({ items, userId })).importedCount
+            : 0;
+    if (!(await updateFeedAfterFetch({ feed, now, parsed, userId }))) {
+        return null;
     }
 
-    await updateFeedAfterFetch({ feed, now, parsed });
-    return { importedCount: 0 };
+    log.info("Feed fetched and imported", { feedId: feed.id, importedCount });
+    return importedCount;
 }
 
 export interface RssFeedRefreshResult {
@@ -196,11 +188,14 @@ export async function refreshFeedsForUser(args: {
             }
 
             try {
-                const { importedCount } = await fetchAndImportFeed(
+                const importedCount = await fetchAndImportFeed(
                     feed,
                     args.now,
                     args.userId
                 );
+                if (importedCount === null) {
+                    return { feedId: feed.id, kind: "skipped" };
+                }
                 return {
                     feedId: feed.id,
                     importedCount,
@@ -209,10 +204,13 @@ export async function refreshFeedsForUser(args: {
             } catch (error) {
                 const message = getErrorMessage(error, "Failed to fetch feed.");
 
-                await prisma.rssFeed.update({
+                const { count } = await prisma.rssFeed.updateMany({
                     data: { lastError: message },
-                    where: { id: feed.id },
+                    where: { id: feed.id, userId: args.userId },
                 });
+                if (count === 0) {
+                    return { feedId: feed.id, kind: "skipped" };
+                }
 
                 log.error("Feed refresh failed", {
                     error,
@@ -265,8 +263,9 @@ async function updateFeedAfterFetch(args: {
     };
     now: Date;
     parsed: Pick<ParsedFeed, "description" | "link" | "title">;
-}): Promise<void> {
-    await prisma.rssFeed.update({
+    userId: string;
+}): Promise<boolean> {
+    const { count } = await prisma.rssFeed.updateMany({
         data: {
             description: args.parsed.description ?? args.feed.description,
             lastError: null,
@@ -274,6 +273,7 @@ async function updateFeedAfterFetch(args: {
             siteUrl: args.parsed.link ?? args.feed.siteUrl,
             title: args.parsed.title ?? args.feed.title,
         },
-        where: { id: args.feed.id },
+        where: { id: args.feed.id, userId: args.userId },
     });
+    return count > 0;
 }
