@@ -47,6 +47,10 @@ temp
 .opencode
 opencode.json
 
+# editors
+.vscode
+.zed
+
 # caches
 .eslintcache
 .cache
