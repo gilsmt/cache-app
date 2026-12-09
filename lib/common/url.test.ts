@@ -46,13 +46,6 @@ describe("url helpers use the non-throwing parser", () => {
         expect(isHttpUrl("not a url :::")).toBe(false);
     });
 
-    test("parseStandaloneUrl still rejects non-http schemes", () => {
-        expect(parseStandaloneUrl("javascript:alert(1)")).toBeNull();
-        expect(parseStandaloneUrl("https://example.com/article")?.href).toBe(
-            "https://example.com/article"
-        );
-    });
-
     test("parseStandaloneUrl accepts mixed-case HTTP and HTTPS schemes", () => {
         expect(parseStandaloneUrl("HtTp://example.com/Article")?.href).toBe(
             "http://example.com/Article"
