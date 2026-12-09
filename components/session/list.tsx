@@ -4174,6 +4174,17 @@ export function ItemsList({
                         itemCount: option.itemCount,
                     })),
                 filteredItemCount: filteredItems.length,
+                viewScope: {
+                    agentView: agentView
+                        ? { hasMoreMatches: agentView.truncated }
+                        : null,
+                    duplicatesOnly: duplicatesFilterEnabled,
+                    loadedItemCount: items.length,
+                    recentlyVisitedOnly: activeLastVisitedItemIds.length > 0,
+                    unreachableOnly: unreachableFilterEnabled,
+                    unreachableProbePending:
+                        unreachableFilterEnabled && unreachableProbe.isActive,
+                },
                 totalItemCount,
                 visibleItems: buildAssistantVisibleItems(sortedItems),
             },

@@ -156,6 +156,14 @@ const AssistantVisibleContextSchema = z.strictObject({
         .array(AssistantAvailableDomainSchema)
         .max(ASSISTANT_CONTEXT_DOMAIN_LIMIT),
     filteredItemCount: z.int().min(0).max(1_000_000),
+    viewScope: z.strictObject({
+        agentView: z.strictObject({ hasMoreMatches: z.boolean() }).nullable(),
+        duplicatesOnly: z.boolean(),
+        loadedItemCount: z.int().min(0).max(1_000_000),
+        recentlyVisitedOnly: z.boolean(),
+        unreachableOnly: z.boolean(),
+        unreachableProbePending: z.boolean(),
+    }),
     totalItemCount: z.int().min(0).max(1_000_000),
     visibleItems: z
         .array(AssistantVisibleItemSchema)

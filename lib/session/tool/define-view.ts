@@ -16,7 +16,7 @@ export function buildDefineViewTool(args: {
     // Tool calls can finish out of order. Only the last invocation owns the view.
     let latestViewSequence = 0;
     return tool({
-        description: `Define the ephemeral library view: use it when the user asks to see, narrow, or filter the list, and prefer it over update_composer for navigation. Resolves items on the server in recency order and returns their ids with a truncated flag; one page holds up to ${AGENT_VIEW_PAGE_ITEM_LIMIT} items. One view per run; the last call wins.`,
+        description: `Define the ephemeral library view: use it when the user asks to see, narrow, or filter the list, and prefer it over update_composer for navigation. Resolves items on the server in recency order and reports a page count and truncation, not individual items; one page holds up to ${AGENT_VIEW_PAGE_ITEM_LIMIT} items. One view per run; the last call wins.`,
         execute: async (toolInput) => {
             latestViewSequence += 1;
             const viewSequence = latestViewSequence;
