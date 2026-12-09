@@ -121,7 +121,7 @@ export interface ThreadDetail extends ThreadFollowupContext {
 }
 
 export interface ThreadListSnapshot {
-    nextScheduledRunInMs: number | null;
+    nextScheduledRunAtUtc: Date | null;
     threads: ThreadListItem[];
 }
 
@@ -219,15 +219,17 @@ export async function listThreads(args: {
                     : run.updatedAt,
         }));
 
-    const nextDueTime = nextScheduledRun?.nextRunAtUtc?.getTime();
-
     return {
-        nextScheduledRunInMs:
-            nextDueTime === undefined
-                ? null
-                : Math.max(0, nextDueTime - Date.now()),
+        nextScheduledRunAtUtc: nextScheduledRun?.nextRunAtUtc ?? null,
         threads: [...chats, ...pendingThreads].sort(compareThreadRecords),
     };
+}
+
+// Convert at the server-to-client handoff, after any sibling queries finish.
+export function getNextScheduledRunDelay(deadline: Date | null): number | null {
+    return deadline === null
+        ? null
+        : Math.max(0, deadline.getTime() - Date.now());
 }
 
 export async function haveLiveThreadRunsChanged(args: {

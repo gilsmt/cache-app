@@ -13,7 +13,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getSessionUserId } from "@/lib/auth/session";
 import { listCollectionOptions } from "@/lib/collections/service";
 import { listAutomations } from "@/lib/session/automations/service";
-import { listThreads } from "@/lib/session/threads/service";
+import {
+    getNextScheduledRunDelay,
+    listThreads,
+} from "@/lib/session/threads/service";
 
 export async function generateMetadata({
     params,
@@ -85,7 +88,12 @@ async function AutomationsPageBody() {
     return (
         <>
             <SidebarPanel>
-                <Threads {...threadSnapshot} />
+                <Threads
+                    nextScheduledRunInMs={getNextScheduledRunDelay(
+                        threadSnapshot.nextScheduledRunAtUtc
+                    )}
+                    threads={threadSnapshot.threads}
+                />
             </SidebarPanel>
             <div className="relative z-0 flex w-full min-w-0 flex-1 flex-col gap-6 p-8">
                 <div className="flex flex-col gap-8">

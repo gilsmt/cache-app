@@ -77,10 +77,7 @@ import {
     haveLiveThreadRunsChanged,
     setThreadArchived,
 } from "@/lib/session/threads/actions";
-import type {
-    ThreadListItem,
-    ThreadListSnapshot,
-} from "@/lib/session/threads/service";
+import type { ThreadListItem } from "@/lib/session/threads/service";
 
 const THREADS_OPEN_STORAGE_KEY = "cache:threads:open";
 const THREADS_LIST_VIEW_STORAGE_KEY = "cache:threads:view:v1";
@@ -322,7 +319,7 @@ function scheduleAutomationRunRefresh(delay: number, refresh: () => void) {
 function useLiveAutomationRunRefresh({
     nextScheduledRunInMs,
     threads,
-}: ThreadListSnapshot) {
+}: ThreadsProps) {
     const router = useRouter();
     const pendingIds: string[] = [];
     const runningIds: string[] = [];
@@ -365,7 +362,12 @@ function useLiveAutomationRunRefresh({
     }, [nextScheduledRunInMs, router]);
 }
 
-export function Threads({ nextScheduledRunInMs, threads }: ThreadListSnapshot) {
+interface ThreadsProps {
+    nextScheduledRunInMs: number | null;
+    threads: ThreadListItem[];
+}
+
+export function Threads({ nextScheduledRunInMs, threads }: ThreadsProps) {
     const { setTextMatchQuery, textMatchQuery, view } = useThreadsListStore();
 
     useLiveAutomationRunRefresh({ nextScheduledRunInMs, threads });

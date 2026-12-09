@@ -6,7 +6,10 @@ import { Threads } from "@/components/session/threads";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSessionUserId } from "@/lib/auth/session";
-import { listThreads } from "@/lib/session/threads/service";
+import {
+    getNextScheduledRunDelay,
+    listThreads,
+} from "@/lib/session/threads/service";
 
 export default function ThreadsLayout({ children }: React.PropsWithChildren) {
     return (
@@ -32,9 +35,16 @@ async function ThreadsSidebar() {
         return null;
     }
 
-    const snapshot = await listThreads({ userId });
+    const { nextScheduledRunAtUtc, threads } = await listThreads({ userId });
 
-    return <Threads {...snapshot} />;
+    return (
+        <Threads
+            nextScheduledRunInMs={getNextScheduledRunDelay(
+                nextScheduledRunAtUtc
+            )}
+            threads={threads}
+        />
+    );
 }
 
 function ThreadsSidebarSkeleton() {
