@@ -2619,16 +2619,15 @@ function CollectionsListContent({
     }
 
     return groups.map((group) => (
-        <CollectionsListGroup
-            collections={group.collections}
-            key={group.groupId}
-            label={
-                isRelativeDateGroupId(group.groupId)
+        <CollectionsListGroup key={group.groupId}>
+            <CollectionsListGroupLabel count={group.collections.length}>
+                {isRelativeDateGroupId(group.groupId)
                     ? COLLECTIONS_LIST_GROUP_LABELS[group.groupId]
-                    : group.groupId
-            }
-        >
-            {children}
+                    : group.groupId}
+            </CollectionsListGroupLabel>
+            <CollapsibleListVertical className="ml-1.25" maxVisible={10}>
+                {group.collections.map(children)}
+            </CollapsibleListVertical>
         </CollectionsListGroup>
     ));
 }
@@ -2645,33 +2644,45 @@ function CollectionsListFavoritesContent({
     );
 }
 
-interface CollectionsListGroupProps {
-    children: (
-        item: LibraryCollectionSummary,
-        index: number
-    ) => React.ReactNode;
-    collections: LibraryCollectionSummary[];
-    label: React.ReactNode;
-}
+interface CollectionsListGroupProps extends React.ComponentProps<"div"> {}
 
 function CollectionsListGroup({
-    children,
-    collections,
-    label,
+    className,
+    ...props
 }: CollectionsListGroupProps) {
     return (
-        <div className="group/group-header flex flex-col">
-            <div className="bg-background sticky -top-9 flex items-center justify-between p-2.5">
-                <span className="text-muted-foreground min-w-0 truncate text-[11px]">
-                    {label}
-                </span>
-                <span className="text-muted-foreground ml-auto text-[11px] opacity-0 transition-opacity group-hover/group-header:opacity-100">
-                    {collections.length}
-                </span>
-            </div>
-            <CollapsibleListVertical className="ml-1.25" maxVisible={10}>
-                {collections.map(children)}
-            </CollapsibleListVertical>
+        <div
+            {...props}
+            className={cn("group/group-header flex flex-col", className)}
+        />
+    );
+}
+
+interface CollectionsListGroupLabelProps extends React.ComponentProps<"div"> {
+    count: number;
+}
+
+function CollectionsListGroupLabel({
+    children,
+    className,
+    count,
+    ...props
+}: CollectionsListGroupLabelProps) {
+    return (
+        <div
+            {...props}
+            className={cn(
+                "bg-background sticky -top-9 flex items-center justify-between p-2.5",
+                className
+            )}
+        >
+            <span className="text-muted-foreground min-w-0 truncate text-[11px]">
+                {children}
+            </span>
+            <Separator className="flex-1" />
+            <span className="text-muted-foreground text-[11px] opacity-0 transition-opacity group-hover/group-header:opacity-100">
+                {count}
+            </span>
         </div>
     );
 }
