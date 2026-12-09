@@ -17,6 +17,7 @@ import {
     AccountMenuHeader,
     AccountMenuPopup,
     AccountMenuTrigger,
+    AccountMenuTriggerValue,
 } from "@/components/accounts/account-menu";
 import { AutomationsCount } from "@/components/automations/count";
 import { CommentsCount } from "@/components/comments/count";
@@ -50,7 +51,9 @@ export function SidebarPanel({
                             className="px-2 opacity-100 data-popup-open:before:opacity-100"
                             data-sidebar-collapsible=""
                             render={<AccountMenuTrigger />}
-                        />
+                        >
+                            <AccountMenuTriggerValue />
+                        </SidebarItem>
                         <AccountMenuPopup>
                             <AccountMenuHeader />
                             <AccountMenuContent />

@@ -29,6 +29,7 @@ import {
     useSubscriptionUpgradeAction,
 } from "@/components/billing/subscription";
 import { useDesktopDownloads } from "@/components/hooks/queries/use-desktop-downloads";
+import type { DeviceSession } from "@/components/hooks/queries/use-device-sessions";
 import type { AccountMenuError } from "@/components/hooks/use-account-switcher";
 import { useAccountSwitcher } from "@/components/hooks/use-account-switcher";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -40,6 +41,7 @@ import {
     MenuGroup,
     MenuGroupLabel,
     MenuItem,
+    MenuLinkItem,
     MenuPopup,
     MenuRadioGroup,
     MenuRadioItem,
@@ -91,58 +93,18 @@ export function AccountMenu(
     return <Menu {...props} onOpenChange={setIsOpen} open={isOpen} />;
 }
 
-export function AccountMenuTrigger(
-    props: React.ComponentProps<typeof MenuTrigger>
-) {
+export function AccountMenuTrigger({
+    openOnHover = true,
+    ...props
+}: React.ComponentProps<typeof MenuTrigger>) {
     const gt = useGT();
 
     return (
         <MenuTrigger
             {...props}
             aria-label={props["aria-label"] ?? gt("Open account menu")}
-            openOnHover
-        >
-            <WithSessionOnly fallback={<AccountMenuTriggerSkeleton />}>
-                {(user) => (
-                    <span className="flex min-w-0 items-center gap-2">
-                        <Avatar className="size-5.5 rounded-md">
-                            <AvatarImage
-                                alt={user.name ?? user.email}
-                                loading="lazy"
-                                src={user.image ?? undefined}
-                            />
-                            <AvatarFallback className="rounded-md text-xs">
-                                {getInitials(user.name, user.email)}
-                            </AvatarFallback>
-                        </Avatar>
-                        <span className="max-w-full min-w-0 truncate text-left text-sm font-medium">
-                            {user.name ?? <T>Account</T>}
-                        </span>
-                    </span>
-                )}
-            </WithSessionOnly>
-            <ChevronDown
-                aria-hidden
-                className="text-muted-foreground pointer-events-none invisible inline-block size-4 shrink-0 opacity-80 group-hover:visible group-focus-visible:visible group-data-popup-open:visible group-data-popup-open:opacity-30"
-                focusable="false"
-            />
-            <Kbd
-                className="invisible ml-auto bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-data-popup-open:visible"
-                data-sidebar-label=""
-            >
-                <CmdKbd />
-                <AltKbd />G
-            </Kbd>
-        </MenuTrigger>
-    );
-}
-
-function AccountMenuTriggerSkeleton() {
-    return (
-        <span className="flex min-w-0 items-center gap-2">
-            <Skeleton className="size-5.5 rounded-md" />
-            <Skeleton className="h-4 w-16" />
-        </span>
+            openOnHover={openOnHover}
+        />
     );
 }
 
@@ -168,16 +130,22 @@ export function AccountMenuHeader() {
         <WithSessionOnly>
             {(user) => (
                 <div className="w-full min-w-0 flex-1 pb-1">
-                    <AccountSwitcherSubMenu className="gap-5 rounded-xl">
-                        <div className="min-w-0">
-                            <span className="block truncate text-sm font-medium">
-                                {user.name ?? <T>Cache account</T>}
-                            </span>
-                            <span className="text-muted-foreground block truncate text-xs">
-                                {user.email}
-                            </span>
-                        </div>
-                    </AccountSwitcherSubMenu>
+                    <MenuSub>
+                        <MenuSubTrigger className="gap-5 rounded-xl">
+                            <AccountIdentityValue
+                                className="text-sm"
+                                user={user}
+                            />
+                        </MenuSubTrigger>
+                        <MenuSubPopup align="end">
+                            <MenuGroup>
+                                <MenuGroupLabel>
+                                    <T>Your accounts</T>
+                                </MenuGroupLabel>
+                                <AccountSwitcherSubMenuContent />
+                            </MenuGroup>
+                        </MenuSubPopup>
+                    </MenuSub>
                     <CloudHostOnly>
                         <div className="flex items-center px-2 py-1">
                             <SubscriptionStatus />
@@ -247,51 +215,15 @@ export function AccountMenuFooter() {
                 />
             </div>
             <div className="flex flex-wrap items-center px-0.5 py-1 opacity-50">
-                <Button
-                    nativeButton={false}
-                    render={
-                        <Link
-                            href="/legal/privacy-policy"
-                            prefetch={false}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                        />
-                    }
-                    size="xs"
-                    variant="ghost"
-                >
+                <AccountFooterLink href="/legal/privacy-policy">
                     <T>Privacy</T>
-                </Button>
-                <Button
-                    nativeButton={false}
-                    render={
-                        <Link
-                            href="/legal/terms-of-service"
-                            prefetch={false}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                        />
-                    }
-                    size="xs"
-                    variant="ghost"
-                >
+                </AccountFooterLink>
+                <AccountFooterLink href="/legal/terms-of-service">
                     <T>Terms</T>
-                </Button>
-                <Button
-                    nativeButton={false}
-                    render={
-                        <Link
-                            href="/security"
-                            prefetch={false}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                        />
-                    }
-                    size="xs"
-                    variant="ghost"
-                >
+                </AccountFooterLink>
+                <AccountFooterLink href="/security">
                     <T>Security</T>
-                </Button>
+                </AccountFooterLink>
                 <AccountActionsSubMenu className="ml-auto">
                     <Ellipsis
                         aria-hidden
@@ -304,21 +236,102 @@ export function AccountMenuFooter() {
     );
 }
 
-function AccountSwitcherSubMenu(
-    props: React.ComponentProps<typeof MenuSubTrigger>
-) {
+interface AccountFooterLinkProps {
+    children: React.ReactNode;
+    href: string;
+}
+
+function AccountFooterLink({ children, href }: AccountFooterLinkProps) {
     return (
-        <MenuSub>
-            <MenuSubTrigger {...props} />
-            <MenuSubPopup align="end">
-                <MenuGroup>
-                    <MenuGroupLabel>
-                        <T>Your accounts</T>
-                    </MenuGroupLabel>
-                    <AccountSwitcherSubMenuContent />
-                </MenuGroup>
-            </MenuSubPopup>
-        </MenuSub>
+        <Button
+            nativeButton={false}
+            render={
+                <Link
+                    href={href}
+                    prefetch={false}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                />
+            }
+            size="xs"
+            variant="ghost"
+        >
+            {children}
+        </Button>
+    );
+}
+
+export function AccountMenuTriggerValue() {
+    return (
+        <>
+            <WithSessionOnly fallback={<AccountMenuTriggerSkeleton />}>
+                {(user) => (
+                    <span className="flex min-w-0 items-center gap-2">
+                        <AccountAvatar user={user} />
+                        <span className="max-w-full min-w-0 truncate text-left text-sm font-medium">
+                            {user.name ?? <T>Account</T>}
+                        </span>
+                    </span>
+                )}
+            </WithSessionOnly>
+            <ChevronDown
+                aria-hidden
+                className="text-muted-foreground pointer-events-none invisible inline-block size-4 shrink-0 opacity-80 group-hover:visible group-focus-visible:visible group-data-popup-open:visible group-data-popup-open:opacity-30"
+                focusable="false"
+            />
+            <Kbd
+                className="invisible ml-auto bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-data-popup-open:visible"
+                data-sidebar-label=""
+            >
+                <CmdKbd />
+                <AltKbd />G
+            </Kbd>
+        </>
+    );
+}
+
+function AccountMenuTriggerSkeleton() {
+    return (
+        <span className="flex min-w-0 items-center gap-2">
+            <Skeleton className="size-5.5 rounded-md" />
+            <Skeleton className="h-4 w-16" />
+        </span>
+    );
+}
+
+interface AccountIdentityProps {
+    user: DeviceSession["user"];
+}
+
+function AccountAvatar({ user }: AccountIdentityProps) {
+    return (
+        <Avatar className="size-5.5 rounded-md">
+            <AvatarImage
+                alt={user.name ?? user.email}
+                loading="lazy"
+                src={user.image ?? undefined}
+            />
+            <AvatarFallback className="rounded-md text-xs">
+                {getInitials(user.name, user.email)}
+            </AvatarFallback>
+        </Avatar>
+    );
+}
+
+interface AccountIdentityValueProps extends AccountIdentityProps {
+    className?: string;
+}
+
+function AccountIdentityValue({ user, className }: AccountIdentityValueProps) {
+    return (
+        <span className={cn("min-w-0", className)}>
+            <span className="block truncate font-medium">
+                {user.name ?? <T>Cache account</T>}
+            </span>
+            <span className="text-muted-foreground block truncate text-xs">
+                {user.email}
+            </span>
+        </span>
     );
 }
 
@@ -365,35 +378,11 @@ function AccountSwitcherSubMenuContent() {
                             value={deviceSession.session.token}
                         >
                             <span className="flex min-w-0 items-center gap-2">
-                                <Avatar className="size-5.5 rounded-md">
-                                    <AvatarImage
-                                        alt={
-                                            deviceSession.user.name ??
-                                            deviceSession.user.email
-                                        }
-                                        loading="lazy"
-                                        src={
-                                            deviceSession.user.image ??
-                                            undefined
-                                        }
-                                    />
-                                    <AvatarFallback className="rounded-md text-xs">
-                                        {getInitials(
-                                            deviceSession.user.name,
-                                            deviceSession.user.email
-                                        )}
-                                    </AvatarFallback>
-                                </Avatar>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate font-medium">
-                                        {deviceSession.user.name ?? (
-                                            <T>Cache account</T>
-                                        )}
-                                    </span>
-                                    <span className="text-muted-foreground block truncate text-xs">
-                                        {deviceSession.user.email}
-                                    </span>
-                                </span>
+                                <AccountAvatar user={deviceSession.user} />
+                                <AccountIdentityValue
+                                    className="flex-1"
+                                    user={deviceSession.user}
+                                />
                                 {isPendingSession ? (
                                     <LoaderCircle className="text-muted-foreground ml-auto size-4 animate-spin" />
                                 ) : null}
@@ -431,11 +420,13 @@ function AccountSwitcherSubMenuContent() {
     );
 }
 
+interface AccountSwitcherSubMenuErrorMessageProps {
+    error: AccountMenuError;
+}
+
 function AccountSwitcherSubMenuErrorMessage({
     error,
-}: {
-    error: AccountMenuError;
-}) {
+}: AccountSwitcherSubMenuErrorMessageProps) {
     switch (error) {
         case "add":
             return <T>Could not add another account.</T>;
@@ -531,8 +522,36 @@ function DesktopDownloadMenuItem({
 }
 
 function AccountMenuUpgradeItem() {
-    const { errorMessage, execute, isPending } = useSubscriptionUpgradeAction();
+    const action = useSubscriptionUpgradeAction();
+    return (
+        <AccountBillingActionItem {...action}>
+            <T>Upgrade to Pro</T>
+        </AccountBillingActionItem>
+    );
+}
 
+function AccountMenuBillingItem() {
+    const action = useSubscriptionBillingPortalAction();
+    return (
+        <AccountBillingActionItem {...action}>
+            <T>Billing</T>
+        </AccountBillingActionItem>
+    );
+}
+
+interface AccountBillingActionItemProps {
+    children: React.ReactNode;
+    errorMessage: React.ReactNode;
+    execute: () => void;
+    isPending: boolean;
+}
+
+function AccountBillingActionItem({
+    children,
+    errorMessage,
+    execute,
+    isPending,
+}: AccountBillingActionItemProps) {
     return (
         <>
             <MenuItem
@@ -540,11 +559,17 @@ function AccountMenuUpgradeItem() {
                 disabled={isPending}
                 onClick={execute}
             >
-                <T>Upgrade to Pro</T>
+                {children}
                 {isPending ? (
-                    <LoaderCircle className="text-muted-foreground ml-auto size-4 animate-spin" />
+                    <LoaderCircle
+                        aria-hidden
+                        className="text-muted-foreground ml-auto size-4 animate-spin"
+                    />
                 ) : (
-                    <ArrowUpRight className="text-muted-foreground ml-auto size-4" />
+                    <ArrowUpRight
+                        aria-hidden
+                        className="text-muted-foreground ml-auto size-4"
+                    />
                 )}
             </MenuItem>
             <ErrorMessage className="px-2">{errorMessage}</ErrorMessage>
@@ -552,26 +577,28 @@ function AccountMenuUpgradeItem() {
     );
 }
 
-function AccountMenuBillingItem() {
-    const { errorMessage, execute, isPending } =
-        useSubscriptionBillingPortalAction();
+interface AccountActionsLinkItemProps {
+    children: React.ReactNode;
+    href: string;
+}
 
+function AccountActionsLinkItem({
+    children,
+    href,
+}: AccountActionsLinkItemProps) {
     return (
-        <>
-            <MenuItem
-                closeOnClick={false}
-                disabled={isPending}
-                onClick={execute}
-            >
-                <T>Billing</T>
-                {isPending ? (
-                    <LoaderCircle className="text-muted-foreground ml-auto size-4 animate-spin" />
-                ) : (
-                    <ArrowUpRight className="text-muted-foreground ml-auto size-4" />
-                )}
-            </MenuItem>
-            <ErrorMessage className="px-2">{errorMessage}</ErrorMessage>
-        </>
+        <MenuLinkItem
+            className="justify-between"
+            href={href}
+            rel="noopener noreferrer"
+            target="_blank"
+        >
+            {children}
+            <ArrowUpRight
+                aria-hidden
+                className="text-muted-foreground ml-auto! inline-block size-3.5"
+            />
+        </MenuLinkItem>
     );
 }
 
@@ -590,71 +617,21 @@ function AccountActionsSubMenu(
             />
             <MenuSubPopup align="end">
                 <MenuGroup>
-                    <MenuItem
-                        className="justify-between"
-                        render={
-                            <Link
-                                href={`mailto:${SUPPORT_ADDRESS}`}
-                                rel="noopener noreferrer"
-                                target="_blank"
-                            />
-                        }
-                    >
+                    <AccountActionsLinkItem href={`mailto:${SUPPORT_ADDRESS}`}>
                         <T>Support</T>
-                        <ArrowUpRight className="text-muted-foreground ml-auto! inline-block size-3.5" />
-                    </MenuItem>
-                    <MenuItem
-                        className="justify-between"
-                        render={
-                            <Link
-                                href={CHANGELOG_URL}
-                                rel="noopener noreferrer"
-                                target="_blank"
-                            />
-                        }
-                    >
+                    </AccountActionsLinkItem>
+                    <AccountActionsLinkItem href={CHANGELOG_URL}>
                         <T>Changelog</T>
-                        <ArrowUpRight className="text-muted-foreground ml-auto! inline-block size-3.5" />
-                    </MenuItem>
-                    <MenuItem
-                        className="justify-between"
-                        render={
-                            <Link
-                                href={DOCS_URL}
-                                rel="noopener noreferrer"
-                                target="_blank"
-                            />
-                        }
-                    >
+                    </AccountActionsLinkItem>
+                    <AccountActionsLinkItem href={DOCS_URL}>
                         <T>Documentation</T>
-                        <ArrowUpRight className="text-muted-foreground ml-auto! inline-block size-3.5" />
-                    </MenuItem>
-                    <MenuItem
-                        className="justify-between"
-                        render={
-                            <Link
-                                href={STATUS_URL}
-                                rel="noopener noreferrer"
-                                target="_blank"
-                            />
-                        }
-                    >
+                    </AccountActionsLinkItem>
+                    <AccountActionsLinkItem href={STATUS_URL}>
                         <T>Status Page</T>
-                        <ArrowUpRight className="text-muted-foreground ml-auto! inline-block size-3.5" />
-                    </MenuItem>
-                    <MenuItem
-                        className="justify-between"
-                        render={
-                            <Link
-                                href={GITHUB_URL}
-                                rel="noopener noreferrer"
-                                target="_blank"
-                            />
-                        }
-                    >
+                    </AccountActionsLinkItem>
+                    <AccountActionsLinkItem href={GITHUB_URL}>
                         <T>GitHub repository</T>
-                        <ArrowUpRight className="text-muted-foreground ml-auto! inline-block size-3.5" />
-                    </MenuItem>
+                    </AccountActionsLinkItem>
                     <ShortcutsDialogTrigger
                         nativeButton={false}
                         render={

@@ -22,6 +22,22 @@ import { createLogger } from "@/lib/common/logs/console/logger";
 
 const log = createLogger("accounts:delete-account-dialog");
 
+async function signOutDeletedAccount() {
+    // Best effort: the account is already deleted, so sign-out failure must not block the redirect.
+    try {
+        const signOutResult = await authClient.signOut();
+
+        if (signOutResult?.error) {
+            log.error("signOut after account deletion failed", {
+                code: signOutResult.error.code,
+                status: signOutResult.error.status,
+            });
+        }
+    } catch (error) {
+        log.error("signOut after account deletion failed (network)", error);
+    }
+}
+
 export function AccountDeleteDialogTrigger(
     props: React.ComponentProps<typeof DialogTrigger>
 ) {
@@ -47,23 +63,7 @@ export function AccountDeleteDialogTrigger(
                     return;
                 }
 
-                // Best effort: the account is already deleted, so sign-out failure must not block the redirect.
-                try {
-                    const signOutResult = await authClient.signOut();
-
-                    if (signOutResult?.error) {
-                        log.error("signOut after account deletion failed", {
-                            code: signOutResult.error.code,
-                            status: signOutResult.error.status,
-                        });
-                    }
-                } catch (error) {
-                    log.error(
-                        "signOut after account deletion failed (network)",
-                        error
-                    );
-                }
-
+                await signOutDeletedAccount();
                 router.push(result.redirect ?? "/signout");
             } catch (error) {
                 log.error("deleteAccountAction failed", error);
@@ -120,11 +120,9 @@ export function AccountDeleteDialogTrigger(
                         </T>
                     </Button>
                 </DialogFooter>
-                {errorMessage ? (
-                    <ErrorMessage className="px-6 pb-6">
-                        {errorMessage}
-                    </ErrorMessage>
-                ) : null}
+                <ErrorMessage className="px-6 pb-6">
+                    {errorMessage}
+                </ErrorMessage>
             </DialogPopup>
         </Dialog>
     );

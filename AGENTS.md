@@ -61,9 +61,11 @@ Before adding a new utility, check if a similar one exists in the `lib/common` d
 
 Follow [Base UI conventions](https://base-ui.com/react/handbook/composition).
 
-Every component should be co-located into a single file with its parts, and should use a common, composable interface, making them predictable.
+Co-locate component parts and give them a consistent domain prefix. Use named `*Props` interfaces for custom prop shapes; keep inherited primitive props and forward native props, including accessibility attributes.
 
-Avoid duplicating logic where necessary: If two components can share logic (such as event handlers), define the logic/handlers in the parent and share it through a context to the child; use the existing context if it exists.
+Separate root, group, trigger, and value responsibilities. Compose meaningful parts such as titles, trigger values, icons, and controls explicitly at the composition site.
+
+When a collection exposes a render child, type it, prefer `items.map(children)` over an equivalent forwarding callback, and put the key on the row returned by the caller. Keep single-consumer inputs as props. Use per-item context only when related parts need the same record or behavior; reuse existing context and use React 19's `<Context value={...}>` syntax.
 
 Before building any new UI element, search for an existing one to reuse. The same goes for patterns, not just components: before building a new scene or view, read 2–3 comparable ones and model yours on those that follow these rules or best practices.
 
@@ -90,7 +92,7 @@ Make sure every component file follows the same definition order: one shared mod
 7. Component definitions (exported, PascalCase), in original file order
 8. Private sub-components, at the bottom after the components, in original file order, each preceded by its props interface
 
-Inside component functions, hooks and logic should be grouped in a predictable sequence.
+Inside component functions, group related hooks and logic in a predictable sequence.
 
 ## Tech stack
 
