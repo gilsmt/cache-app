@@ -12,7 +12,7 @@ import {
 
 import { normalizeURL } from "@/lib/common/url";
 
-export const NOTION_COLLECTION_ITEM_LIMIT = 100;
+const NOTION_COLLECTION_ITEM_LIMIT = 100;
 
 const NOTION_TITLE_MAX_LENGTH = 120;
 const NOTION_ITEM_LABEL_MAX_LENGTH = 160;
@@ -61,18 +61,24 @@ export function buildNotionNoteMarkdown(input: {
 
 export function buildNotionCollectionMarkdown(
     input: NotionCollectionMarkdownInput
-): NotionMarkdownDocument | null {
+): (NotionMarkdownDocument & { truncated: boolean }) | null {
     const title = normalizeTitle(input.name, "Cache collection");
     const listItems: ListItem[] = [];
-    for (const item of input.items.slice(0, NOTION_COLLECTION_ITEM_LIMIT)) {
+    let truncated = false;
+    for (const item of input.items) {
         const content = formatCollectionItem(item);
-        if (content) {
-            listItems.push({
-                children: [{ children: [content], type: "paragraph" }],
-                spread: false,
-                type: "listItem",
-            });
+        if (!content) {
+            continue;
         }
+        if (listItems.length === NOTION_COLLECTION_ITEM_LIMIT) {
+            truncated = true;
+            break;
+        }
+        listItems.push({
+            children: [{ children: [content], type: "paragraph" }],
+            spread: false,
+            type: "listItem",
+        });
     }
 
     if (listItems.length === 0) {
@@ -106,6 +112,7 @@ export function buildNotionCollectionMarkdown(
     return {
         markdown: NOTION_MARKDOWN.stringify(document).trimEnd(),
         title,
+        truncated,
     };
 }
 

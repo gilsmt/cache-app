@@ -13,6 +13,7 @@ import {
     IntegrationApiError,
     IntegrationUserError,
 } from "@/lib/integrations/error";
+import type { NotionSendResult as NotionServiceResult } from "@/lib/integrations/sources/notion/service";
 import {
     sendCollectionToNotion as sendCollectionToNotionService,
     sendNoteToNotion as sendNoteToNotionService,
@@ -37,6 +38,7 @@ export type NotionSendResult =
     | {
           pageUrl: string;
           status: "SUCCESS";
+          truncated?: boolean;
       }
     | {
           message: string;
@@ -97,9 +99,10 @@ export async function sendNoteToNotion(input: {
 }
 
 async function sendToNotion(
-    fn: (args: { accessToken: string; userId: string }) => Promise<{
-        pageUrl: string;
-    }>
+    fn: (args: {
+        accessToken: string;
+        userId: string;
+    }) => Promise<NotionServiceResult>
 ): Promise<NotionSendResult> {
     const actor = await requireActionUserId("Sign in again to send to Notion.");
     if (isUnauthenticated(actor)) {
@@ -132,7 +135,7 @@ async function sendToNotion(
     try {
         const result = await fn({ accessToken, userId: actor.userId });
         return {
-            pageUrl: result.pageUrl,
+            ...result,
             status: "SUCCESS",
         };
     } catch (error) {

@@ -8,7 +8,7 @@ import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { useValueAsRef } from "@base-ui/utils/useValueAsRef";
 import { cn } from "cn";
-import { T } from "gt-next";
+import { T, useGT } from "gt-next";
 import {
     ArchiveIcon,
     ArchiveX,
@@ -4356,6 +4356,7 @@ function CollectionsListItemShareSubmenu() {
 }
 
 function CollectionsListItemExportSubmenu() {
+    const gt = useGT();
     const { onCopyLinks, onCopyTitle, onExportCsv, onOpenLinks } =
         useCollectionsListActionsContext();
     const { collection } = useCollectionsListItemContext();
@@ -4380,7 +4381,18 @@ function CollectionsListItemExportSubmenu() {
                     collectionId: collection.id,
                 });
                 if (result.status === ACTION_STATUS.SUCCESS) {
-                    showSuccess(`${collection.name} sent to Notion.`);
+                    showSuccess(
+                        result.truncated
+                            ? gt(
+                                  "{name} sent to Notion. Some items were not included.",
+                                  {
+                                      name: collection.name,
+                                  }
+                              )
+                            : gt("{name} sent to Notion.", {
+                                  name: collection.name,
+                              })
+                    );
                     openExternalUrl(result.pageUrl);
                 } else {
                     showError(result.message);

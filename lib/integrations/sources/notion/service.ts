@@ -16,6 +16,7 @@ const log = createLogger("integrations:notion");
 
 export interface NotionSendResult {
     pageUrl: string;
+    truncated?: boolean;
 }
 
 export async function sendNoteToNotion(args: {
@@ -62,6 +63,7 @@ export async function sendCollectionToNotion(args: {
             memberships: {
                 orderBy: { artifact: { createdAt: "desc" } },
                 select: { artifact: true },
+                where: { artifact: { deletedAt: null } },
             },
             name: true,
         },
@@ -105,11 +107,12 @@ export async function sendCollectionToNotion(args: {
     });
 
     try {
-        return await createNotionMarkdownPage({
+        const result = await createNotionMarkdownPage({
             accessToken: args.accessToken,
             markdown: document.markdown,
             title: document.title,
         });
+        return { ...result, truncated: document.truncated };
     } finally {
         span.stop();
     }
