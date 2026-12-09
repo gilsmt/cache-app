@@ -684,10 +684,14 @@ async function claimThreadTurn(args: {
                 case "not_found":
                     status = 404;
                     break;
+                case "invalid_run_state":
                 case "turn_in_progress":
                     status = 409;
                     break;
                 default:
+                    log.error("Unhandled thread error code", {
+                        code: error.data.code satisfies never,
+                    });
                     break;
             }
             if (status !== null) {
