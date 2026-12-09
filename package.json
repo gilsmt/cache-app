@@ -37,9 +37,9 @@
         }
     },
     "dependencies": {
-        "@ai-sdk/google": "4.0.133",
-        "@ai-sdk/react": "4.0.196",
-        "@ai-sdk/workflow": "2.0.123",
+        "@ai-sdk/google": "4.0.137",
+        "@ai-sdk/react": "4.0.199",
+        "@ai-sdk/workflow": "2.0.126",
         "@arcjet/next": "1.17.0",
         "@arcjet/redact": "1.17.0",
         "@base-ui/react": "1.9.0",
@@ -58,7 +58,7 @@
         "@lexical/react": "0.54.0",
         "@lexical/rich-text": "0.54.0",
         "@lexical/selection": "0.54.0",
-        "@modelcontextprotocol/server": "2.4.0",
+        "@modelcontextprotocol/server": "2.5.0",
         "@opencoredev/email-sdk": "3.1.0",
         "@openrouter/ai-sdk-provider": "3.1.0",
         "@paralleldrive/cuid2": "3.3.0",
@@ -68,7 +68,7 @@
         "@react-email/render": "2.3.1",
         "@t3-oss/env-nextjs": "0.13.11",
         "@tavily/ai-sdk": "0.5.0",
-        "ai": "7.1.1",
+        "ai": "7.1.4",
         "better-auth": "1.7.30",
         "better-auth-localization": "4.0.0",
         "browser-fs-access": "0.39.0",
@@ -90,7 +90,7 @@
         "mcp-handler": "2.5.0",
         "metal-fx": "2.0.11",
         "mime": "4.1.2",
-        "motion": "15.0.1",
+        "motion": "15.0.2",
         "nanoid": "6.0.2",
         "next": "16.5.1",
         "node-vibrant": "4.0.4",
@@ -114,7 +114,7 @@
         "torph": "0.2.0",
         "undici": "8.14.1",
         "unified": "11.0.5",
-        "workflow": "5.9.0",
+        "workflow": "5.9.2",
         "zod": "4.6.7"
     },
     "devDependencies": {
