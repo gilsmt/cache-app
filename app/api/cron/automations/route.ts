@@ -1,6 +1,5 @@
 import { serverEnv } from "@/env/server";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { withRetry } from "@/lib/common/retry";
 import { safeCompare } from "@/lib/common/security/compare";
 import { hasAutomationCronWork } from "@/lib/session/automations/cron";
 
@@ -34,70 +33,17 @@ export async function GET(request: Request) {
         );
     }
 
-    const {
-        attachWorkflowRunId,
-        claimDueAutomationRuns,
-        markAutomationRunStartFailed,
-        recoverStaleAutomationRuns,
-    } = await import("@/lib/session/automations/service");
+    const { claimDueAutomationRuns, recoverStaleAutomationRuns } = await import(
+        "@/lib/session/automations/service"
+    );
+    const { dispatchAutomationRun } = await import(
+        "@/lib/session/automations/dispatch"
+    );
     const recovered = await recoverStaleAutomationRuns(now);
     const claimed = await claimDueAutomationRuns({ now });
 
     const startedResults = await Promise.all(
-        claimed.claimed.map(async (run) => {
-            let workflowRunId: string;
-            try {
-                const [{ start }, { automationRunWorkflow }] =
-                    await Promise.all([
-                        import("workflow/api"),
-                        import("@/app/workflows/automation"),
-                    ]);
-                const workflowRun = await start(automationRunWorkflow, [
-                    run.runId,
-                ]);
-                workflowRunId = workflowRun.runId;
-            } catch (error) {
-                const message =
-                    error instanceof Error ? error.message : String(error);
-                log.error("Failed to start automation workflow", {
-                    error: message,
-                    runId: run.runId,
-                });
-                try {
-                    await markAutomationRunStartFailed({
-                        runId: run.runId,
-                    });
-                } catch (markError) {
-                    log.error("Failed to mark automation run start-failed", {
-                        error:
-                            markError instanceof Error
-                                ? markError.message
-                                : String(markError),
-                        runId: run.runId,
-                    });
-                }
-                return false;
-            }
-
-            try {
-                await withRetry(
-                    () =>
-                        attachWorkflowRunId({
-                            runId: run.runId,
-                            workflowRunId,
-                        }),
-                    { factor: 1, minTimeout: 50 }
-                );
-            } catch (error) {
-                log.error("Failed to attach workflow run id", {
-                    error:
-                        error instanceof Error ? error.message : String(error),
-                    runId: run.runId,
-                    workflowRunId,
-                });
-            }
-            return true;
-        })
+        claimed.claimed.map(dispatchAutomationRun)
     );
 
     const started = startedResults.filter(Boolean).length;

@@ -19,6 +19,7 @@ const STATUS_MAP = {
     missing_collection: "NOT_FOUND",
     not_found: "NOT_FOUND",
     quota_unavailable: "FORBIDDEN",
+    run_busy: "INVALID",
     start_failed: "ERROR",
     unauthorized: "UNAUTHORIZED",
 } as const;
@@ -235,6 +236,61 @@ export async function resumeAutomation(
         return handleAutomationActionError(
             error,
             "We couldn't resume this automation."
+        );
+    }
+}
+
+export async function runAutomationNow(input: {
+    automationId: string;
+    observedRunId: string | null;
+}) {
+    const parsed = AutomationIdInputSchema.extend({
+        observedRunId: z.string().min(1).max(128).nullable(),
+    }).safeParse(input);
+    if (!parsed.success) {
+        return {
+            message: "Choose a valid automation run.",
+            status: "INVALID" as const,
+        };
+    }
+    const actor = await requireActionUserId(
+        "Sign in again to run automations."
+    );
+    if (isUnauthenticated(actor)) {
+        return actor;
+    }
+    try {
+        const run = await service.claimManualAutomationRun({
+            ...parsed.data,
+            userId: actor.userId,
+        });
+        if (run.kind === "claimed") {
+            const { dispatchAutomationRun } = await import("./dispatch");
+            if (!(await dispatchAutomationRun(run))) {
+                return {
+                    message: "This automation run could not be started.",
+                    status: "INVALID" as const,
+                };
+            }
+        } else if (
+            run.status === "failed" ||
+            run.status === "canceled" ||
+            run.status === "skipped"
+        ) {
+            return {
+                message: "That run did not complete. You can start a new run.",
+                status: "INVALID" as const,
+            };
+        }
+        return {
+            alreadyRequested: run.kind === "existing",
+            runId: run.runId,
+            status: "SUCCESS" as const,
+        };
+    } catch (error) {
+        return handleAutomationActionError(
+            error,
+            "We couldn't start this automation."
         );
     }
 }

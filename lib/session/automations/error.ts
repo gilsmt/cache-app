@@ -7,6 +7,7 @@ type AutomationErrorCode =
     | "missing_collection"
     | "not_found"
     | "quota_unavailable"
+    | "run_busy"
     | "start_failed"
     | "unauthorized";
 
@@ -19,6 +20,7 @@ export const AutomationError = TaggedError.create(
             "missing_collection",
             "not_found",
             "quota_unavailable",
+            "run_busy",
             "start_failed",
             "unauthorized",
         ]),

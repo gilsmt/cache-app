@@ -65,6 +65,7 @@ import {
     deleteAutomation,
     pauseAutomation,
     resumeAutomation,
+    runAutomationNow,
 } from "@/lib/session/automations/actions";
 import type { AutomationTemplate } from "@/lib/session/automations/constants";
 import { AUTOMATION_TEMPLATE_DEFINITIONS } from "@/lib/session/automations/constants";
@@ -401,6 +402,11 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
     const [isPaywallOpen, setIsPaywallOpen] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
 
+    const requestingRun = React.useRef(false);
+    const [runNotice, setRunNotice] = React.useState<
+        "requested" | "existing" | null
+    >(null);
+
     const isActive = automation.status === "active";
     const canResume = !isActive && isCompleteSchedule(automation);
     const shouldShowPaywall = !(
@@ -419,6 +425,7 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
         onSuccess?: () => void
     ) {
         setError(null);
+        setRunNotice(null);
         startTransition(async () => {
             const result = await action();
             if (result.status !== "SUCCESS") {
@@ -429,6 +436,42 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
             router.refresh();
         });
     }
+
+    const handleRunNow = useStableCallback(() => {
+        if (!isActive || isSubscriptionLoading || requestingRun.current) {
+            return;
+        }
+        if (shouldShowPaywall) {
+            setIsPaywallOpen(true);
+            return;
+        }
+        requestingRun.current = true;
+        setError(null);
+        setRunNotice(null);
+        startTransition(async () => {
+            try {
+                const result = await runAutomationNow({
+                    automationId: automation.id,
+                    observedRunId: automation.lastRun?.id ?? null,
+                });
+                if (result.status === "SUCCESS") {
+                    setRunNotice(
+                        result.alreadyRequested ? "existing" : "requested"
+                    );
+                } else {
+                    setError(result.message);
+                }
+                router.refresh();
+            } catch {
+                // Retry the same invocation if the response was lost after acceptance.
+                setError(
+                    "Couldn't confirm the run. Try Run now again to check."
+                );
+            } finally {
+                requestingRun.current = false;
+            }
+        });
+    });
 
     const handlePause = useStableCallback(() => {
         handleAction(() => pauseAutomation({ automationId: automation.id }));
@@ -516,6 +559,8 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
                     onEdit={handleEditOpen}
                     onEnableOrResume={handleEnableOrResume}
                     onPause={handlePause}
+                    onRunNow={handleRunNow}
+                    runDisabled={isSubscriptionLoading}
                     title={automation.title}
                 />
             </div>
@@ -544,6 +589,15 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
                             </span>
                         ) : null}
                     </div>
+                ) : null}
+                {runNotice ? (
+                    <p className="text-muted-foreground text-xs" role="status">
+                        {runNotice === "existing" ? (
+                            <T>A run was already requested.</T>
+                        ) : (
+                            <T>Run requested.</T>
+                        )}
+                    </p>
                 ) : null}
                 <ErrorMessage className="mt-1 leading-5">{error}</ErrorMessage>
             </div>
@@ -581,6 +635,8 @@ interface AutomationsListItemMenuProps {
     onEdit: () => void;
     onEnableOrResume: () => void;
     onPause: () => void;
+    onRunNow: () => void;
+    runDisabled: boolean;
     title: string;
 }
 
@@ -593,6 +649,8 @@ function AutomationsListItemMenu({
     onEdit,
     onEnableOrResume,
     onPause,
+    onRunNow,
+    runDisabled,
     title,
 }: AutomationsListItemMenuProps) {
     return (
@@ -611,6 +669,17 @@ function AutomationsListItemMenu({
                 <Ellipsis aria-hidden className="size-4" focusable="false" />
             </MenuTrigger>
             <MenuPopup align="end" className="min-w-40">
+                <MenuItem
+                    disabled={!isActive || isPending || runDisabled}
+                    onClick={onRunNow}
+                >
+                    <Play
+                        aria-hidden
+                        className="text-muted-foreground size-4"
+                        focusable="false"
+                    />
+                    <T>Run now</T>
+                </MenuItem>
                 <MenuItem onClick={onEdit}>
                     <Pencil
                         aria-hidden

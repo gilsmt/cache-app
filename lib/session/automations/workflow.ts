@@ -42,6 +42,7 @@ interface AutomationAgentRunPlan {
 }
 
 export async function prepareAutomationRunForWorkflow(args: {
+    leaseId?: string;
     runId: string;
     workflowRunId: string;
 }) {

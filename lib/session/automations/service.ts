@@ -16,6 +16,7 @@ import {
     AutomationPayloadScope,
     AutomationRunStatus,
     AutomationStatus,
+    AutomationTrigger,
 } from "@/prisma/client/enums";
 import type { AutomationTemplate } from "./constants";
 import {
@@ -54,6 +55,7 @@ interface AutomationRunOutcome {
 type AutomationRunCompletion =
     | {
           expectedStatus: typeof AutomationRunStatus.starting;
+          leaseId: string;
           runId: string;
       }
     | {
@@ -61,6 +63,11 @@ type AutomationRunCompletion =
           outcome: AutomationRunOutcome;
           runId: string;
       };
+
+const LATEST_RUN_ORDER: Prisma.AutomationRunOrderByWithRelationInput[] = [
+    { createdAt: "desc" },
+    { id: "desc" },
+];
 
 const AUTOMATION_SELECT = {
     activatedAtUtc: true,
@@ -83,10 +90,9 @@ const AUTOMATION_SELECT = {
     payloadScope: true,
     prompt: true,
     runs: {
-        orderBy: {
-            createdAt: "desc",
-        },
+        orderBy: LATEST_RUN_ORDER,
         select: {
+            id: true,
             createdAt: true,
             status: true,
         },
@@ -186,6 +192,7 @@ export async function listAutomationRuns(args: {
             status: true,
             summaryMarkdown: true,
             usage: true,
+            trigger: true,
         },
         take: Math.min(args.limit ?? 20, 50),
         where: {
@@ -267,6 +274,7 @@ export async function updateAutomation(args: {
     userId: string;
 }): Promise<AutomationListItem> {
     const automation = await prisma.$transaction(async (tx) => {
+        await lockOwnedAutomation(tx, args);
         const current = await requireAutomationOwned(tx, {
             automationId: args.automationId,
             operation: "updateAutomation",
@@ -312,6 +320,7 @@ export async function updateAutomation(args: {
         await tx.automationRun.deleteMany({
             where: {
                 automationId: updated.id,
+                trigger: AutomationTrigger.schedule,
                 status: AutomationRunStatus.pending,
             },
         });
@@ -339,6 +348,7 @@ export async function resumeAutomation(args: {
     }
 
     return prisma.$transaction(async (tx) => {
+        await lockOwnedAutomation(tx, args);
         const current = await requireAutomationOwned(tx, {
             automationId: args.automationId,
             operation: "resumeAutomation",
@@ -408,6 +418,7 @@ export async function pauseAutomation(args: {
 }): Promise<AutomationListItem> {
     const { automation, workflowRunIds } = await prisma.$transaction(
         async (tx) => {
+            await lockOwnedAutomation(tx, args);
             const current = await requireAutomationOwned(tx, {
                 automationId: args.automationId,
                 operation: "pauseAutomation",
@@ -501,6 +512,7 @@ export async function deleteAutomation(args: {
     userId: string;
 }): Promise<{ id: string }> {
     const { workflowRunIds } = await prisma.$transaction(async (tx) => {
+        await lockOwnedAutomation(tx, args);
         await requireAutomationOwned(tx, {
             automationId: args.automationId,
             operation: "deleteAutomation",
@@ -694,6 +706,24 @@ export async function claimDueAutomationRuns(
         },
         take: limit,
         where: {
+            OR: [
+                { trigger: AutomationTrigger.event },
+                {
+                    automation: {
+                        runs: {
+                            none: {
+                                trigger: AutomationTrigger.event,
+                                status: {
+                                    in: [
+                                        AutomationRunStatus.starting,
+                                        AutomationRunStatus.running,
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                },
+            ],
             scheduledForUtc: {
                 lte: now,
             },
@@ -727,7 +757,125 @@ export async function claimDueAutomationRuns(
     };
 }
 
+/** Claim the one-off run under the same parent lock as the scheduler. */
+export async function claimManualAutomationRun(args: {
+    automationId: string;
+    observedRunId: string | null;
+    userId: string;
+}) {
+    return await prisma.$transaction(async (tx) => {
+        await lockOwnedAutomation(tx, args);
+        const automation = await tx.automation.findFirst({
+            include: { collection: { select: { name: true } } },
+            where: { id: args.automationId, userId: args.userId },
+        });
+        if (!automation) {
+            throw createAutomationError({
+                code: "not_found",
+                message: "That automation is no longer available.",
+                operation: "runAutomationNow",
+            });
+        }
+        if (automation.status !== AutomationStatus.active) {
+            throw createAutomationError({
+                code: "forbidden",
+                message: "Resume this automation before running it.",
+                operation: "runAutomationNow",
+            });
+        }
+        if (!(await userHasProAccess(args.userId, tx))) {
+            throw createAutomationError({
+                code: "forbidden",
+                message: "Upgrade to run automations.",
+                operation: "runAutomationNow",
+            });
+        }
+        // A replay of the same view cannot launch a second event, even after
+        // the first finishes. The card sends an existing database ID, not a new token.
+        const [latest, previous] = await tx.automationRun.findMany({
+            take: 2,
+            where: { automationId: automation.id },
+            orderBy: LATEST_RUN_ORDER,
+            select: { id: true, trigger: true, status: true },
+        });
+        if ((latest?.id ?? null) !== args.observedRunId) {
+            if (
+                latest?.trigger === AutomationTrigger.event &&
+                (previous?.id ?? null) === args.observedRunId
+            ) {
+                return {
+                    kind: "existing",
+                    runId: latest.id,
+                    status: latest.status,
+                } as const;
+            }
+            throw createAutomationError({
+                code: "run_busy",
+                message: "The automation changed. Refresh and try again.",
+                operation: "runAutomationNow",
+            });
+        }
+        const now = new Date();
+        const active = await tx.automationRun.findFirst({
+            select: { id: true },
+            where: {
+                automationId: automation.id,
+                OR: [
+                    {
+                        status: {
+                            in: [
+                                AutomationRunStatus.starting,
+                                AutomationRunStatus.running,
+                            ],
+                        },
+                    },
+                    {
+                        status: AutomationRunStatus.pending,
+                        scheduledForUtc: { lte: now },
+                    },
+                ],
+            },
+        });
+        if (
+            active ||
+            (automation.nextRunAtUtc && automation.nextRunAtUtc <= now)
+        ) {
+            throw createAutomationError({
+                code: "run_busy",
+                message: "A run is already due or in progress.",
+                operation: "runAutomationNow",
+            });
+        }
+        const leaseId = randomUUID();
+        const run = await tx.automationRun.create({
+            data: {
+                ...runSnapshot(automation, now, automation.nextRunAtUtc ?? now),
+                leaseExpiresAt: new Date(
+                    now.getTime() + AUTOMATION_LEASE_DURATION_MS
+                ),
+                leaseId,
+                trigger: AutomationTrigger.event,
+                status: AutomationRunStatus.starting,
+            },
+            select: { id: true },
+        });
+        return { kind: "claimed", leaseId, runId: run.id } as const;
+    });
+}
+
+async function lockAutomationForRun(tx: AutomationTransaction, runId: string) {
+    await tx.$queryRaw`SELECT id FROM automation WHERE id = (SELECT "automationId" FROM automation_run WHERE id = ${runId}) FOR UPDATE`;
+}
+
+async function lockOwnedAutomation(
+    tx: AutomationTransaction,
+    args: { automationId: string; userId: string }
+) {
+    await tx.$queryRaw`SELECT id FROM automation WHERE id = ${args.automationId} AND "userId" = ${args.userId} FOR UPDATE`;
+}
+
 export async function attachWorkflowRunId(args: {
+    leaseId: string;
     runId: string;
     workflowRunId: string;
 }) {
@@ -737,19 +885,25 @@ export async function attachWorkflowRunId(args: {
         },
         where: {
             id: args.runId,
+            leaseId: args.leaseId,
             status: AutomationRunStatus.starting,
         },
     });
 }
 
-export async function markAutomationRunStartFailed(args: { runId: string }) {
+export async function markAutomationRunStartFailed(args: {
+    runId: string;
+    leaseId: string;
+}) {
     await completeAutomationRun({
         expectedStatus: AutomationRunStatus.starting,
+        leaseId: args.leaseId,
         runId: args.runId,
     });
 }
 
 export async function markAutomationRunRunning(args: {
+    leaseId?: string;
     runId: string;
     workflowRunId: string;
 }) {
@@ -765,7 +919,13 @@ export async function markAutomationRunRunning(args: {
         },
     });
 
-    if (!run || run.status !== AutomationRunStatus.starting) {
+    if (
+        !run ||
+        run.status !== AutomationRunStatus.starting ||
+        (args.leaseId
+            ? run.leaseId !== args.leaseId
+            : run.workflowRunId !== args.workflowRunId)
+    ) {
         return null;
     }
 
@@ -784,6 +944,10 @@ export async function markAutomationRunRunning(args: {
                 },
                 where: {
                     id: run.id,
+                    leaseId: args.leaseId,
+                    workflowRunId: args.leaseId
+                        ? undefined
+                        : args.workflowRunId,
                     status: AutomationRunStatus.starting,
                 },
             });
@@ -805,6 +969,8 @@ export async function markAutomationRunRunning(args: {
         if (!collectionId) {
             await pauseAutomationForMissingCollection({
                 automationId: automation.id,
+                leaseId: args.leaseId,
+                workflowRunId: args.workflowRunId,
                 runId: run.id,
                 userId: run.userId,
             });
@@ -821,6 +987,8 @@ export async function markAutomationRunRunning(args: {
         if (!collection) {
             await pauseAutomationForMissingCollection({
                 automationId: automation.id,
+                leaseId: args.leaseId,
+                workflowRunId: args.workflowRunId,
                 runId: run.id,
                 userId: run.userId,
             });
@@ -836,6 +1004,8 @@ export async function markAutomationRunRunning(args: {
         },
         where: {
             id: run.id,
+            leaseId: args.leaseId,
+            workflowRunId: args.leaseId ? undefined : args.workflowRunId,
             status: AutomationRunStatus.starting,
         },
     });
@@ -881,6 +1051,7 @@ async function completeAutomationRun(completion: AutomationRunCompletion) {
             : completion.outcome;
 
     await prisma.$transaction(async (tx) => {
+        await lockAutomationForRun(tx, runId);
         const [run] = await tx.automationRun.updateManyAndReturn({
             data: {
                 errorCode: outcome.errorCode,
@@ -901,7 +1072,13 @@ async function completeAutomationRun(completion: AutomationRunCompletion) {
                     : undefined,
             },
             select: { automationId: true, userId: true },
-            where: { id: runId, status: expectedStatus },
+            where: {
+                id: runId,
+                status: expectedStatus,
+                ...(completion.expectedStatus === AutomationRunStatus.starting
+                    ? { leaseId: completion.leaseId }
+                    : {}),
+            },
         });
         if (!run) {
             return;
@@ -1034,31 +1211,38 @@ async function createPendingRun(
     automation: AutomationForRunSnapshot,
     scheduledForUtc: Date
 ) {
-    const schedule = getAutomationSchedule(automation);
     await tx.automationRun.create({
-        data: {
-            automationId: automation.id,
-            collectionIdSnapshot: automation.collectionId,
-            collectionNameSnapshot: automation.collection
-                ? automation.collection.name
-                : automation.collectionNameSnapshot,
-            payloadScopeSnapshot: automation.payloadScope,
-            promptSnapshot: automation.prompt,
-            scheduledForUtc,
-            scheduleSnapshot: buildScheduleSnapshotJson({
-                nextRunAtUtc: scheduledForUtc,
-                schedule,
-            }),
-            status: AutomationRunStatus.pending,
-            templateKeySnapshot: automation.templateKey,
-            userId: automation.userId,
-        },
+        data: runSnapshot(automation, scheduledForUtc),
     });
+}
+
+function runSnapshot(
+    automation: AutomationForRunSnapshot,
+    scheduledForUtc: Date,
+    nextRunAtUtc: Date = scheduledForUtc
+) {
+    const schedule = getAutomationSchedule(automation);
+    return {
+        automationId: automation.id,
+        collectionIdSnapshot: automation.collectionId,
+        collectionNameSnapshot: automation.collection
+            ? automation.collection.name
+            : automation.collectionNameSnapshot,
+        payloadScopeSnapshot: automation.payloadScope,
+        promptSnapshot: automation.prompt,
+        scheduledForUtc,
+        scheduleSnapshot: buildScheduleSnapshotJson({
+            nextRunAtUtc,
+            schedule,
+        }),
+        templateKeySnapshot: automation.templateKey,
+        userId: automation.userId,
+    };
 }
 
 interface AutomationForRunSnapshot {
     cadence: AutomationCadence | null;
-    collection?: { id: string; name: string } | null;
+    collection?: { name: string } | null;
     collectionId: string | null;
     collectionNameSnapshot: string | null;
     id: string;
@@ -1132,6 +1316,7 @@ async function syncMissingPendingRunsForOverdueAutomations(
                 },
                 runs: {
                     none: {
+                        trigger: AutomationTrigger.schedule,
                         status: AutomationRunStatus.pending,
                     },
                 },
@@ -1195,6 +1380,8 @@ async function claimAutomationRun(args: {
 }): Promise<AutomationRunClaimResult> {
     const claim = await prisma.$transaction<AutomationRunClaimResult>(
         async (tx) => {
+            // Serialize cron and manual claims before checking for another active run.
+            await lockAutomationForRun(tx, args.runId);
             const run = await tx.automationRun.findUnique({
                 include: {
                     automation: {
@@ -1242,7 +1429,7 @@ async function claimAutomationRun(args: {
             }
 
             const activeRun = await tx.automationRun.findFirst({
-                select: { id: true },
+                select: { trigger: true },
                 where: {
                     automationId: run.automationId,
                     id: { not: run.id },
@@ -1255,6 +1442,13 @@ async function claimAutomationRun(args: {
                 },
             });
 
+            if (
+                activeRun?.trigger === AutomationTrigger.event &&
+                run.trigger === AutomationTrigger.schedule
+            ) {
+                // A one-off must not consume a scheduled occurrence. Retry next tick.
+                return null;
+            }
             if (activeRun) {
                 await tx.automationRun.update({
                     data: {
@@ -1271,11 +1465,13 @@ async function claimAutomationRun(args: {
                     tx,
                     userId: run.userId,
                 });
-                await materializeNextRunAfterClaim(
-                    tx,
-                    run.automation,
-                    args.now
-                );
+                if (run.trigger === AutomationTrigger.schedule) {
+                    await materializeNextRunAfterClaim(
+                        tx,
+                        run.automation,
+                        args.now
+                    );
+                }
                 return { status: "skipped" };
             }
 
@@ -1298,7 +1494,13 @@ async function claimAutomationRun(args: {
                 return null;
             }
 
-            await materializeNextRunAfterClaim(tx, run.automation, args.now);
+            if (run.trigger === AutomationTrigger.schedule) {
+                await materializeNextRunAfterClaim(
+                    tx,
+                    run.automation,
+                    args.now
+                );
+            }
 
             return { leaseId, status: "claimed" };
         }
@@ -1353,11 +1555,14 @@ async function materializeNextRunAfterClaim(
 
 async function pauseAutomationForMissingCollection(args: {
     automationId: string;
+    workflowRunId: string;
+    leaseId?: string;
     runId: string;
     userId: string;
 }) {
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+        await lockOwnedAutomation(tx, args);
         const failed = await tx.automationRun.updateMany({
             data: {
                 errorCode: "missing_collection",
@@ -1368,7 +1573,12 @@ async function pauseAutomationForMissingCollection(args: {
                 leaseId: null,
                 status: AutomationRunStatus.failed,
             },
-            where: { id: args.runId, status: AutomationRunStatus.starting },
+            where: {
+                id: args.runId,
+                leaseId: args.leaseId,
+                workflowRunId: args.leaseId ? undefined : args.workflowRunId,
+                status: AutomationRunStatus.starting,
+            },
         });
         if (failed.count !== 1) {
             return;
@@ -1469,6 +1679,7 @@ function toAutomationListItem(automation: {
     payloadScope: AutomationPayloadScope;
     prompt: string;
     runs: Array<{
+        id: string;
         createdAt: Date;
         status: AutomationRunStatus;
     }>;

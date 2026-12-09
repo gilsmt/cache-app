@@ -4,11 +4,12 @@ import {
     prepareAutomationRunForWorkflow,
 } from "@/lib/session/automations/workflow";
 
-export async function automationRunWorkflow(runId: string) {
+export async function automationRunWorkflow(runId: string, leaseId?: string) {
     "use workflow";
 
     const { workflowRunId } = getWorkflowMetadata();
     const ready = await prepareAutomationRunForWorkflow({
+        leaseId,
         runId,
         workflowRunId,
     });

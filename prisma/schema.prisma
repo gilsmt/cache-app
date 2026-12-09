@@ -243,6 +243,7 @@ model AutomationRun {
     userId                 String
     user                   User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
     scheduledForUtc        DateTime
+    trigger                AutomationTrigger      @default(schedule)
     status                 AutomationRunStatus    @default(pending)
     workflowRunId          String?
     leaseId                String?
@@ -264,7 +265,7 @@ model AutomationRun {
     createdAt              DateTime               @default(now())
     updatedAt              DateTime               @updatedAt
 
-    @@unique([automationId, scheduledForUtc])
+    @@unique([automationId, scheduledForUtc], map: "automation_run_scheduled_slot_key", where: raw("trigger = 'schedule'"))
     @@index([status, scheduledForUtc])
     @@index([status, leaseExpiresAt])
     @@index([status, startedAt])
@@ -299,13 +300,13 @@ model Chat {
 }
 
 model ChatEvent {
-    id          String          @id @default(cuid(2))
+    id          String        @id @default(cuid(2))
     chatId      String
-    chat        Chat            @relation(fields: [chatId], references: [id], onDelete: Cascade)
+    chat        Chat          @relation(fields: [chatId], references: [id], onDelete: Cascade)
     role        ChatEventRole
     content     String
     attachments Json?
-    sequence    Int             @default(autoincrement())
+    sequence    Int           @default(autoincrement())
 
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
