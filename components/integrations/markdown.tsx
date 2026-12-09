@@ -268,12 +268,18 @@ function initialImportState(): MarkdownImportState {
     };
 }
 
-function getSelectionError(selection: MarkdownFileSelection) {
+function getSelectionError(
+    selection: MarkdownFileSelection,
+    source: "files" | "folder"
+) {
     if (selection.entries.length > 0) {
         return null;
     }
-    return selection.skippedFiles.length > 0
-        ? "None of the selected files can be imported. Check the file sizes and content."
+    if (selection.skippedFiles.length > 0) {
+        return "None of the selected files can be imported. Check the file sizes and content.";
+    }
+    return source === "files"
+        ? "No Markdown files selected. Choose .md or .markdown files."
         : "No Markdown files found there. Choose a folder that contains .md or .markdown files.";
 }
 
@@ -317,7 +323,7 @@ function useMarkdownImport() {
                 setState({
                     step: "choose",
                     selection,
-                    error: getSelectionError(selection),
+                    error: getSelectionError(selection, source),
                 });
             }
         } catch (error) {

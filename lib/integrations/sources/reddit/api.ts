@@ -229,6 +229,7 @@ export async function listRedditSavedItems(
 ): Promise<RedditSavedListing> {
     const saved: RedditImportableSavedItem[] = [];
     let after: string | null = null;
+    let rawItemCount = 0;
 
     for (let page = 0; page < MAX_REDDIT_SAVED_PAGES; page += 1) {
         const searchParams = new URLSearchParams({
@@ -255,7 +256,10 @@ export async function listRedditSavedItems(
             });
         }
 
-        for (const child of parsed.data.data?.children ?? []) {
+        const children = parsed.data.data?.children ?? [];
+        rawItemCount += children.length;
+
+        for (const child of children) {
             // A saved listing also carries "more" children and, for content
             // Reddit can no longer serve, `t5` subreddit stubs. Neither is a
             // saved post or comment.
@@ -277,7 +281,7 @@ export async function listRedditSavedItems(
             // this is not proof of a full inventory.
             return {
                 saved,
-                truncated: saved.length >= REDDIT_LISTING_ITEM_CAP,
+                truncated: rawItemCount >= REDDIT_LISTING_ITEM_CAP,
             };
         }
     }

@@ -309,13 +309,18 @@ function RssAddFeedForm({ onFeedAdded }: RssAddFeedFormProps) {
 
             setError(null);
             startTransition(async () => {
-                const result = await addFeed({ feedUrl: url.trim() });
-                if (result.status !== "SUCCESS") {
-                    setError(result.message);
-                    return;
+                try {
+                    const result = await addFeed({ feedUrl: url.trim() });
+                    if (result.status !== "SUCCESS") {
+                        setError(result.message);
+                        return;
+                    }
+                    setUrl("");
+                    onFeedAdded();
+                } catch (unexpectedError) {
+                    log.error("Add feed failed unexpectedly", unexpectedError);
+                    setError("We couldn't add this feed right now.");
                 }
-                setUrl("");
-                onFeedAdded();
             });
         }
     );
