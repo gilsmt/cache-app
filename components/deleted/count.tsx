@@ -3,7 +3,7 @@ import "server-only";
 import { countRecoverableArtifacts } from "@/lib/artifacts/trash";
 import { getSessionUserId } from "@/lib/auth/session";
 
-export async function RecentlyDeletedCount() {
+export async function DeletedCount() {
     const userId = await getSessionUserId();
 
     if (!userId) {

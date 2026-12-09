@@ -347,7 +347,7 @@ export async function trashArtifact(
         });
 
         revalidatePath("/library");
-        revalidatePath("/recently-deleted");
+        revalidatePath("/deleted");
         return {
             ...result,
             status: ACTION_STATUS.DELETED,
@@ -393,7 +393,7 @@ export async function trashArtifacts(input: {
         });
 
         revalidatePath("/library");
-        revalidatePath("/recently-deleted");
+        revalidatePath("/deleted");
         return {
             ...result,
             status: ACTION_STATUS.DELETED,
@@ -437,7 +437,7 @@ export async function restoreArtifact(
         });
 
         revalidatePath("/library");
-        revalidatePath("/recently-deleted");
+        revalidatePath("/deleted");
         return {
             ...result,
             status: ACTION_STATUS.RESTORED,
@@ -483,7 +483,7 @@ export async function purgeArtifact(
             userId: actor.userId,
         });
 
-        revalidatePath("/recently-deleted");
+        revalidatePath("/deleted");
         return {
             itemId: result.itemId,
             status: ACTION_STATUS.DELETED,
@@ -520,7 +520,7 @@ export async function purgeTrashedArtifacts(): Promise<PurgeTrashedArtifactsResu
             userId: actor.userId,
         });
 
-        revalidatePath("/recently-deleted");
+        revalidatePath("/deleted");
         return {
             purgedItemIds: result.purgedItemIds,
             status: ACTION_STATUS.DELETED,

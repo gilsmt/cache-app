@@ -138,6 +138,16 @@ const nextConfig: NextConfig = {
                 source: "/logout",
             },
             {
+                destination: "/deleted",
+                permanent: true,
+                source: "/recently-deleted",
+            },
+            {
+                destination: "/:locale/deleted",
+                permanent: true,
+                source: "/:locale/recently-deleted",
+            },
+            {
                 destination: "/library",
                 permanent: true,
                 source: "/collections",

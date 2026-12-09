@@ -5,19 +5,13 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import * as React from "react";
 import { buildPageMetadata } from "@/app/metadata";
-import { RecentlyDeletedList } from "@/components/recently-deleted/list";
+import { DeletedList } from "@/components/deleted/list";
 import { SidebarPanel } from "@/components/session/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listRecoverableArtifacts } from "@/lib/artifacts/trash";
 import { getSessionUserId } from "@/lib/auth/session";
 
-const RECENTLY_DELETED_SKELETON_KEYS = [
-    "rd0",
-    "rd1",
-    "rd2",
-    "rd3",
-    "rd4",
-] as const;
+const DELETED_SKELETON_KEYS = ["rd0", "rd1", "rd2", "rd3", "rd4"] as const;
 
 export async function generateMetadata({
     params,
@@ -33,7 +27,7 @@ export async function generateMetadata({
                 "Items you remove from your library live here for 30 days before being deleted forever."
             ),
             locale,
-            path: "/recently-deleted",
+            path: "/deleted",
             title: gt("Recently deleted"),
         }),
         robots: {
@@ -43,20 +37,20 @@ export async function generateMetadata({
     };
 }
 
-export default function RecentlyDeletedPage() {
+export default function DeletedPage() {
     return (
         <>
             <SidebarPanel />
             <div className="relative z-0 flex w-full min-w-0 flex-1 flex-col gap-6 p-8">
-                <React.Suspense fallback={<RecentlyDeletedPageSkeleton />}>
-                    <RecentlyDeletedPageBody />
+                <React.Suspense fallback={<DeletedPageSkeleton />}>
+                    <DeletedPageBody />
                 </React.Suspense>
             </div>
         </>
     );
 }
 
-function RecentlyDeletedPageHeader() {
+function DeletedPageHeader() {
     return (
         <header className="flex items-end justify-between gap-4">
             <div className="flex flex-col gap-1.5">
@@ -75,7 +69,7 @@ function RecentlyDeletedPageHeader() {
     );
 }
 
-async function RecentlyDeletedPageBody() {
+async function DeletedPageBody() {
     await connection();
 
     const userId = await getSessionUserId();
@@ -88,23 +82,23 @@ async function RecentlyDeletedPageBody() {
 
     return (
         <div className="flex flex-col gap-8">
-            <RecentlyDeletedPageHeader />
-            <RecentlyDeletedList items={items} />
+            <DeletedPageHeader />
+            <DeletedList items={items} />
         </div>
     );
 }
 
-function RecentlyDeletedPageSkeleton() {
+function DeletedPageSkeleton() {
     return (
         <>
-            <RecentlyDeletedPageHeader />
+            <DeletedPageHeader />
             <div
                 aria-busy="true"
                 aria-label="Loading recently deleted items"
                 className="flex flex-col gap-3"
                 role="status"
             >
-                {RECENTLY_DELETED_SKELETON_KEYS.map((key) => (
+                {DELETED_SKELETON_KEYS.map((key) => (
                     <div
                         className="bg-muted/60 flex items-center gap-4 rounded-2xl p-4"
                         key={key}

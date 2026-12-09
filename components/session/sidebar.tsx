@@ -21,7 +21,7 @@ import {
 } from "@/components/accounts/account-menu";
 import { AutomationsCount } from "@/components/automations/count";
 import { CommentsCount } from "@/components/comments/count";
-import { RecentlyDeletedCount } from "@/components/recently-deleted/count";
+import { DeletedCount } from "@/components/deleted/count";
 import { OfflineBadge } from "@/components/ui/offline";
 import {
     Sidebar,
@@ -112,13 +112,13 @@ export function SidebarPanel({
                                     <T>Comments</T>
                                 </SidebarMenuLinkItem>
                                 <SidebarMenuLinkItem
-                                    href="/recently-deleted"
+                                    href="/deleted"
                                     icon={<History />}
                                     label={msg("Recently deleted")}
                                     shortcutKeys="mod+alt+r"
                                     trailing={
                                         <Suspense>
-                                            <RecentlyDeletedCount />
+                                            <DeletedCount />
                                         </Suspense>
                                     }
                                 >

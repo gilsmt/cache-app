@@ -6,7 +6,7 @@ const DISALLOWED_TOP_LEVEL_PATHS = ["/mcp", "/api"];
 const DISALLOWED_PATHS = [
     "/library",
     "/automations",
-    "/recently-deleted",
+    "/deleted",
     "/comments",
     "/c/",
     "/c$",
