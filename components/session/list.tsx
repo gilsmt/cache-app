@@ -1846,18 +1846,19 @@ function getAgentViewCollectionDialogName(
 function buildAssistantVisibleItems(
     items: ArtifactWithCollections[]
 ): AssistantVisibleItem[] {
-    return items.slice(0, ASSISTANT_VISIBLE_ITEM_LIMIT).map((item) => ({
-        id: item.id,
-        domain: getArtifactDomain(item.url),
-        label: truncateText(
-            getArtifactLabel(item, "full"),
-            ASSISTANT_VISIBLE_ITEM_LABEL_MAX_LENGTH
-        ),
-        ...(item.url !== null &&
-        item.url.length <= ASSISTANT_VISIBLE_ITEM_URL_MAX_LENGTH
-            ? { url: item.url }
-            : {}),
-    }));
+    return items.slice(0, ASSISTANT_VISIBLE_ITEM_LIMIT).map(
+        (item): AssistantVisibleItem => ({
+            domain: getArtifactDomain(item.url),
+            label: truncateText(
+                getArtifactLabel(item, "full"),
+                ASSISTANT_VISIBLE_ITEM_LABEL_MAX_LENGTH
+            ),
+            ...(item.url !== null &&
+            item.url.length <= ASSISTANT_VISIBLE_ITEM_URL_MAX_LENGTH
+                ? { url: item.url }
+                : {}),
+        })
+    );
 }
 
 function isEqualAgentViewQuery(
