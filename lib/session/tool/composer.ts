@@ -161,8 +161,12 @@ const AssistantVisibleContextSchema = z.strictObject({
         duplicatesOnly: z.boolean(),
         loadedItemCount: z.int().min(0).max(1_000_000),
         recentlyVisitedOnly: z.boolean(),
-        unreachableOnly: z.boolean(),
-        unreachableProbePending: z.boolean(),
+        unreachableProbeStatus: z.enum([
+            "off",
+            "pending",
+            "failed",
+            "complete",
+        ]),
     }),
     totalItemCount: z.int().min(0).max(1_000_000),
     visibleItems: z

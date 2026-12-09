@@ -530,6 +530,7 @@ type ComposerSortMode = Exclude<SortMode, "count-desc">;
 
 interface UnreachableProbeProgress {
     checked: number;
+    completed: boolean;
     isActive: boolean;
     probeFailed: boolean;
     total: number;
@@ -1482,6 +1483,7 @@ function useUnreachableItemProbe({
     const timeout = useTimeout();
     const [state, setState] = React.useState<UnreachableProbeProgress>({
         checked: 0,
+        completed: false,
         isActive: false,
         probeFailed: false,
         total: 0,
@@ -1497,6 +1499,7 @@ function useUnreachableItemProbe({
             setUnreachableUrls(new Set());
             setState({
                 checked: 0,
+                completed: false,
                 isActive: false,
                 probeFailed: false,
                 total: 0,
@@ -1541,6 +1544,7 @@ function useUnreachableItemProbe({
                 const hasBatch = batch.length > 0;
                 setState({
                     checked,
+                    completed: !hasBatch && currentItems.length > 0,
                     isActive: hasBatch,
                     probeFailed: false,
                     total: totalProbeable,
@@ -1569,6 +1573,7 @@ function useUnreachableItemProbe({
                     if (consecutiveFailures > LINK_CHECK_MAX_RETRIES) {
                         setState({
                             checked,
+                            completed: false,
                             isActive: false,
                             probeFailed: true,
                             total: totalProbeable,
@@ -1591,6 +1596,14 @@ function useUnreachableItemProbe({
 
         run().catch((error) => {
             log.error("Link reachability probe loop failed", error);
+            if (versionRef.current === version) {
+                setState((previous) => ({
+                    ...previous,
+                    completed: false,
+                    isActive: false,
+                    probeFailed: true,
+                }));
+            }
         });
 
         return () => {
@@ -1603,6 +1616,19 @@ function useUnreachableItemProbe({
     }, [isEnabled, itemsRef, timeout]);
 
     return { ...state, unreachableUrls };
+}
+
+function getAssistantUnreachableProbeStatus(
+    isEnabled: boolean,
+    progress: UnreachableProbeProgress
+): AssistantRequest["visibleContext"]["viewScope"]["unreachableProbeStatus"] {
+    if (!isEnabled) {
+        return "off";
+    }
+    if (progress.probeFailed) {
+        return "failed";
+    }
+    return progress.completed ? "complete" : "pending";
 }
 
 function mergeUnreachableProbeResults(
@@ -4181,9 +4207,10 @@ export function ItemsList({
                     duplicatesOnly: duplicatesFilterEnabled,
                     loadedItemCount: items.length,
                     recentlyVisitedOnly: activeLastVisitedItemIds.length > 0,
-                    unreachableOnly: unreachableFilterEnabled,
-                    unreachableProbePending:
-                        unreachableFilterEnabled && unreachableProbe.isActive,
+                    unreachableProbeStatus: getAssistantUnreachableProbeStatus(
+                        unreachableFilterEnabled,
+                        unreachableProbe
+                    ),
                 },
                 totalItemCount,
                 visibleItems: buildAssistantVisibleItems(sortedItems),
