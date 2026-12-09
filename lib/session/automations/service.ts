@@ -1655,6 +1655,12 @@ async function pauseAutomationForInactiveSubscription(
         },
     });
 
+    await createThreadForAutomationRun({
+        runId: args.runId,
+        tx,
+        userId: args.userId,
+    });
+
     log.warn("Paused automation because the subscription is not active", {
         automationId: args.automationId,
         runId: args.runId,

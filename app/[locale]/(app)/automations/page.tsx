@@ -75,7 +75,7 @@ async function AutomationsPageBody() {
         return redirect("/");
     }
 
-    const [{ automations, suggestions }, collections, threads] =
+    const [{ automations, suggestions }, collections, threadSnapshot] =
         await Promise.all([
             listAutomations({ userId }),
             listCollectionOptions({ userId }),
@@ -85,7 +85,7 @@ async function AutomationsPageBody() {
     return (
         <>
             <SidebarPanel>
-                <Threads threads={threads} />
+                <Threads {...threadSnapshot} />
             </SidebarPanel>
             <div className="relative z-0 flex w-full min-w-0 flex-1 flex-col gap-6 p-8">
                 <div className="flex flex-col gap-8">

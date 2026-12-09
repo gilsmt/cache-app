@@ -32,9 +32,9 @@ async function ThreadsSidebar() {
         return null;
     }
 
-    const threads = await listThreads({ userId });
+    const snapshot = await listThreads({ userId });
 
-    return <Threads threads={threads} />;
+    return <Threads {...snapshot} />;
 }
 
 function ThreadsSidebarSkeleton() {

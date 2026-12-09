@@ -21,6 +21,7 @@ import { flushSync } from "react-dom";
 import { useHotkeys } from "react-hotkeys-hook";
 import { createStore } from "stan-js";
 import { storage } from "stan-js/storage";
+import useSWR from "swr";
 import { ActivePathname } from "@/components/ui/active-pathname";
 import { Button } from "@/components/ui/button";
 import {
@@ -71,8 +72,15 @@ import { dayjs } from "@/lib/common/dayjs";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getTextMatchScore } from "@/lib/common/string";
 import { normalizePathname } from "@/lib/common/url";
-import { deleteThread, setThreadArchived } from "@/lib/session/threads/actions";
-import type { ThreadListItem } from "@/lib/session/threads/service";
+import {
+    deleteThread,
+    haveLiveThreadRunsChanged,
+    setThreadArchived,
+} from "@/lib/session/threads/actions";
+import type {
+    ThreadListItem,
+    ThreadListSnapshot,
+} from "@/lib/session/threads/service";
 
 const THREADS_OPEN_STORAGE_KEY = "cache:threads:open";
 const THREADS_LIST_VIEW_STORAGE_KEY = "cache:threads:view:v1";
@@ -278,15 +286,94 @@ function useDeleteThread(threadId: string | null, onDeleted: () => void) {
     return { errorMessage, isPending, removeThread };
 }
 
-interface ThreadsProps {
-    threads: ThreadListItem[];
+function scheduleAutomationRunRefresh(delay: number, refresh: () => void) {
+    // The server provides the delay so a skewed browser clock cannot
+    // hide a due run or cause repeated early refreshes.
+    const deadline = performance.now() + delay;
+    let timer: number | undefined;
+
+    function refreshWhenDue() {
+        window.clearTimeout(timer);
+
+        const remaining = deadline - performance.now();
+        if (remaining > 0) {
+            timer = window.setTimeout(
+                refreshWhenDue,
+                Math.min(remaining + 100, 2_147_483_647)
+            );
+            return;
+        }
+
+        if (document.visibilityState === "visible") {
+            refresh();
+            timer = window.setTimeout(refreshWhenDue, 10_000);
+        }
+    }
+
+    refreshWhenDue();
+    document.addEventListener("visibilitychange", refreshWhenDue);
+
+    return () => {
+        window.clearTimeout(timer);
+        document.removeEventListener("visibilitychange", refreshWhenDue);
+    };
 }
 
-export function Threads({ threads }: ThreadsProps) {
+function useLiveAutomationRunRefresh({
+    nextScheduledRunInMs,
+    threads,
+}: ThreadListSnapshot) {
+    const router = useRouter();
+    const pendingIds: string[] = [];
+    const runningIds: string[] = [];
+
+    for (const { automationRunId, liveRunStatus } of threads) {
+        if (automationRunId && liveRunStatus) {
+            (liveRunStatus === "pending" ? pendingIds : runningIds).push(
+                automationRunId
+            );
+        }
+    }
+
+    useSWR(
+        pendingIds.length || runningIds.length
+            ? (["threads:automation-runs", pendingIds, runningIds] as const)
+            : null,
+        ([, pending, running]) =>
+            haveLiveThreadRunsChanged({
+                pendingIds: pending,
+                runningIds: running,
+            }),
+        {
+            onSuccess(hasChanged) {
+                if (hasChanged && document.visibilityState === "visible") {
+                    router.refresh();
+                }
+            },
+            refreshInterval: 10_000,
+        }
+    );
+
+    React.useEffect(() => {
+        if (nextScheduledRunInMs === null) {
+            return;
+        }
+
+        return scheduleAutomationRunRefresh(nextScheduledRunInMs, () =>
+            router.refresh()
+        );
+    }, [nextScheduledRunInMs, router]);
+}
+
+export function Threads({ nextScheduledRunInMs, threads }: ThreadListSnapshot) {
     const { setTextMatchQuery, textMatchQuery, view } = useThreadsListStore();
 
+    useLiveAutomationRunRefresh({ nextScheduledRunInMs, threads });
+
     const visibleThreads = getVisibleThreads(threads, view, textMatchQuery);
+
     const onClearSearch = useStableCallback(() => setTextMatchQuery(""));
+
     const contextValue: ThreadsListContext = {
         onClearSearch,
         textMatchQuery,
@@ -310,9 +397,24 @@ export function Threads({ threads }: ThreadsProps) {
                 <ThreadsListPanel>
                     <ThreadsListEmpty />
                     <ThreadsListContent>
-                        {(item) => (
-                            <ThreadsListItem item={item} key={item.id} />
-                        )}
+                        {(item) =>
+                            item.liveRunStatus ? (
+                                <ThreadsListLiveRun
+                                    key={`run:${item.automationRunId}`}
+                                    status={item.liveRunStatus}
+                                    title={item.title}
+                                />
+                            ) : (
+                                <ThreadsListItem
+                                    item={item}
+                                    key={
+                                        item.automationRunId
+                                            ? `run:${item.automationRunId}`
+                                            : item.id
+                                    }
+                                />
+                            )
+                        }
                     </ThreadsListContent>
                 </ThreadsListPanel>
             </ThreadsList>
@@ -641,6 +743,23 @@ function ThreadsListEmpty() {
                 </>
             )}
         </div>
+    );
+}
+
+interface ThreadsListLiveRunProps {
+    status: NonNullable<ThreadListItem["liveRunStatus"]>;
+    title: string;
+}
+
+function ThreadsListLiveRun({ status, title }: ThreadsListLiveRunProps) {
+    return (
+        <SidebarItem aria-live="polite" className="pl-8.5">
+            <ThreadsListItemIcon />
+            <ThreadsListItemValue>{title}</ThreadsListItemValue>
+            <span className="text-muted-foreground ml-auto shrink-0 text-[11px]">
+                {status === "pending" ? <T>Pending</T> : <T>Running</T>}
+            </span>
+        </SidebarItem>
     );
 }
 

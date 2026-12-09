@@ -135,7 +135,6 @@ interface AutomationsListItemContext {
     onEnableOrResume: () => void;
     onPause: () => void;
     onRunNow: () => void;
-    runNotice: "requested" | "existing" | null;
 }
 
 const AutomationsListItemContext =
@@ -503,9 +502,6 @@ function AutomationsListItem({
     const [error, setError] = React.useState<string | null>(null);
 
     const requestingRun = React.useRef(false);
-    const [runNotice, setRunNotice] = React.useState<
-        "requested" | "existing" | null
-    >(null);
 
     const isActive = automation.status === "active";
     const canResume = !isActive && isCompleteSchedule(automation);
@@ -519,7 +515,6 @@ function AutomationsListItem({
         onSuccess?: () => void
     ) {
         setError(null);
-        setRunNotice(null);
         startTransition(async () => {
             const result = await action();
             if (result.status !== "SUCCESS") {
@@ -541,18 +536,13 @@ function AutomationsListItem({
         }
         requestingRun.current = true;
         setError(null);
-        setRunNotice(null);
         startTransition(async () => {
             try {
                 const result = await runAutomationNow({
                     automationId: automation.id,
                     observedRunId: automation.lastRun?.id ?? null,
                 });
-                if (result.status === "SUCCESS") {
-                    setRunNotice(
-                        result.alreadyRequested ? "existing" : "requested"
-                    );
-                } else {
+                if (result.status !== "SUCCESS") {
                     setError(result.message);
                 }
                 router.refresh();
@@ -646,7 +636,6 @@ function AutomationsListItem({
         onEnableOrResume: handleEnableOrResume,
         onPause: handlePause,
         onRunNow: handleRunNow,
-        runNotice,
     };
 
     return (
@@ -677,7 +666,7 @@ function AutomationsListItem({
 }
 
 function AutomationsListItemRunDetails() {
-    const { automation, error, runNotice } = useAutomationsListItemContext();
+    const { automation, error } = useAutomationsListItemContext();
 
     const scheduleLabel = formatSchedule(automation);
     const lastRunLabel = getLastRunLabel(
@@ -699,15 +688,6 @@ function AutomationsListItemRunDetails() {
                         </span>
                     ) : null}
                 </div>
-            ) : null}
-            {runNotice ? (
-                <p className="text-muted-foreground text-xs" role="status">
-                    {runNotice === "existing" ? (
-                        <T>A run was already requested.</T>
-                    ) : (
-                        <T>Run requested.</T>
-                    )}
-                </p>
             ) : null}
             <ErrorMessage className="mt-1 leading-5">{error}</ErrorMessage>
         </>

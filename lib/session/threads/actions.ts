@@ -9,6 +9,7 @@ import {
 import { ACTION_STATUS } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {
+    THREAD_LIST_MAX_ITEMS,
     THREAD_STANDALONE_MARKDOWN_MAX_LENGTH,
     THREAD_STANDALONE_PROMPT_MAX_LENGTH,
 } from "./constants";
@@ -16,6 +17,45 @@ import { ThreadError } from "./error";
 import * as service from "./service";
 
 const log = createLogger("threads:actions");
+
+const LIVE_THREAD_RUNS_INPUT_SCHEMA = z
+    .object({
+        pendingIds: z
+            .array(z.string().min(1).max(128))
+            .max(THREAD_LIST_MAX_ITEMS),
+        runningIds: z
+            .array(z.string().min(1).max(128))
+            .max(THREAD_LIST_MAX_ITEMS),
+    })
+    .refine(({ pendingIds, runningIds }) => {
+        const ids = [...pendingIds, ...runningIds];
+
+        return (
+            ids.length > 0 &&
+            ids.length <= THREAD_LIST_MAX_ITEMS &&
+            new Set(ids).size === ids.length
+        );
+    });
+
+export async function haveLiveThreadRunsChanged(input: {
+    pendingIds: string[];
+    runningIds: string[];
+}): Promise<boolean> {
+    const parsed = LIVE_THREAD_RUNS_INPUT_SCHEMA.safeParse(input);
+    if (!parsed.success) {
+        return false;
+    }
+
+    const actor = await requireActionUserId("Sign in again to view chats.");
+    if (isUnauthenticated(actor)) {
+        return false;
+    }
+
+    return await service.haveLiveThreadRunsChanged({
+        ...parsed.data,
+        userId: actor.userId,
+    });
+}
 
 const SET_THREAD_ARCHIVED_INPUT_SCHEMA = z.object({
     isArchived: z.boolean(),

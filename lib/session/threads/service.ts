@@ -5,7 +5,12 @@ import { createLogger } from "@/lib/common/logs/console/logger";
 import { normalizeWhitespace, truncateText } from "@/lib/common/string";
 import { prisma } from "@/prisma";
 import type { Prisma } from "@/prisma/client/client";
-import { AutomationRunStatus, ChatEventRole } from "@/prisma/client/enums";
+import {
+    AutomationRunStatus,
+    AutomationStatus,
+    AutomationTrigger,
+    ChatEventRole,
+} from "@/prisma/client/enums";
 import type { ThreadAttachment } from "./attachments";
 import { ThreadAttachmentsSchema } from "./attachments";
 import {
@@ -26,7 +31,7 @@ const THREAD_LIST_PREVIEW_MAX_LENGTH = 240;
 const THREAD_LIST_SELECT = {
     archivedAt: true,
     automationRun: {
-        select: { automation: { select: { title: true } } },
+        select: { automation: { select: { title: true } }, id: true },
     },
     id: true,
     events: {
@@ -67,8 +72,10 @@ type ThreadRunContextRecord = Prisma.ChatGetPayload<{
 }>;
 
 export interface ThreadListItem {
+    automationRunId: string | null;
     id: string;
     isArchived: boolean;
+    liveRunStatus: "pending" | "running" | null;
     preview: ThreadListPreview;
     title: string;
     updatedAt: Date;
@@ -113,9 +120,64 @@ export interface ThreadDetail extends ThreadFollowupContext {
     updatedAt: Date;
 }
 
+export interface ThreadListSnapshot {
+    nextScheduledRunInMs: number | null;
+    threads: ThreadListItem[];
+}
+
 export async function listThreads(args: {
     userId: string;
-}): Promise<ThreadListItem[]> {
+}): Promise<ThreadListSnapshot> {
+    // Read the next deadline, live runs, and chats in that order. A run
+    // claimed or finished mid-read can then appear in its newer form.
+    const nextScheduledRun = await prisma.automation.findFirst({
+        orderBy: { nextRunAtUtc: "asc" },
+        select: { nextRunAtUtc: true },
+        where: {
+            nextRunAtUtc: { gt: new Date() },
+            status: AutomationStatus.active,
+            userId: args.userId,
+        },
+    });
+
+    const now = new Date();
+    const liveRuns = await prisma.automationRun.findMany({
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        select: {
+            automation: { select: { title: true } },
+            id: true,
+            scheduledForUtc: true,
+            status: true,
+            trigger: true,
+            updatedAt: true,
+        },
+        take: THREAD_LIST_MAX_ITEMS,
+        where: {
+            chat: null,
+            userId: args.userId,
+            OR: [
+                {
+                    status: {
+                        in: [
+                            AutomationRunStatus.starting,
+                            AutomationRunStatus.running,
+                        ],
+                    },
+                },
+                {
+                    status: AutomationRunStatus.pending,
+                    OR: [
+                        { trigger: AutomationTrigger.event },
+                        {
+                            scheduledForUtc: { lte: now },
+                            trigger: AutomationTrigger.schedule,
+                        },
+                    ],
+                },
+            ],
+        },
+    });
+
     const [active, archived] = await Promise.all([
         prisma.chat.findMany({
             orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -131,15 +193,73 @@ export async function listThreads(args: {
         }),
     ]);
 
-    const threads = [...active, ...archived].sort(compareThreadRecords);
+    const chats = [...active, ...archived].map(toThreadListItem);
+    const chatRunIds = new Set(chats.map((chat) => chat.automationRunId));
+    const pendingThreads: ThreadListItem[] = liveRuns
+        .filter((run) => !chatRunIds.has(run.id))
+        .map((run) => ({
+            automationRunId: run.id,
+            id: `run:${run.id}`,
+            isArchived: false,
+            liveRunStatus:
+                run.status === AutomationRunStatus.running
+                    ? "running"
+                    : "pending",
+            preview: {
+                automationTitle: run.automation.title,
+                kind: "automation",
+                text: "",
+            },
+            title: run.automation.title,
+            updatedAt:
+                run.trigger === AutomationTrigger.schedule &&
+                run.scheduledForUtc <= now &&
+                run.scheduledForUtc > run.updatedAt
+                    ? run.scheduledForUtc
+                    : run.updatedAt,
+        }));
 
-    return threads.map(toThreadListItem);
+    const nextDueTime = nextScheduledRun?.nextRunAtUtc?.getTime();
+
+    return {
+        nextScheduledRunInMs:
+            nextDueTime === undefined
+                ? null
+                : Math.max(0, nextDueTime - Date.now()),
+        threads: [...chats, ...pendingThreads].sort(compareThreadRecords),
+    };
 }
 
-function compareThreadRecords(
-    a: ThreadListRecord,
-    b: ThreadListRecord
-): number {
+export async function haveLiveThreadRunsChanged(args: {
+    pendingIds: string[];
+    runningIds: string[];
+    userId: string;
+}): Promise<boolean> {
+    const unchanged = await prisma.automationRun.count({
+        where: {
+            userId: args.userId,
+            OR: [
+                {
+                    id: { in: args.pendingIds },
+                    status: {
+                        in: [
+                            AutomationRunStatus.pending,
+                            AutomationRunStatus.starting,
+                        ],
+                    },
+                },
+                {
+                    id: { in: args.runningIds },
+                    status: AutomationRunStatus.running,
+                },
+            ],
+        },
+    });
+
+    return unchanged !== args.pendingIds.length + args.runningIds.length;
+}
+
+function compareThreadRecords(a: ThreadListItem, b: ThreadListItem): number {
     const byUpdatedAt = b.updatedAt.getTime() - a.updatedAt.getTime();
     if (byUpdatedAt !== 0) {
         return byUpdatedAt;
@@ -152,8 +272,10 @@ function compareThreadRecords(
 
 function toThreadListItem(thread: ThreadListRecord): ThreadListItem {
     return {
+        automationRunId: thread.automationRun?.id ?? null,
         id: thread.id,
         isArchived: thread.archivedAt !== null,
+        liveRunStatus: null,
         preview: getThreadListPreview(thread),
         title: thread.title,
         updatedAt: thread.updatedAt,
