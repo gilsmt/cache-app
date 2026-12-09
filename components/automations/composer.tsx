@@ -3,7 +3,7 @@
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { parseDate } from "chrono-node";
-import { useLocale } from "gt-next";
+import { T, useLocale, Var } from "gt-next";
 import type { LucideIcon } from "lucide-react";
 import { CalendarDays, ChevronRight, Clock, FolderOpen } from "lucide-react";
 import Image from "next/image";
@@ -132,6 +132,7 @@ export interface AutomationCollectionOption {
 export interface AutomationComposerAutomation {
     cadence: AutomationCadence;
     collectionId?: string;
+    collectionName?: string;
     /** Absent when the user is adding a catalog template for the first time. */
     id?: string;
     monthDay?: number;
@@ -145,7 +146,7 @@ export interface AutomationComposerAutomation {
     weekDay?: number;
 }
 
-interface AutomationFormState {
+interface AutomationComposerFormState {
     cadence: CadenceOption;
     collection: AutomationCollectionOption;
     errorMessage: string | null;
@@ -168,22 +169,25 @@ function getAutomationCollectionId(option: AutomationCollectionOption): string {
     return option.id;
 }
 
+function areAutomationCollectionOptionsEqual(
+    option: AutomationCollectionOption,
+    selected: AutomationCollectionOption
+): boolean {
+    return option.id === selected.id;
+}
+
 function getOptionLabel(option: { label: string }): string {
     return option.label;
 }
 
-function getStringOptionValue(option: { value: string }): string {
-    return option.value;
-}
-
-function getNumericOptionValue(option: { value: number }): string {
+function getOptionValue(option: { value: string | number }): string {
     return String(option.value);
 }
 
 function getInitialFormState(
     automation: AutomationComposerAutomation | undefined,
     collections: AutomationCollectionOption[]
-): AutomationFormState {
+): AutomationComposerFormState {
     return {
         cadence: getCadenceOption(automation?.cadence),
         collection: getCollectionOption(collections, automation),
@@ -229,26 +233,14 @@ function getCollectionOption(
         return collection;
     }
 
-    // Keep an invalid sentinel so save revalidates server-side instead of
-    // silently rewriting the scope to "All library".
+    // Preserve the saved scope when the collection is absent from the picker.
+    // The server checks whether the saved collection can still be used.
     return {
         id: automation.collectionId ?? "missing_collection",
-        name: "Collection missing",
+        name: automation.collectionId
+            ? (automation.collectionName ?? "Collection unavailable")
+            : "Collection missing",
     };
-}
-
-function getCollectionComboboxOptions(
-    collections: AutomationCollectionOption[],
-    selected: AutomationCollectionOption
-): AutomationCollectionOption[] {
-    const options = [ALL_LIBRARY_OPTION, ...collections];
-    if (
-        selected.id === ALL_LIBRARY_COLLECTION_ID ||
-        options.some((option) => option.id === selected.id)
-    ) {
-        return options;
-    }
-    return [selected, ...options];
 }
 
 function getCadenceOption(cadence: AutomationCadence | undefined) {
@@ -273,7 +265,7 @@ function getMonthDayOption(monthDay: number) {
 }
 
 function buildAutomationInput(
-    formState: AutomationFormState,
+    formState: AutomationComposerFormState,
     automation: AutomationComposerAutomation | undefined
 ): Parameters<typeof createAutomation>[0] {
     const collectionId = formState.collection.id;
@@ -318,15 +310,6 @@ export function AutomationComposerDialog({
     trigger,
 }: AutomationComposerDialogProps) {
     const router = useRouter();
-    const locale = useLocale();
-
-    const titleId = React.useId();
-    const promptId = React.useId();
-    const collectionId = React.useId();
-    const cadenceId = React.useId();
-    const timeId = React.useId();
-    const weekDayId = React.useId();
-    const monthDayId = React.useId();
     const errorId = React.useId();
 
     const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
@@ -339,10 +322,12 @@ export function AutomationComposerDialog({
         isSelfHosted,
     } = useSubscriptionAccess();
     const submissionPendingRef = React.useRef(false);
-    const [formState, setFormState] = React.useState<AutomationFormState>(() =>
-        getInitialFormState(automation, collections)
-    );
+    const [formState, setFormState] =
+        React.useState<AutomationComposerFormState>(() =>
+            getInitialFormState(automation, collections)
+        );
     const [isPaywallOpen, setIsPaywallOpen] = React.useState(false);
+
     const isEditing = automation?.id !== undefined;
     const shouldRenderTrigger = trigger !== null;
     const shouldResumeAfterSave = isEditing && automation?.status === "paused";
@@ -357,8 +342,6 @@ export function AutomationComposerDialog({
         isTemplate: automation?.templateKey !== undefined,
         shouldResumeAfterSave,
     });
-
-    const options = getTimeOfDayOptions(locale);
 
     const handleOpenChange = useStableCallback((nextOpen: boolean) => {
         if (nextOpen || !submissionPendingRef.current) {
@@ -380,44 +363,13 @@ export function AutomationComposerDialog({
     }, [automation?.id, isOpen]);
 
     const updateFormState = useStableCallback(
-        (nextState: Partial<AutomationFormState>) => {
+        (nextState: Partial<AutomationComposerFormState>) => {
             setFormState((currentState) => ({
                 ...currentState,
                 ...nextState,
                 ...("errorMessage" in nextState ? {} : { errorMessage: null }),
             }));
         }
-    );
-
-    const handleTitleChange = useStableCallback(
-        (event: React.ChangeEvent<HTMLInputElement>) =>
-            updateFormState({ title: event.currentTarget.value })
-    );
-
-    const handlePromptChange = useStableCallback(
-        (event: React.ChangeEvent<HTMLTextAreaElement>) =>
-            updateFormState({ prompt: event.currentTarget.value })
-    );
-
-    const handleCollectionChange = useStableCallback(
-        (collection: AutomationCollectionOption) =>
-            updateFormState({ collection })
-    );
-
-    const handleCadenceChange = useStableCallback((cadence: CadenceOption) =>
-        updateFormState({ cadence })
-    );
-
-    const handleTimeValueChange = useStableCallback((timeValue: string) =>
-        updateFormState({ timeValue })
-    );
-
-    const handleWeekDayChange = useStableCallback((weekDay: number) =>
-        updateFormState({ weekDay })
-    );
-
-    const handleMonthDayChange = useStableCallback((monthDay: number) =>
-        updateFormState({ monthDay })
     );
 
     const handleSubmit = useStableCallback(
@@ -523,126 +475,19 @@ export function AutomationComposerDialog({
                         </div>
                     </DialogHeader>
                     <DialogPanel className="space-y-4">
-                        <div className="space-y-1">
-                            <label
-                                className="sr-only text-sm font-medium"
-                                htmlFor={titleId}
-                            >
-                                Title
-                            </label>
-                            <Input
-                                aria-describedby={
-                                    formState.errorMessage ? errorId : undefined
-                                }
-                                autoFocus
-                                className="-mx-[calc(--spacing(3)-1px)] text-xl font-semibold"
-                                id={titleId}
-                                isUnstyled
-                                onChange={handleTitleChange}
-                                placeholder="Automation title"
-                                required
-                                size="lg"
-                                type="text"
-                                value={formState.title}
-                            />
-                            <label
-                                className="sr-only text-sm font-medium"
-                                htmlFor={promptId}
-                            >
-                                Instructions
-                            </label>
-                            <Textarea
-                                aria-describedby={
-                                    formState.errorMessage ? errorId : undefined
-                                }
-                                className="-mx-[calc(--spacing(3)-1px)]"
-                                id={promptId}
-                                isUnstyled
-                                onChange={handlePromptChange}
-                                placeholder="Describe what Cache should do…"
-                                required
-                                rows={5}
-                                size="lg"
-                                value={formState.prompt}
-                            />
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                                className="sr-only text-sm font-medium"
-                                id={collectionId}
-                            >
-                                Collection
-                            </span>
-                            <AutomationCollectionCombobox
-                                labelId={collectionId}
-                                onValueChange={handleCollectionChange}
-                                options={getCollectionComboboxOptions(
-                                    collections,
-                                    formState.collection
-                                )}
-                                value={formState.collection}
-                            />
-                            <span
-                                className="sr-only text-sm font-medium"
-                                id={cadenceId}
-                            >
-                                Cadence
-                            </span>
-                            <AutomationCadenceCombobox
-                                labelId={cadenceId}
-                                onValueChange={handleCadenceChange}
-                                value={formState.cadence}
-                            />
-                            <span
-                                className="sr-only text-sm font-medium"
-                                id={timeId}
-                            >
-                                Local time
-                            </span>
-                            <AutomationTimeCombobox
-                                labelId={timeId}
-                                onValueChange={handleTimeValueChange}
-                                options={options}
-                                value={getTimeOfDayOption(
-                                    options,
-                                    formState.timeValue
-                                )}
-                            />
-                            {formState.cadence.value === "weekly" ? (
-                                <>
-                                    <span
-                                        className="sr-only text-sm font-medium"
-                                        id={weekDayId}
-                                    >
-                                        Weekday
-                                    </span>
-                                    <AutomationWeekDayCombobox
-                                        labelId={weekDayId}
-                                        onValueChange={handleWeekDayChange}
-                                        value={getWeekDayOption(
-                                            formState.weekDay
-                                        )}
-                                    />
-                                </>
-                            ) : null}
-                            {formState.cadence.value === "monthly" ? (
-                                <>
-                                    <span
-                                        className="sr-only text-sm font-medium"
-                                        id={monthDayId}
-                                    >
-                                        Month day
-                                    </span>
-                                    <AutomationMonthDayCombobox
-                                        labelId={monthDayId}
-                                        onValueChange={handleMonthDayChange}
-                                        value={getMonthDayOption(
-                                            formState.monthDay
-                                        )}
-                                    />
-                                </>
-                            ) : null}
-                        </div>
+                        <AutomationComposerInstructionFields
+                            describedBy={
+                                formState.errorMessage ? errorId : undefined
+                            }
+                            formState={formState}
+                            onChange={updateFormState}
+                        />
+                        <AutomationComposerScheduleFields
+                            collections={collections}
+                            formState={formState}
+                            onChange={updateFormState}
+                            timezone={automation?.timezone}
+                        />
                         <ErrorMessage
                             className="text-sm leading-relaxed"
                             id={errorId}
@@ -680,17 +525,207 @@ export function AutomationComposerDialog({
     );
 }
 
-interface AutomationOptionTriggerProps {
+interface AutomationComposerFieldsProps {
+    formState: AutomationComposerFormState;
+    onChange: (patch: Partial<AutomationComposerFormState>) => void;
+}
+
+interface AutomationComposerInstructionFieldsProps
+    extends AutomationComposerFieldsProps {
+    describedBy?: string;
+}
+
+function AutomationComposerInstructionFields({
+    formState,
+    describedBy,
+    onChange,
+}: AutomationComposerInstructionFieldsProps) {
+    const titleId = React.useId();
+    const promptId = React.useId();
+
+    const handleTitleChange = useStableCallback(
+        (event: React.ChangeEvent<HTMLInputElement>) =>
+            onChange({ title: event.currentTarget.value })
+    );
+
+    const handlePromptChange = useStableCallback(
+        (event: React.ChangeEvent<HTMLTextAreaElement>) =>
+            onChange({ prompt: event.currentTarget.value })
+    );
+
+    return (
+        <div className="space-y-1">
+            <label className="sr-only text-sm font-medium" htmlFor={titleId}>
+                Title
+            </label>
+            <Input
+                aria-describedby={describedBy}
+                autoFocus
+                className="-mx-[calc(--spacing(3)-1px)] text-xl font-semibold"
+                id={titleId}
+                isUnstyled
+                onChange={handleTitleChange}
+                placeholder="Automation title"
+                required
+                size="lg"
+                type="text"
+                value={formState.title}
+            />
+            <label className="sr-only text-sm font-medium" htmlFor={promptId}>
+                Instructions
+            </label>
+            <Textarea
+                aria-describedby={describedBy}
+                className="-mx-[calc(--spacing(3)-1px)]"
+                id={promptId}
+                isUnstyled
+                onChange={handlePromptChange}
+                placeholder="Describe what Cache should do…"
+                required
+                rows={5}
+                size="lg"
+                value={formState.prompt}
+            />
+        </div>
+    );
+}
+
+interface AutomationComposerScheduleFieldsProps
+    extends AutomationComposerFieldsProps {
+    collections: AutomationCollectionOption[];
+    timezone?: string;
+}
+
+function AutomationComposerScheduleFields({
+    formState,
+    collections,
+    onChange,
+    timezone,
+}: AutomationComposerScheduleFieldsProps) {
+    const locale = useLocale();
+
+    const collectionId = React.useId();
+    const cadenceId = React.useId();
+    const timeId = React.useId();
+    const weekDayId = React.useId();
+    const monthDayId = React.useId();
+
+    const options = getTimeOfDayOptions(locale);
+
+    const handleCollectionChange = useStableCallback(
+        (collection: AutomationCollectionOption) => onChange({ collection })
+    );
+    const handleCadenceChange = useStableCallback((cadence: CadenceOption) =>
+        onChange({ cadence })
+    );
+    const handleTimeValueChange = useStableCallback((timeValue: string) =>
+        onChange({ timeValue })
+    );
+    const handleWeekDayChange = useStableCallback((option: WeekDayOption) =>
+        onChange({ weekDay: option.value })
+    );
+    const handleMonthDayChange = useStableCallback((option: MonthDayOption) =>
+        onChange({ monthDay: option.value })
+    );
+
+    return (
+        <div className="flex flex-wrap items-center gap-1.5">
+            <span className="sr-only text-sm font-medium" id={collectionId}>
+                Collection
+            </span>
+            <AutomationComposerCollectionCombobox
+                collections={collections}
+                labelId={collectionId}
+                onValueChange={handleCollectionChange}
+                value={formState.collection}
+            />
+            <span className="sr-only text-sm font-medium" id={cadenceId}>
+                Cadence
+            </span>
+            <AutomationComposerScheduleChoice
+                items={CADENCE_OPTIONS}
+                labelId={cadenceId}
+                onValueChange={handleCadenceChange}
+                value={formState.cadence}
+            />
+            <span className="sr-only text-sm font-medium" id={timeId}>
+                {timezone ? (
+                    <T>
+                        Time in <Var>{timezone}</Var>
+                    </T>
+                ) : (
+                    <T>Local time</T>
+                )}
+            </span>
+            <AutomationComposerTimeCombobox
+                labelId={timeId}
+                onValueChange={handleTimeValueChange}
+                options={options}
+                value={getTimeOfDayOption(options, formState.timeValue)}
+            />
+            {!!timezone && (
+                <span aria-hidden className="text-muted-foreground text-xs">
+                    {timezone}
+                </span>
+            )}
+            {formState.cadence.value === "weekly" ? (
+                <>
+                    <span
+                        className="sr-only text-sm font-medium"
+                        id={weekDayId}
+                    >
+                        Weekday
+                    </span>
+                    <AutomationComposerScheduleChoice
+                        items={WEEK_DAYS}
+                        labelId={weekDayId}
+                        onValueChange={handleWeekDayChange}
+                        value={getWeekDayOption(formState.weekDay)}
+                    />
+                </>
+            ) : null}
+            {formState.cadence.value === "monthly" ? (
+                <>
+                    <span
+                        className="sr-only text-sm font-medium"
+                        id={monthDayId}
+                    >
+                        Month day
+                    </span>
+                    <AutomationComposerScheduleChoice
+                        items={MONTH_DAY_OPTIONS}
+                        labelId={monthDayId}
+                        onValueChange={handleMonthDayChange}
+                        value={getMonthDayOption(formState.monthDay)}
+                    >
+                        <ComboboxInput
+                            aria-label="Search month days"
+                            placeholder="Day"
+                            size="sm"
+                        />
+                        <ComboboxEmpty>No matching days</ComboboxEmpty>
+                    </AutomationComposerScheduleChoice>
+                </>
+            ) : null}
+        </div>
+    );
+}
+
+interface AutomationComposerOptionTriggerProps
+    extends Omit<React.ComponentProps<typeof ComboboxTrigger>, "render"> {
     icon: LucideIcon;
     labelId: string;
 }
 
-function AutomationOptionTrigger({
+function AutomationComposerOptionTrigger({
+    children,
     icon: Icon,
     labelId,
-}: AutomationOptionTriggerProps) {
+    ...props
+}: AutomationComposerOptionTriggerProps) {
     return (
         <ComboboxTrigger
+            {...props}
             render={
                 <Button
                     aria-labelledby={labelId}
@@ -701,26 +736,31 @@ function AutomationOptionTrigger({
             }
         >
             <Icon aria-hidden className="size-3.5" focusable="false" />
-            <span className="min-w-0 truncate">
-                <ComboboxValue />
-            </span>
+            <span className="min-w-0 truncate">{children}</span>
         </ComboboxTrigger>
     );
 }
 
-interface AutomationCollectionComboboxProps {
+interface AutomationComposerCollectionComboboxProps {
+    collections: AutomationCollectionOption[];
     labelId: string;
     onValueChange: (value: AutomationCollectionOption) => void;
-    options: AutomationCollectionOption[];
     value: AutomationCollectionOption;
 }
 
-function AutomationCollectionCombobox({
+function AutomationComposerCollectionCombobox({
+    collections,
     labelId,
     onValueChange,
-    options,
     value,
-}: AutomationCollectionComboboxProps) {
+}: AutomationComposerCollectionComboboxProps) {
+    const options = [ALL_LIBRARY_OPTION, ...collections];
+    const currentOption = options.find((option) => option.id === value.id);
+
+    if (!currentOption) {
+        options.unshift(value);
+    }
+
     const handleValueChange = useStableCallback(
         (nextCollection: AutomationCollectionOption | null) => {
             if (!nextCollection) {
@@ -733,13 +773,19 @@ function AutomationCollectionCombobox({
     return (
         <Combobox<AutomationCollectionOption>
             autoHighlight
+            isItemEqualToValue={areAutomationCollectionOptionsEqual}
             items={options}
             itemToStringLabel={getAutomationCollectionName}
             itemToStringValue={getAutomationCollectionId}
             onValueChange={handleValueChange}
-            value={value}
+            value={currentOption ?? value}
         >
-            <AutomationOptionTrigger icon={FolderOpen} labelId={labelId} />
+            <AutomationComposerOptionTrigger
+                icon={FolderOpen}
+                labelId={labelId}
+            >
+                <ComboboxValue />
+            </AutomationComposerOptionTrigger>
             <ComboboxPopup>
                 <ComboboxInput
                     aria-label="Search collections"
@@ -765,41 +811,50 @@ function AutomationCollectionCombobox({
     );
 }
 
-interface AutomationCadenceComboboxProps {
+interface AutomationComposerScheduleChoiceProps<Option> {
+    children?: React.ReactNode;
+    items: Option[];
     labelId: string;
-    onValueChange: (value: CadenceOption) => void;
-    value: CadenceOption;
+    onValueChange: (option: Option) => void;
+    value: Option;
 }
 
-function AutomationCadenceCombobox({
+function AutomationComposerScheduleChoice<
+    Option extends { value: string | number; label: string },
+>({
+    children,
+    items,
     labelId,
-    onValueChange,
     value,
-}: AutomationCadenceComboboxProps) {
-    const handleValueChange = useStableCallback(
-        (nextCadence: CadenceOption | null) => {
-            if (!nextCadence) {
-                return;
-            }
-            onValueChange(nextCadence);
+    onValueChange,
+}: AutomationComposerScheduleChoiceProps<Option>) {
+    const handleValueChange = useStableCallback((option: Option | null) => {
+        if (option !== null) {
+            onValueChange(option);
         }
-    );
+    });
 
     return (
-        <Combobox<CadenceOption>
+        <Combobox<Option>
             autoHighlight
-            filter={null}
-            items={CADENCE_OPTIONS}
+            filter={children ? undefined : null}
+            items={items}
             itemToStringLabel={getOptionLabel}
-            itemToStringValue={getStringOptionValue}
+            itemToStringValue={getOptionValue}
             onValueChange={handleValueChange}
             value={value}
         >
-            <AutomationOptionTrigger icon={CalendarDays} labelId={labelId} />
+            <AutomationComposerOptionTrigger
+                icon={CalendarDays}
+                labelId={labelId}
+            >
+                <ComboboxValue />
+            </AutomationComposerOptionTrigger>
             <ComboboxPopup>
+                {children}
                 <ComboboxList>
                     <ComboboxCollection>
-                        {(option: CadenceOption) => (
+                        {(option: Option) => (
                             <ComboboxItem
                                 key={option.value}
                                 shouldShowIndicatorLast
@@ -815,19 +870,19 @@ function AutomationCadenceCombobox({
     );
 }
 
-interface AutomationTimeComboboxProps {
+interface AutomationComposerTimeComboboxProps {
     labelId: string;
     onValueChange: (value: string) => void;
     options: TimeOfDayOption[];
     value: TimeOfDayOption;
 }
 
-function AutomationTimeCombobox({
+function AutomationComposerTimeCombobox({
     labelId,
     onValueChange,
     options,
     value,
-}: AutomationTimeComboboxProps) {
+}: AutomationComposerTimeComboboxProps) {
     const [inputValue, setInputValue] = React.useState(() => value.label);
 
     useIsoLayoutEffect(() => {
@@ -889,12 +944,14 @@ function AutomationTimeCombobox({
             inputValue={inputValue}
             items={options}
             itemToStringLabel={getOptionLabel}
-            itemToStringValue={getStringOptionValue}
+            itemToStringValue={getOptionValue}
             onInputValueChange={setInputValue}
             onValueChange={handleValueChange}
             value={value}
         >
-            <AutomationOptionTrigger icon={Clock} labelId={labelId} />
+            <AutomationComposerOptionTrigger icon={Clock} labelId={labelId}>
+                <ComboboxValue />
+            </AutomationComposerOptionTrigger>
             <ComboboxPopup>
                 <ComboboxInput
                     aria-label="Search times"
@@ -908,111 +965,6 @@ function AutomationTimeCombobox({
                         {(option: TimeOfDayOption) => (
                             <ComboboxItem
                                 className="tabular-nums"
-                                key={option.value}
-                                shouldShowIndicatorLast
-                                value={option}
-                            >
-                                {option.label}
-                            </ComboboxItem>
-                        )}
-                    </ComboboxCollection>
-                </ComboboxList>
-            </ComboboxPopup>
-        </Combobox>
-    );
-}
-
-interface AutomationWeekDayComboboxProps {
-    labelId: string;
-    onValueChange: (value: number) => void;
-    value: WeekDayOption;
-}
-
-function AutomationWeekDayCombobox({
-    labelId,
-    onValueChange,
-    value,
-}: AutomationWeekDayComboboxProps) {
-    const handleValueChange = useStableCallback(
-        (nextWeekDay: WeekDayOption | null) => {
-            if (!nextWeekDay) {
-                return;
-            }
-            onValueChange(nextWeekDay.value);
-        }
-    );
-
-    return (
-        <Combobox<WeekDayOption>
-            autoHighlight
-            filter={null}
-            items={WEEK_DAYS}
-            itemToStringLabel={getOptionLabel}
-            itemToStringValue={getNumericOptionValue}
-            onValueChange={handleValueChange}
-            value={value}
-        >
-            <AutomationOptionTrigger icon={CalendarDays} labelId={labelId} />
-            <ComboboxPopup>
-                <ComboboxList>
-                    <ComboboxCollection>
-                        {(option: WeekDayOption) => (
-                            <ComboboxItem
-                                key={option.value}
-                                shouldShowIndicatorLast
-                                value={option}
-                            >
-                                {option.label}
-                            </ComboboxItem>
-                        )}
-                    </ComboboxCollection>
-                </ComboboxList>
-            </ComboboxPopup>
-        </Combobox>
-    );
-}
-
-interface AutomationMonthDayComboboxProps {
-    labelId: string;
-    onValueChange: (value: number) => void;
-    value: MonthDayOption;
-}
-
-function AutomationMonthDayCombobox({
-    labelId,
-    onValueChange,
-    value,
-}: AutomationMonthDayComboboxProps) {
-    const handleValueChange = useStableCallback(
-        (nextMonthDay: MonthDayOption | null) => {
-            if (!nextMonthDay) {
-                return;
-            }
-            onValueChange(nextMonthDay.value);
-        }
-    );
-
-    return (
-        <Combobox<MonthDayOption>
-            autoHighlight
-            items={MONTH_DAY_OPTIONS}
-            itemToStringLabel={getOptionLabel}
-            itemToStringValue={getNumericOptionValue}
-            onValueChange={handleValueChange}
-            value={value}
-        >
-            <AutomationOptionTrigger icon={CalendarDays} labelId={labelId} />
-            <ComboboxPopup>
-                <ComboboxInput
-                    aria-label="Search month days"
-                    placeholder="Day"
-                    size="sm"
-                />
-                <ComboboxEmpty>No matching days</ComboboxEmpty>
-                <ComboboxList>
-                    <ComboboxCollection>
-                        {(option: MonthDayOption) => (
-                            <ComboboxItem
                                 key={option.value}
                                 shouldShowIndicatorLast
                                 value={option}

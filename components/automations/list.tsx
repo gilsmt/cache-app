@@ -1,6 +1,7 @@
 "use client";
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
+import { cn } from "cn";
 import { T, Var } from "gt-next";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -124,20 +125,27 @@ const RUN_LABEL_BY_STATUS: Record<AutomationRunStatus, string | null> = {
     succeeded: "Last ran",
 };
 
-interface AutomationsListContext {
-    automations: AutomationListItem[];
-    collections: AutomationCollectionOption[];
-    suggestions: readonly AutomationTemplate[];
+interface AutomationsListItemContext {
+    automation: AutomationListItem;
+    error: string | null;
+    isPending: boolean;
+    isSubscriptionLoading: boolean;
+    onDelete: () => void;
+    onEdit: () => void;
+    onEnableOrResume: () => void;
+    onPause: () => void;
+    onRunNow: () => void;
+    runNotice: "requested" | "existing" | null;
 }
 
-const AutomationsListContext =
-    React.createContext<AutomationsListContext | null>(null);
+const AutomationsListItemContext =
+    React.createContext<AutomationsListItemContext | null>(null);
 
-function useAutomationsListContext(): AutomationsListContext {
-    const context = React.use(AutomationsListContext);
+function useAutomationsListItemContext() {
+    const context = React.use(AutomationsListItemContext);
     if (!context) {
         throw new Error(
-            "AutomationsList compound components must be used within AutomationsList."
+            "Automation item parts require an AutomationsListItem."
         );
     }
     return context;
@@ -169,6 +177,7 @@ function toComposerAutomation(
             getTemplateDefinition(automation.templateKey)?.defaultCadence ??
             "weekly",
         collectionId: automation.collectionId ?? undefined,
+        collectionName: automation.collectionName ?? undefined,
         id: automation.id,
         monthDay: automation.monthDay ?? undefined,
         payloadScope: automation.payloadScope,
@@ -275,46 +284,99 @@ export function AutomationsList({
     collections,
     suggestions,
 }: AutomationsListProps) {
-    const contextValue: AutomationsListContext = {
-        automations,
-        collections,
-        suggestions,
-    };
-
     return (
-        <AutomationsListContext value={contextValue}>
-            <AutomationsListEmpty />
-            <div className="flex flex-col gap-8">
-                <AutomationsListManaged>
-                    {(automation) => (
-                        <AutomationsListItem
-                            automation={automation}
-                            key={automation.id}
-                        />
-                    )}
-                </AutomationsListManaged>
-                <AutomationsListSuggestions>
-                    {(template) => (
-                        <AutomationsListSuggestionsItem
+        <div className="flex flex-col gap-8">
+            {automations.length > 0 ? (
+                <AutomationsListGroup>
+                    <AutomationsListGroupLabel>
+                        <T>Your automations</T>
+                    </AutomationsListGroupLabel>
+                    <ul className="grid list-none grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        {automations.map((automation) => (
+                            <AutomationsListItem
+                                automation={automation}
+                                collections={collections}
+                                key={automation.id}
+                            >
+                                <AutomationsListItemHeader
+                                    templateKey={automation.templateKey}
+                                >
+                                    <AutomationsListItemMenu />
+                                </AutomationsListItemHeader>
+                                <AutomationsListItemValue
+                                    badge={
+                                        automation.status === "paused" ? (
+                                            <Badge variant="secondary">
+                                                Paused
+                                            </Badge>
+                                        ) : undefined
+                                    }
+                                    description={getAutomationDescription(
+                                        automation
+                                    )}
+                                    title={automation.title}
+                                >
+                                    <AutomationsListItemRunDetails />
+                                </AutomationsListItemValue>
+                            </AutomationsListItem>
+                        ))}
+                    </ul>
+                </AutomationsListGroup>
+            ) : (
+                <AutomationsListEmpty />
+            )}
+            <AutomationsListGroup>
+                <AutomationsListGroupLabel>
+                    <T>Suggested</T>
+                </AutomationsListGroupLabel>
+                <ul className="grid list-none grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {suggestions.map((template) => (
+                        <li
+                            className="bg-muted/60 flex list-none flex-col gap-3 rounded-2xl p-4"
                             key={template.templateKey}
-                            template={template}
-                        />
-                    )}
-                </AutomationsListSuggestions>
-            </div>
-        </AutomationsListContext>
+                        >
+                            <AutomationsListItemHeader
+                                templateKey={template.templateKey}
+                            >
+                                <AutomationComposerDialog
+                                    automation={toComposerTemplate(template)}
+                                    collections={collections}
+                                    trigger={
+                                        <Button
+                                            aria-label={`Add ${template.title}`}
+                                            className="rounded-full"
+                                            size="xs"
+                                            variant="outline"
+                                        />
+                                    }
+                                >
+                                    Add
+                                </AutomationComposerDialog>
+                            </AutomationsListItemHeader>
+                            <AutomationsListItemValue
+                                description={template.summary}
+                                title={template.title}
+                            />
+                        </li>
+                    ))}
+                </ul>
+            </AutomationsListGroup>
+        </div>
     );
 }
 
-function AutomationsListEmpty() {
-    const { automations, suggestions } = useAutomationsListContext();
-
-    if (automations.length > 0 || suggestions.length > 0) {
-        return null;
-    }
-
+function AutomationsListEmpty({
+    className,
+    ...props
+}: React.ComponentProps<"div">) {
     return (
-        <div className="bg-muted/50 flex min-h-64 flex-col items-center justify-center gap-2 rounded-2xl p-8 text-center">
+        <div
+            {...props}
+            className={cn(
+                "bg-muted/50 flex min-h-64 flex-col items-center justify-center gap-2 rounded-2xl p-8 text-center",
+                className
+            )}
+        >
             <Zap
                 aria-hidden
                 className="text-muted-foreground size-5"
@@ -333,63 +395,101 @@ function AutomationsListEmpty() {
     );
 }
 
-interface AutomationsListManagedProps {
-    children: (
-        automation: AutomationListItem,
-        index: number
-    ) => React.ReactNode;
-}
-
-function AutomationsListManaged({ children }: AutomationsListManagedProps) {
-    const { automations } = useAutomationsListContext();
-
-    if (automations.length === 0) {
-        return null;
-    }
-
+function AutomationsListGroup({
+    className,
+    ...props
+}: React.ComponentProps<"section">) {
     return (
-        <section className="flex flex-col gap-3">
-            <h2 className="text-muted-foreground text-sm font-medium">
-                <T>Your automations</T>
-            </h2>
-            <ul className="grid list-none grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {automations.map(children)}
-            </ul>
-        </section>
+        <section {...props} className={cn("flex flex-col gap-3", className)} />
     );
 }
 
-interface AutomationsListSuggestionsProps {
-    children: (template: AutomationTemplate, index: number) => React.ReactNode;
+function AutomationsListGroupLabel({
+    className,
+    ...props
+}: React.ComponentProps<"h2">) {
+    return (
+        <h2
+            {...props}
+            className={cn(
+                "text-muted-foreground text-sm font-medium",
+                className
+            )}
+        />
+    );
 }
 
-function AutomationsListSuggestions({
-    children,
-}: AutomationsListSuggestionsProps) {
-    const { suggestions } = useAutomationsListContext();
+interface AutomationsListItemHeaderProps extends React.ComponentProps<"div"> {
+    children: React.ReactNode;
+    templateKey: AutomationListItem["templateKey"];
+}
 
-    if (suggestions.length === 0) {
-        return null;
-    }
+function AutomationsListItemHeader({
+    children,
+    className,
+    templateKey,
+    ...props
+}: AutomationsListItemHeaderProps) {
+    const Icon = getAutomationTemplateIcon(templateKey);
 
     return (
-        <section className="flex flex-col gap-3">
-            <h2 className="text-muted-foreground text-sm font-medium">
-                <T>Suggested</T>
-            </h2>
-            <ul className="grid list-none grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {suggestions.map(children)}
-            </ul>
-        </section>
+        <div
+            {...props}
+            className={cn("flex items-start justify-between gap-3", className)}
+        >
+            <span className="bg-background text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-xl shadow-xs/5">
+                <Icon aria-hidden className="size-4" focusable="false" />
+            </span>
+            {children}
+        </div>
+    );
+}
+
+interface AutomationsListItemValueProps extends React.ComponentProps<"div"> {
+    badge?: React.ReactNode;
+    children?: React.ReactNode;
+    description: string;
+    title: string;
+}
+
+function AutomationsListItemValue({
+    badge,
+    children,
+    className,
+    description,
+    title,
+    ...props
+}: AutomationsListItemValueProps) {
+    return (
+        <div
+            {...props}
+            className={cn("flex min-w-0 flex-col gap-1", className)}
+        >
+            <div className="flex min-w-0 items-center gap-2">
+                <p className="text-foreground truncate text-sm font-medium">
+                    {title}
+                </p>
+                {badge}
+            </div>
+            <p className="text-muted-foreground line-clamp-2 text-xs leading-5">
+                {description}
+            </p>
+            {children}
+        </div>
     );
 }
 
 interface AutomationsListItemProps {
     automation: AutomationListItem;
+    children: React.ReactNode;
+    collections: AutomationCollectionOption[];
 }
 
-function AutomationsListItem({ automation }: AutomationsListItemProps) {
-    const { collections } = useAutomationsListContext();
+function AutomationsListItem({
+    automation,
+    children,
+    collections,
+}: AutomationsListItemProps) {
     const {
         hasAccess,
         isLoading: isSubscriptionLoading,
@@ -414,12 +514,6 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
         isSelfHosted ||
         hasAccess
     );
-    const Icon = getAutomationTemplateIcon(automation.templateKey);
-    const scheduleLabel = formatSchedule(automation);
-    const lastRunLabel = getLastRunLabel(
-        automation.recentRuns.find(isTerminalRun)
-    );
-
     function handleAction(
         action: () => Promise<AutomationMutationResult>,
         onSuccess?: () => void
@@ -542,123 +636,105 @@ function AutomationsListItem({ automation }: AutomationsListItemProps) {
         );
     });
 
+    const contextValue: AutomationsListItemContext = {
+        automation,
+        error,
+        isPending,
+        isSubscriptionLoading,
+        onDelete: handleDelete,
+        onEdit: handleEditOpen,
+        onEnableOrResume: handleEnableOrResume,
+        onPause: handlePause,
+        onRunNow: handleRunNow,
+        runNotice,
+    };
+
     return (
-        <li className="bg-muted/60 flex list-none flex-col gap-3 rounded-2xl p-4">
-            <div className="flex items-start justify-between gap-3">
-                <span className="bg-background text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-xl shadow-xs/5">
-                    <Icon aria-hidden className="size-4" focusable="false" />
-                </span>
-                <AutomationsListItemMenu
-                    canResume={canResume}
-                    isActive={isActive}
-                    isEnableOrResumeDisabled={
-                        canResume && isSubscriptionLoading
-                    }
-                    isPending={isPending}
-                    onDelete={handleDelete}
-                    onEdit={handleEditOpen}
-                    onEnableOrResume={handleEnableOrResume}
-                    onPause={handlePause}
-                    onRunNow={handleRunNow}
-                    runDisabled={isSubscriptionLoading}
-                    title={automation.title}
+        <AutomationsListItemContext value={contextValue}>
+            <li className="bg-muted/60 flex list-none flex-col gap-3 rounded-2xl p-4">
+                {children}
+                <AutomationComposerDialog
+                    automation={toComposerAutomation(automation)}
+                    collections={collections}
+                    onOpenChange={setIsEditOpen}
+                    open={isEditOpen}
+                    trigger={null}
                 />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-                <div className="flex min-w-0 items-center gap-2">
-                    <p className="text-foreground truncate text-sm font-medium">
-                        {automation.title}
-                    </p>
-                    {isActive ? null : (
-                        <Badge variant="secondary">Paused</Badge>
-                    )}
-                </div>
-                <p className="text-muted-foreground line-clamp-2 text-xs leading-5">
-                    {getAutomationDescription(automation)}
-                </p>
-                {scheduleLabel || lastRunLabel ? (
-                    <div className="flex items-center gap-4">
-                        {scheduleLabel ? (
-                            <p className="text-muted-foreground/80 mt-0.5 text-[11px]">
-                                {scheduleLabel}
-                            </p>
-                        ) : null}
-                        {lastRunLabel ? (
-                            <span className="text-muted-foreground/60 text-[11px]">
-                                {lastRunLabel}
-                            </span>
-                        ) : null}
-                    </div>
-                ) : null}
-                {runNotice ? (
-                    <p className="text-muted-foreground text-xs" role="status">
-                        {runNotice === "existing" ? (
-                            <T>A run was already requested.</T>
-                        ) : (
-                            <T>Run requested.</T>
-                        )}
-                    </p>
-                ) : null}
-                <ErrorMessage className="mt-1 leading-5">{error}</ErrorMessage>
-            </div>
-            <AutomationComposerDialog
-                automation={toComposerAutomation(automation)}
-                collections={collections}
-                onOpenChange={setIsEditOpen}
-                open={isEditOpen}
-                trigger={null}
-            />
-            <AutomationsListItemDeleteDialog
-                automationTitle={automation.title}
-                errorMessage={error}
-                isPending={isPending}
-                onConfirm={handleConfirmDelete}
-                onOpenChange={handleDeleteOpenChange}
-                open={isDeleteOpen}
-            />
-            {shouldShowPaywall ? (
-                <PaywallDialog
-                    onOpenChange={setIsPaywallOpen}
-                    open={isPaywallOpen}
+                <AutomationsListItemDeleteDialog
+                    onConfirm={handleConfirmDelete}
+                    onOpenChange={handleDeleteOpenChange}
+                    open={isDeleteOpen}
                 />
-            ) : null}
-        </li>
+                {shouldShowPaywall ? (
+                    <PaywallDialog
+                        onOpenChange={setIsPaywallOpen}
+                        open={isPaywallOpen}
+                    />
+                ) : null}
+            </li>
+        </AutomationsListItemContext>
     );
 }
 
-interface AutomationsListItemMenuProps {
-    canResume: boolean;
-    isActive: boolean;
-    isEnableOrResumeDisabled: boolean;
-    isPending: boolean;
-    onDelete: () => void;
-    onEdit: () => void;
-    onEnableOrResume: () => void;
-    onPause: () => void;
-    onRunNow: () => void;
-    runDisabled: boolean;
-    title: string;
+function AutomationsListItemRunDetails() {
+    const { automation, error, runNotice } = useAutomationsListItemContext();
+
+    const scheduleLabel = formatSchedule(automation);
+    const lastRunLabel = getLastRunLabel(
+        automation.recentRuns.find(isTerminalRun)
+    );
+
+    return (
+        <>
+            {scheduleLabel || lastRunLabel ? (
+                <div className="flex items-center gap-4">
+                    {scheduleLabel ? (
+                        <p className="text-muted-foreground/80 mt-0.5 text-[11px]">
+                            {scheduleLabel}
+                        </p>
+                    ) : null}
+                    {lastRunLabel ? (
+                        <span className="text-muted-foreground/60 text-[11px]">
+                            {lastRunLabel}
+                        </span>
+                    ) : null}
+                </div>
+            ) : null}
+            {runNotice ? (
+                <p className="text-muted-foreground text-xs" role="status">
+                    {runNotice === "existing" ? (
+                        <T>A run was already requested.</T>
+                    ) : (
+                        <T>Run requested.</T>
+                    )}
+                </p>
+            ) : null}
+            <ErrorMessage className="mt-1 leading-5">{error}</ErrorMessage>
+        </>
+    );
 }
 
-function AutomationsListItemMenu({
-    canResume,
-    isEnableOrResumeDisabled,
-    isActive,
-    isPending,
-    onDelete,
-    onEdit,
-    onEnableOrResume,
-    onPause,
-    onRunNow,
-    runDisabled,
-    title,
-}: AutomationsListItemMenuProps) {
+function AutomationsListItemMenu() {
+    const {
+        automation,
+        isPending,
+        isSubscriptionLoading,
+        onDelete,
+        onEdit,
+        onEnableOrResume,
+        onPause,
+        onRunNow,
+    } = useAutomationsListItemContext();
+
+    const isActive = automation.status === "active";
+    const canResume = !isActive && isCompleteSchedule(automation);
+
     return (
         <Menu>
             <MenuTrigger
                 render={
                     <Button
-                        aria-label={`Actions for ${title}`}
+                        aria-label={`Actions for ${automation.title}`}
                         className="text-muted-foreground rounded-full"
                         disabled={isPending}
                         size="icon-xs"
@@ -670,7 +746,7 @@ function AutomationsListItemMenu({
             </MenuTrigger>
             <MenuPopup align="end" className="min-w-40">
                 <MenuItem
-                    disabled={!isActive || isPending || runDisabled}
+                    disabled={!isActive || isPending || isSubscriptionLoading}
                     onClick={onRunNow}
                 >
                     <Play
@@ -699,7 +775,9 @@ function AutomationsListItemMenu({
                     </MenuItem>
                 ) : (
                     <MenuItem
-                        disabled={isPending || isEnableOrResumeDisabled}
+                        disabled={
+                            isPending || (canResume && isSubscriptionLoading)
+                        }
                         onClick={onEnableOrResume}
                     >
                         <Play
@@ -728,67 +806,19 @@ function AutomationsListItemMenu({
     );
 }
 
-interface AutomationsListSuggestionsItemProps {
-    template: AutomationTemplate;
-}
-
-function AutomationsListSuggestionsItem({
-    template,
-}: AutomationsListSuggestionsItemProps) {
-    const { collections } = useAutomationsListContext();
-
-    const Icon = getAutomationTemplateIcon(template.templateKey);
-
-    return (
-        <li className="bg-muted/60 flex list-none flex-col gap-3 rounded-2xl p-4">
-            <div className="flex items-start justify-between gap-3">
-                <span className="bg-background text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-xl shadow-xs/5">
-                    <Icon aria-hidden className="size-4" focusable="false" />
-                </span>
-                <AutomationComposerDialog
-                    automation={toComposerTemplate(template)}
-                    collections={collections}
-                    trigger={
-                        <Button
-                            aria-label={`Add ${template.title}`}
-                            className="rounded-full"
-                            size="xs"
-                            variant="outline"
-                        />
-                    }
-                >
-                    Add
-                </AutomationComposerDialog>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-                <p className="text-foreground truncate text-sm font-medium">
-                    {template.title}
-                </p>
-                <p className="text-muted-foreground line-clamp-2 text-xs leading-5">
-                    {template.summary}
-                </p>
-            </div>
-        </li>
-    );
-}
-
 interface AutomationsListItemDeleteDialogProps {
-    automationTitle: string;
-    errorMessage: string | null;
-    isPending: boolean;
     onConfirm: () => void;
     onOpenChange: (open: boolean) => void;
     open: boolean;
 }
 
 function AutomationsListItemDeleteDialog({
-    automationTitle,
-    errorMessage,
-    isPending,
     onConfirm,
     onOpenChange,
     open,
 }: AutomationsListItemDeleteDialogProps) {
+    const { automation, error, isPending } = useAutomationsListItemContext();
+
     return (
         <Dialog onOpenChange={onOpenChange} open={open}>
             <DialogPopup>
@@ -798,13 +828,11 @@ function AutomationsListItemDeleteDialog({
                     </DialogTitle>
                     <DialogDescription>
                         <T>
-                            <Var>{automationTitle}</Var> and its run history
+                            <Var>{automation.title}</Var> and its run history
                             will be permanently deleted. This cannot be undone.
                         </T>
                     </DialogDescription>
-                    {errorMessage ? (
-                        <ErrorMessage>{errorMessage}</ErrorMessage>
-                    ) : null}
+                    <ErrorMessage>{error}</ErrorMessage>
                 </DialogHeader>
                 <DialogFooter>
                     <DialogClose
