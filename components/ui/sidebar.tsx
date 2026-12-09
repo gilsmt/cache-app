@@ -104,10 +104,11 @@ function useSidebarNavigationHotkey(
     const pathname = usePathname();
 
     const handleShortcut = useStableCallback(() => {
-        if (normalizePathname(pathname) === normalizePathname(href)) {
+        const localizedHref = localizeHref(href);
+        if (normalizePathname(pathname) === normalizePathname(localizedHref)) {
             return;
         }
-        router.push(localizeHref(href));
+        router.push(localizedHref);
     });
 
     const translatedLabel = m(label);
@@ -156,11 +157,8 @@ function findSidebarMenuPopup(
 
 function findActiveSidebarMenuLink(
     popupChildren: React.ReactNode[],
-    pathname: string | null
+    isActive: (href: string) => boolean
 ): SidebarMenuPromotedLink | null {
-    if (!pathname) {
-        return null;
-    }
     for (const element of popupChildren) {
         if (
             !React.isValidElement<{
@@ -182,7 +180,7 @@ function findActiveSidebarMenuLink(
         if (typeof label !== "string") {
             continue;
         }
-        if (!isPathnameActive(pathname, href, "exact")) {
+        if (!isActive(href)) {
             continue;
         }
         return {
@@ -470,6 +468,7 @@ export function SidebarMenu({
     ...props
 }: React.ComponentProps<typeof Menu>) {
     const pathname = usePathname();
+    const localizeHref = useLocalizeHref();
 
     if (typeof children === "function") {
         return (
@@ -499,9 +498,11 @@ export function SidebarMenu({
     }
 
     const popupChildren = React.Children.toArray(popup.props.children);
-    const promoted = findActiveSidebarMenuLink(popupChildren, pathname);
+    const isActive = (href: string) =>
+        !!pathname && isPathnameActive(pathname, localizeHref(href), "exact");
+    const promoted = findActiveSidebarMenuLink(popupChildren, isActive);
 
-    if (!(promoted && pathname)) {
+    if (!promoted) {
         return (
             <li
                 className="list-none"
@@ -515,7 +516,7 @@ export function SidebarMenu({
 
     const remainingPopupChildren = popupChildren.filter((child) => {
         const href = getSidebarMenuLinkHref(child);
-        return href === null || !isPathnameActive(pathname, href, "exact");
+        return href === null || !isActive(href);
     });
 
     if (remainingPopupChildren.length === 0) {
@@ -728,6 +729,7 @@ export function SidebarNavigationItem({
 
     const ariaLabel = ariaLabelProp ?? m(label);
     const title = titleProp ?? ariaLabel;
+    const localizeHref = useLocalizeHref();
     const shortcut = shortcutKeys ? (
         <SidebarItemShortcut keys={shortcutKeys} />
     ) : null;
@@ -739,7 +741,7 @@ export function SidebarNavigationItem({
             data-slot="sidebar-navigation-item"
         >
             <ActivePathname
-                href={href}
+                href={localizeHref(href, props.locale)}
                 render={
                     <SidebarItem
                         render={

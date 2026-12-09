@@ -261,7 +261,7 @@ function useDeleteThread(threadId: string | null, onDeleted: () => void) {
                 onDeleted();
                 if (
                     normalizePathname(pathname ?? "/") ===
-                    normalizePathname(`/c/${threadId}`)
+                    normalizePathname(localizeHref(`/c/${threadId}`))
                 ) {
                     router.replace(localizeHref("/library"));
                 } else {
@@ -900,6 +900,8 @@ function ThreadsListItemTrigger({
     item,
     ...props
 }: ThreadsListItemTriggerProps) {
+    const localizeHref = useLocalizeHref();
+
     const href = `/c/${item.id}`;
 
     return (
@@ -915,7 +917,7 @@ function ThreadsListItemTrigger({
                         )}
                         render={
                             <ActivePathname
-                                href={href}
+                                href={localizeHref(href)}
                                 render={<Link href={href} />}
                             />
                         }

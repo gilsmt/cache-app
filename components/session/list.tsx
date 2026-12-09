@@ -12,6 +12,7 @@ import { useTimeout } from "@base-ui/utils/useTimeout";
 import { Markdown } from "@pierre/words/react";
 import { cn } from "cn";
 import { T, useGT, Var } from "gt-next";
+import { useLocalizeHref } from "gt-next/link";
 import {
     ArrowDownWideNarrow,
     ArrowUpRight,
@@ -7080,6 +7081,7 @@ function ContinueInThreadButton({
     prompt,
 }: ContinueInThreadButtonProps) {
     const router = useRouter();
+    const localizeHref = useLocalizeHref();
     const [isPending, startTransition] = React.useTransition();
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -7095,7 +7097,7 @@ function ContinueInThreadButton({
                     setErrorMessage(result.message);
                     return;
                 }
-                router.push(`/c/${result.threadId}`);
+                router.push(localizeHref(`/c/${result.threadId}`));
             } catch (error) {
                 log.error(
                     "Failed to continue assistant response in thread",
