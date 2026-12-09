@@ -3160,14 +3160,14 @@ function CollectionsListEmpty({
                 ) : (
                     <>
                         <Image
-                            alt="empty cluster"
+                            alt=""
                             className="squircle mx-auto size-10 rounded-lg outline-1 -outline-offset-1 outline-black/5 dark:hidden dark:outline-white/5"
                             height={40}
                             src={EmptyCollectionStateLightImage}
                             width={40}
                         />
                         <Image
-                            alt="empty cluster"
+                            alt=""
                             className="squircle mx-auto hidden size-10 rounded-lg outline-1 -outline-offset-1 outline-black/5 dark:block dark:outline-white/5"
                             height={40}
                             src={EmptyCollectionStateDarkImage}
@@ -3394,6 +3394,7 @@ function CollectionsListCombobox({
             </ComboboxTrigger>
             <ComboboxPopup align="start" positionMethod="fixed" side="right">
                 <ComboboxInput
+                    aria-label="Search or filter collections"
                     endAddon={
                         <Kbd>
                             <CmdKbd />F
@@ -3954,7 +3955,8 @@ function CollectionsListItemPriorityCombobox() {
         "priority",
         collection.id
     );
-    const SelectedPriorityIcon = getPriorityOption(collection.priority).icon;
+    const selectedPriority = getPriorityOption(collection.priority);
+    const SelectedPriorityIcon = selectedPriority.icon;
 
     const handleOpenChange = useStableCallback((nextOpen: boolean) => {
         if (isPriorityPending) {
@@ -3990,7 +3992,7 @@ function CollectionsListItemPriorityCombobox() {
             <ComboboxTrigger
                 render={
                     <Button
-                        aria-label={`Change priority for ${collection.name}`}
+                        aria-label={`Change priority for ${collection.name}, currently ${selectedPriority.label}`}
                         className="absolute top-1/2 left-1.25 z-10 size-6 -translate-y-1/2 border-none bg-(--collection-background) text-(--accent-color)"
                         disabled={isPriorityPending}
                         size="icon-xs"
@@ -4007,6 +4009,7 @@ function CollectionsListItemPriorityCombobox() {
             </ComboboxTrigger>
             <ComboboxPopup className="max-w-64" positionMethod="fixed">
                 <ComboboxInput
+                    aria-label="Search priorities"
                     endAddon={<Kbd>P</Kbd>}
                     placeholder={
                         collection.priority === "none"
@@ -4587,6 +4590,7 @@ export function ItemCollectionsCombobox({
             </ComboboxTrigger>
             <ComboboxPopup>
                 <ComboboxInput
+                    aria-label="Search collections"
                     endAddon={<Kbd>S</Kbd>}
                     placeholder="Assign collections…"
                 />
@@ -4646,7 +4650,10 @@ function ItemCollectionsComboboxItem({
                         <span className="text-muted-foreground shrink-0 text-xs text-nowrap tabular-nums group-data-highlighted/item:opacity-0">
                             {collection.itemCount}
                         </span>
-                        <span className="text-muted-foreground absolute right-0 shrink-0 text-xs text-nowrap opacity-0 group-data-highlighted/item:opacity-100">
+                        <span
+                            aria-hidden
+                            className="text-muted-foreground absolute right-0 shrink-0 text-xs text-nowrap opacity-0 group-data-highlighted/item:opacity-100"
+                        >
                             Save
                         </span>
                     </div>
@@ -5096,7 +5103,10 @@ function CollectionsCreateDialog() {
                                 Explore Templates
                             </ComboboxTrigger>
                             <ComboboxPopup align="start" className="max-w-80">
-                                <ComboboxInput placeholder="Create collection from template…" />
+                                <ComboboxInput
+                                    aria-label="Search collection templates"
+                                    placeholder="Create collection from template…"
+                                />
                                 <ComboboxEmpty>
                                     No matching templates
                                 </ComboboxEmpty>
