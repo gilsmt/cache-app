@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { hash, randomUUID } from "node:crypto";
 import * as z from "zod";
 import { getSessionUserId } from "@/lib/auth/session";
 import {
@@ -24,7 +24,10 @@ import { isCobaltHost } from "@/lib/integrations/cobalt/utils";
 import { GOOGLE_PHOTOS_PICKER_SCOPE } from "@/lib/integrations/sources/google-photos/shared";
 import type { Dimensions } from "@/lib/preview/dimensions";
 import { parseImageDimensions } from "@/lib/preview/dimensions";
-import type { PreviewMetadata } from "@/lib/preview/metadata";
+import type {
+    PreviewMetadata,
+    PreviewMetadataBody,
+} from "@/lib/preview/metadata";
 import type { PreviewDelivery, PreviewType } from "@/lib/preview/url";
 
 const log = createLogger("api:library:preview");
@@ -205,18 +208,18 @@ const BLOCKED_PREVIEW_RECORD: PreviewRecord = { kind: "blocked" };
 
 // Lazy-loaded only on the HTML cache-miss path (not cache-hit / video).
 // On import failure, clear the cached promise so the next request can retry.
-let extractPreviewMetadataPromise: Promise<
-    typeof import("@/lib/preview/metadata").extractPreviewMetadata
+let previewMetadataFromBytesPromise: Promise<
+    typeof import("@/lib/preview/metadata").extractPreviewMetadataFromBytes
 > | null = null;
 
 function loadExtractPreviewMetadata() {
-    extractPreviewMetadataPromise ??= import("@/lib/preview/metadata")
-        .then((mod) => mod.extractPreviewMetadata)
+    previewMetadataFromBytesPromise ??= import("@/lib/preview/metadata")
+        .then((mod) => mod.extractPreviewMetadataFromBytes)
         .catch((error: unknown) => {
-            extractPreviewMetadataPromise = null;
+            previewMetadataFromBytesPromise = null;
             throw error;
         });
-    return extractPreviewMetadataPromise;
+    return previewMetadataFromBytesPromise;
 }
 
 // Lazy-loaded only on the video cache-miss path.
@@ -784,21 +787,19 @@ async function fetchPreviewPage(
     const shouldReadResponseBody =
         shouldReadPreviewResponseBody(previewContentType);
     const previewBody = shouldReadResponseBody
-        ? await readTextBodyWithLimit(
+        ? await readPreviewBodyWithLimit(
               pageResponse,
               MAX_PREVIEW_METADATA_BODY_BYTES,
               signal
           )
-        : "";
+        : null;
     if (!shouldReadResponseBody) {
         await pageResponse.body?.cancel().catch(() => undefined);
     }
-    if (previewBody === null) {
-        if (signal?.aborted) {
+    if (!previewBody) {
+        if (shouldReadResponseBody && signal?.aborted) {
             throw new DOMException("Aborted", "AbortError");
         }
-        // The page is too large to read: only the site icon can serve as a
-        // preview.
         return {
             candidates: [siteIconCandidate(pageUrl)],
             directImageUrl: null,
@@ -1518,18 +1519,18 @@ async function serveGooglePhotosPreview(
     }
 }
 
-async function readTextBodyWithLimit(
+async function readPreviewBodyWithLimit(
     response: Response,
     maxBodyBytes: number,
     externalSignal?: AbortSignal
-): Promise<string | null> {
+): Promise<PreviewMetadataBody | null> {
     if (isContentLengthOverLimit(response.headers, maxBodyBytes)) {
         await response.body?.cancel().catch(() => undefined);
         return null;
     }
 
     if (!response.body) {
-        return "";
+        return { byteLength: 0, chunks: [] };
     }
 
     const { signal, clearTimeout } = abortAfterAny(
@@ -1537,9 +1538,8 @@ async function readTextBodyWithLimit(
         ...(externalSignal ? [externalSignal] : [])
     );
     const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let body = "";
-    let bodyBytes = 0;
+    const chunks: Uint8Array[] = [];
+    let byteLength = 0;
     let hasAborted = signal.aborted;
 
     const onAbort = () => {
@@ -1573,35 +1573,27 @@ async function readTextBodyWithLimit(
             }
 
             const { value } = readResult;
-            bodyBytes += value.byteLength;
-            if (bodyBytes > maxBodyBytes) {
-                const overflow = bodyBytes - maxBodyBytes;
-                const allowedSlice = value.subarray(
-                    0,
-                    value.byteLength - overflow
-                );
-                if (allowedSlice.byteLength > 0) {
-                    body += decoder.decode(allowedSlice, { stream: true });
+            const remainingBytes = maxBodyBytes - byteLength;
+            if (value.byteLength > remainingBytes) {
+                if (remainingBytes > 0) {
+                    chunks.push(
+                        Uint8Array.from(value.subarray(0, remainingBytes))
+                    );
                 }
-                // Symmetric with onAbort above: don't let a rejecting cancel
-                // escape on this code path either.
                 reader
                     .cancel("Preview metadata exceeded size limit.")
                     .catch(() => undefined);
-                if (hasAborted) {
-                    return null;
-                }
-                body += decoder.decode();
-                return body;
+                return hasAborted ? null : { byteLength: maxBodyBytes, chunks };
             }
 
-            body += decoder.decode(value, { stream: true });
+            chunks.push(value);
+            byteLength += value.byteLength;
         }
 
         if (hasAborted) {
             return null;
         }
-        return body + decoder.decode();
+        return { byteLength, chunks };
     } finally {
         signal.removeEventListener("abort", onAbort);
         clearTimeout();
@@ -1693,7 +1685,7 @@ async function deleteFromRedisIfValueMatches(
  * state wins.
  */
 function previewRecordKey(targetHref: string, type: PreviewType): string {
-    return `preview:${type}:${createHash("sha256").update(targetHref).digest("hex")}`;
+    return `preview:${type}:${hash("sha256", targetHref, "hex")}`;
 }
 
 function previewResolutionLeaseKey(recordKey: string): string {
@@ -1996,7 +1988,7 @@ function isSignedUrlExpired(imageUrl: string): boolean {
 // the record's asset URL so a 304 can be decided without touching upstream.
 // Weak, because a proxy cannot promise byte-identical upstream content.
 function previewAssetETag(assetUrl: string): string {
-    return `W/"${createHash("sha256").update(assetUrl).digest("hex")}"`;
+    return `W/"${hash("sha256", assetUrl, "hex")}"`;
 }
 
 /**

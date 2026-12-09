@@ -1,9 +1,20 @@
+import { Buffer } from "node:buffer";
 import { decodeHTML, decodeHTMLAttribute } from "entities";
 import { Parser } from "htmlparser2";
 import { normalizeWhitespace } from "@/lib/common/string";
 import { tryParseUrl } from "@/lib/common/url";
 
 const HEAD_END_RE = /<\/head\s*>/iu;
+
+const PREVIEW_HEAD_MIN_CHARACTERS = 1024;
+const MAX_PREVIEW_HEAD_SAMPLE_BYTES = 16 * 1024;
+const OPEN_GRAPH_IMAGE_PATTERN = /og:image/iu;
+const OPEN_GRAPH_IMAGE_MARKER_OVERLAP = "og:image".length - 1;
+
+export interface PreviewMetadataBody {
+    byteLength: number;
+    chunks: Uint8Array[];
+}
 
 export interface PreviewVideoMeta {
     height: string | undefined;
@@ -42,38 +53,137 @@ export function extractPreviewMetadata(
 
     // Fast path for the common case: og:image is in <head> and not in <body>.
     // Small docs (<1 KiB, no </head>) skip the fast path to avoid overhead.
-    if (html.length > 1024) {
-        const headEnd = html.search(HEAD_END_RE);
-        if (headEnd !== -1) {
-            const gt = html.indexOf(">", headEnd);
-            const headEndIdx = gt === -1 ? headEnd + 7 : gt + 1;
-            const headHtml = html.slice(0, headEndIdx);
-
-            const lowerHtml = html.toLowerCase();
-            if (headHtml.toLowerCase().includes("og:image")) {
-                const headResult = extractPreviewMetadataWithParser(
-                    headHtml,
-                    base
-                );
-                // Commit to the head result only when it produced an image
-                // candidate and the body has no og:image of its own. An empty
-                // headResult ("og:image" in unrelated head text, or an
-                // empty-content og:image meta) must not decide the outcome —
-                // the full scan applies the same precedence over the whole
-                // document, including the image_src/img fallbacks.
-                if (
-                    headResult.images.length > 0 &&
-                    !lowerHtml.includes("og:image", headEndIdx)
-                ) {
-                    return headResult;
+    if (html.length > PREVIEW_HEAD_MIN_CHARACTERS) {
+        const headEnd = HEAD_END_RE.exec(html);
+        if (headEnd) {
+            const headEndIndex = headEnd.index + headEnd[0].length;
+            const head = html.slice(0, headEndIndex);
+            if (
+                OPEN_GRAPH_IMAGE_PATTERN.test(head) &&
+                !OPEN_GRAPH_IMAGE_PATTERN.test(html.slice(headEndIndex))
+            ) {
+                const metadata = extractPreviewMetadataWithParser(head, base);
+                // The marker can appear in unrelated text or an empty meta;
+                // keep scanning when the head has no usable image.
+                if (metadata.images.length > 0) {
+                    return metadata;
                 }
-                // Body has og:image (rare, e.g., <meta> in <body>) or the head
-                // scan found nothing usable — full scan for correctness.
             }
         }
     }
 
     return extractPreviewMetadataWithParser(html, base);
+}
+
+export function extractPreviewMetadataFromBytes(
+    body: PreviewMetadataBody,
+    pageUrl: string
+): PreviewMetadata {
+    const base = tryParseUrl(pageUrl);
+    if (!base) {
+        return extractPreviewMetadata("", pageUrl);
+    }
+
+    let headDetermined = body.byteLength <= PREVIEW_HEAD_MIN_CHARACTERS;
+    if (!headDetermined) {
+        const decoder = new TextDecoder();
+        let sample = "";
+        let remaining = MAX_PREVIEW_HEAD_SAMPLE_BYTES;
+        let chunkIndex = 0;
+        let offset = 0;
+        for (const chunk of body.chunks) {
+            offset = Math.min(remaining, chunk.byteLength);
+            sample += decoder.decode(chunk.subarray(0, offset), {
+                stream: true,
+            });
+            remaining -= offset;
+            if (remaining === 0) {
+                break;
+            }
+            chunkIndex += 1;
+            offset = 0;
+        }
+        const headEnd =
+            sample.length > PREVIEW_HEAD_MIN_CHARACTERS
+                ? HEAD_END_RE.exec(sample)
+                : null;
+        if (headEnd) {
+            headDetermined = true;
+            const headEndIndex = headEnd.index + headEnd[0].length;
+            const head = sample.slice(0, headEndIndex);
+            const sampledSuffix = sample.slice(headEndIndex);
+            if (
+                OPEN_GRAPH_IMAGE_PATTERN.test(head) &&
+                !OPEN_GRAPH_IMAGE_PATTERN.test(sampledSuffix) &&
+                !hasOpenGraphImageMarker(
+                    body.chunks,
+                    chunkIndex,
+                    offset,
+                    sampledSuffix
+                )
+            ) {
+                const metadata = extractPreviewMetadataWithParser(head, base);
+                if (metadata.images.length > 0) {
+                    return metadata;
+                }
+            }
+        }
+    }
+
+    const textChunks = decodePreviewBody(body.chunks);
+    if (headDetermined) {
+        return extractPreviewMetadataWithParser(textChunks, base);
+    }
+
+    // The sample had no complete head end. Preserve the existing extractor's
+    // precedence even when that boundary is unusually late.
+    let html = "";
+    for (const text of textChunks) {
+        html += text;
+    }
+    return extractPreviewMetadata(html, pageUrl);
+}
+
+function* decodePreviewBody(chunks: Uint8Array[]): Generator<string> {
+    const decoder = new TextDecoder();
+    for (const chunk of chunks) {
+        yield decoder.decode(chunk, { stream: true });
+    }
+    yield decoder.decode();
+}
+
+/** Scan the ASCII marker without UTF-8 decoding or joining the response. */
+function hasOpenGraphImageMarker(
+    chunks: Uint8Array[],
+    chunkIndex: number,
+    offset: number,
+    sampledSuffix: string
+): boolean {
+    const overlap = OPEN_GRAPH_IMAGE_MARKER_OVERLAP;
+    let tail = sampledSuffix.slice(-overlap);
+    for (let index = chunkIndex; index < chunks.length; index += 1) {
+        const chunk = chunks[index];
+        if (!chunk) {
+            break;
+        }
+        const start = index === chunkIndex ? offset : 0;
+        const text = Buffer.from(
+            chunk.buffer,
+            chunk.byteOffset + start,
+            chunk.byteLength - start
+        ).toString("latin1");
+        if (
+            OPEN_GRAPH_IMAGE_PATTERN.test(tail + text.slice(0, overlap)) ||
+            OPEN_GRAPH_IMAGE_PATTERN.test(text)
+        ) {
+            return true;
+        }
+        tail =
+            text.length >= overlap
+                ? text.slice(-overlap)
+                : (tail + text).slice(-overlap);
+    }
+    return false;
 }
 
 function resolveUrl(
@@ -182,7 +292,7 @@ function accumulateVideoMetadata(
 }
 
 function extractPreviewMetadataWithParser(
-    html: string,
+    html: string | Iterable<string>,
     base: URL
 ): PreviewMetadata {
     const propertyOgImages: string[] = [];
@@ -359,7 +469,13 @@ function extractPreviewMetadataWithParser(
             lowerCaseTags: true,
         }
     );
-    parser.write(html);
+    if (typeof html === "string") {
+        parser.write(html);
+    } else {
+        for (const chunk of html) {
+            parser.write(chunk);
+        }
+    }
     parser.end();
 
     const titleText = decodeHTML(titleTextPieces.join(""));
