@@ -2,7 +2,7 @@
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
-import { T, useGT } from "gt-next";
+import { Plural, T, useGT, useLocale, Var } from "gt-next";
 import * as HeatGraph from "heat-graph";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -69,6 +69,7 @@ interface ActivityWindow {
     end: Date;
     start: Date;
     totalCount: number;
+    yearCount: number;
 }
 
 interface DataListRow {
@@ -115,18 +116,30 @@ function getActivityWindow(
     );
     const startKey = toLocalDateKey(start);
     const endKey = toLocalDateKey(end);
-    const windowedActivity = activity.filter(
-        (point) => point.date >= startKey && point.date <= endKey
-    );
+    const yearStartKey = toLocalDateKey(new Date(end.getFullYear(), 0, 1));
+    const windowedActivity: HeatGraph.DataPoint[] = [];
+    let totalCount = 0;
+    let yearCount = 0;
+
+    for (const point of activity) {
+        if (point.date > endKey) {
+            continue;
+        }
+        if (point.date >= yearStartKey) {
+            yearCount += point.count;
+        }
+        if (point.date >= startKey) {
+            windowedActivity.push(point);
+            totalCount += point.count;
+        }
+    }
 
     return {
         activity: windowedActivity,
         end,
         start,
-        totalCount: windowedActivity.reduce(
-            (total, point) => total + point.count,
-            0
-        ),
+        totalCount,
+        yearCount,
     };
 }
 
@@ -465,15 +478,19 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
         end,
         start,
         totalCount,
+        yearCount,
     } = getActivityWindow(activity);
 
     if (totalCount <= 0) {
         return (
-            <SummaryEmpty
-                description={<T>New saves light up this year view.</T>}
-                icon={CalendarDays}
-                title={<T>No activity in the past year</T>}
-            />
+            <div className="col-span-full grid w-full min-w-0 gap-2">
+                <SummaryEmpty
+                    description={<T>New saves light up this year view.</T>}
+                    icon={CalendarDays}
+                    title={<T>No activity in the past year</T>}
+                />
+                <SummaryActivityStatus count={yearCount} />
+            </div>
         );
     }
 
@@ -532,24 +549,58 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
                     )}
                 </HeatGraph.Tooltip>
             </HeatGraph.Root>
-            <div
-                aria-hidden="true"
-                className="text-muted-foreground flex items-center justify-end gap-0.75 text-[10px]"
-            >
-                <span>
-                    <T>Less</T>
-                </span>
-                {ACTIVITY_COLOR_SCALE.map((color) => (
-                    <span
-                        className="size-1.5 rounded-xs"
-                        key={color}
-                        style={{ backgroundColor: color }}
-                    />
-                ))}
-                <span>
-                    <T>More</T>
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <SummaryActivityStatus count={yearCount} />
+                <div
+                    aria-hidden="true"
+                    className="text-muted-foreground ms-auto flex shrink-0 items-center gap-0.75 text-[10px]"
+                >
+                    <span>
+                        <T>Less</T>
+                    </span>
+                    {ACTIVITY_COLOR_SCALE.map((color) => (
+                        <span
+                            className="size-1.5 rounded-xs"
+                            key={color}
+                            style={{ backgroundColor: color }}
+                        />
+                    ))}
+                    <span>
+                        <T>More</T>
+                    </span>
+                </div>
             </div>
         </div>
+    );
+}
+
+interface SummaryActivityStatusProps {
+    count: number;
+}
+
+function SummaryActivityStatus({ count }: SummaryActivityStatusProps) {
+    const locale = useLocale();
+
+    const formattedCount = new Intl.NumberFormat(locale).format(count);
+
+    return (
+        <span className="text-muted-foreground text-[10px]">
+            <T>
+                <Plural
+                    locale={locale}
+                    n={count}
+                    one={
+                        <>
+                            <Var>{formattedCount}</Var> entry this year
+                        </>
+                    }
+                    other={
+                        <>
+                            <Var>{formattedCount}</Var> entries this year
+                        </>
+                    }
+                />
+            </T>
+        </span>
     );
 }
