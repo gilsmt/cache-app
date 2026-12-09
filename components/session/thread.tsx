@@ -7,7 +7,7 @@ import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { Markdown } from "@pierre/words/react";
 import type { FileUIPart, UIMessage } from "ai";
 import { DefaultChatTransport, getToolName, isToolUIPart } from "ai";
-import { T, useGT } from "gt-next";
+import { T, useGT, useLocale } from "gt-next";
 import { useLocalizeHref } from "gt-next/link";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -50,11 +50,9 @@ import { Button } from "@/components/ui/button";
 import { CollapsibleListHorizontal } from "@/components/ui/collapsible-list";
 import { Textarea } from "@/components/ui/textarea";
 import { ToBottomButton } from "@/components/ui/to-bottom-button";
-import { dayjs } from "@/lib/common/dayjs";
 import { getErrorMessage } from "@/lib/common/error";
 import { isSubmitKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { uses24HourClock } from "@/lib/common/time";
 import { isHttpUrl, normalizeURL } from "@/lib/common/url";
 import { THREAD_NEW_ROUTE_ID } from "@/lib/session/threads/constants";
 import {
@@ -62,6 +60,8 @@ import {
     getMessageText,
 } from "@/lib/session/threads/message";
 import type { ThreadSource } from "@/lib/session/threads/sources";
+
+const MESSAGE_RECENCY_MS = 60_000;
 
 const THREAD_TOOL_ICONS: Record<string, LucideIcon> = {
     getAutomationPayloadSummary: Search,
@@ -73,6 +73,30 @@ const THREAD_TOOL_ICONS: Record<string, LucideIcon> = {
 };
 
 const log = createLogger("Threads");
+
+function useMessageTimestampStatus(createdAtMs: number) {
+    const expiresAt = createdAtMs + MESSAGE_RECENCY_MS;
+
+    return React.useSyncExternalStore(
+        (onExpire) => {
+            const now = Date.now();
+            if (now < createdAtMs || now >= expiresAt) {
+                return () => undefined;
+            }
+
+            const timeout = window.setTimeout(onExpire, expiresAt - now);
+            return () => window.clearTimeout(timeout);
+        },
+        () => {
+            const now = Date.now();
+            return now >= createdAtMs && now < expiresAt
+                ? "recent"
+                : "absolute";
+        },
+        // Server and browser may have different clocks and time zones.
+        () => "server"
+    );
+}
 
 function createThreadTransport(
     threadId: string,
@@ -465,20 +489,29 @@ interface ThreadMessageTimestampProps {
 function ThreadMessageTimestamp({
     children: createdAt,
 }: ThreadMessageTimestampProps) {
-    const created = dayjs(createdAt);
-    const shouldUse24HourClock = uses24HourClock();
+    const locale = useLocale();
 
-    const label = created.isToday()
-        ? created.format(shouldUse24HourClock ? "HH:mm" : "h:mm A")
-        : created.format(shouldUse24HourClock ? "dddd HH:mm" : "dddd h:mm A");
+    const createdAtMs = createdAt.getTime();
+    const timestamp = useMessageTimestampStatus(createdAtMs);
+
+    if (timestamp === "server") {
+        return <span aria-hidden className="inline-block h-4" />;
+    }
+
+    const label = new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeStyle: "short",
+    }).format(createdAtMs);
+
+    const content = timestamp === "recent" ? <T>Just now</T> : label;
 
     return (
         <time
             className="text-muted-foreground/50 text-xs"
             dateTime={createdAt.toISOString()}
-            title={created.format("MMM DD, YYYY, h:mm A")}
+            title={label}
         >
-            {label}, {created.fromNow()}
+            {content}
         </time>
     );
 }
