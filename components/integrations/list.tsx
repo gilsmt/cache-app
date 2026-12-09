@@ -42,6 +42,7 @@ import {
 import { SidebarItem } from "@/components/ui/sidebar";
 import { getErrorMessage } from "@/lib/common/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import type { TranslateMessage } from "@/lib/integrations/client";
 import {
     executeConnectBehavior,
     executeCopyPromptBehavior,
@@ -90,8 +91,9 @@ interface IntegrationActionResult {
 
 interface IntegrationActionViewModel {
     isLoading: boolean;
-    label: string;
+    label: React.ReactNode;
     onClick: () => void | Promise<void>;
+    onControlClick: React.MouseEventHandler<HTMLButtonElement>;
     role: IntegrationActionRole;
 }
 
@@ -99,6 +101,7 @@ interface UseIntegrationActionsArgs {
     integration: Integration;
     isConnected: boolean;
     isExtensionInstalled: boolean;
+    m: TranslateMessage;
 }
 
 interface UseIntegrationActionsResult {
@@ -108,6 +111,12 @@ interface UseIntegrationActionsResult {
 
 interface IntegrationsListContext {
     connectedIntegrations: ReadonlySet<IntegrationId>;
+}
+
+interface IntegrationItemContext {
+    actionState: UseIntegrationActionsResult;
+    description: string;
+    integration: Integration;
 }
 
 const log = createLogger("library:integrations");
@@ -129,7 +138,20 @@ function useIntegrationsListContext(): IntegrationsListContext {
     const context = React.use(IntegrationsListContext);
     if (!context) {
         throw new Error(
-            "IntegrationsList compound components must be used within Integrations."
+            "Integrations list parts must be used within Integrations."
+        );
+    }
+    return context;
+}
+
+const IntegrationItemContext =
+    React.createContext<IntegrationItemContext | null>(null);
+
+function useIntegrationItemContext(): IntegrationItemContext {
+    const context = React.use(IntegrationItemContext);
+    if (!context) {
+        throw new Error(
+            "Integration item parts must be used within IntegrationsListItem."
         );
     }
     return context;
@@ -137,11 +159,11 @@ function useIntegrationsListContext(): IntegrationsListContext {
 
 function useIntegrationActions({
     integration,
+    m,
     isExtensionInstalled,
     isConnected,
 }: UseIntegrationActionsArgs): UseIntegrationActionsResult {
     const gt = useGT();
-    const m = useMessages();
     const router = useRouter();
 
     const [actionStatus, setActionStatus] =
@@ -226,12 +248,15 @@ function useIntegrationActions({
             isLoading: loadingRoles.has(action.role),
             label: resolveActionLabel({
                 action,
-                gt,
+                m,
                 isConnected,
                 isExtensionInstalled,
-                m,
             }),
             onClick: () => handleIntegrationAction(action),
+            onControlClick: (event) => {
+                event.stopPropagation();
+                void handleIntegrationAction(action);
+            },
             role: action.role,
         } satisfies IntegrationActionViewModel);
     }
@@ -239,15 +264,20 @@ function useIntegrationActions({
     return { actionStatus, actions: visibleActions };
 }
 
-function resolveActionLabel(args: {
+interface ResolveActionLabelArgs {
     action: IntegrationAction;
-    gt: ReturnType<typeof useGT>;
     isConnected: boolean;
     isExtensionInstalled: boolean;
-    m: ReturnType<typeof useMessages>;
-}) {
-    const { action, gt, isConnected, isExtensionInstalled, m } = args;
-    const role = action.role;
+    m: TranslateMessage;
+}
+
+function resolveActionLabel({
+    action,
+    m,
+    isConnected,
+    isExtensionInstalled,
+}: ResolveActionLabelArgs) {
+    const { role } = action;
 
     if (action.label) {
         return m(action.label);
@@ -255,15 +285,15 @@ function resolveActionLabel(args: {
 
     switch (role) {
         case "open":
-            return isExtensionInstalled ? gt("Open") : gt("Get extension");
+            return isExtensionInstalled ? <T>Open</T> : <T>Get extension</T>;
         case "connect":
-            return isConnected ? gt("Reconnect") : gt("Connect");
+            return isConnected ? <T>Reconnect</T> : <T>Connect</T>;
         case "sync":
-            return gt("Sync");
+            return <T>Sync</T>;
         case "copy":
-            return gt("Copy prompt");
+            return <T>Copy prompt</T>;
         case "import":
-            return gt("Import");
+            return <T>Import</T>;
         default:
             throw new Error(
                 `Unhandled integration action role: ${role satisfies never}.`
@@ -286,7 +316,7 @@ async function executeIntegrationAction(args: {
     gt: ReturnType<typeof useGT>;
     integration: Integration;
     isExtensionInstalled: boolean;
-    m: ReturnType<typeof useMessages>;
+    m: TranslateMessage;
 }): Promise<IntegrationActionResult> {
     const { action, gt, integration, isExtensionInstalled, m } = args;
     const behavior: IntegrationBehavior = action.behavior;
@@ -346,7 +376,10 @@ export function Integrations({ connectedIntegrations }: IntegrationsProps) {
                             <IntegrationsListItem
                                 integration={integration}
                                 key={integration.id}
-                            />
+                            >
+                                <IntegrationsListItemValue />
+                                <IntegrationsListItemControls />
+                            </IntegrationsListItem>
                         )}
                     </IntegrationsListContent>
                     <IntegrationsListDisclaimer />
@@ -453,9 +486,10 @@ function IntegrationsListTrigger({
     );
 }
 
-function IntegrationsListPanel({
-    ...props
-}: React.ComponentProps<typeof CollapsiblePanel>) {
+interface IntegrationsListPanelProps
+    extends React.ComponentProps<typeof CollapsiblePanel> {}
+
+function IntegrationsListPanel(props: IntegrationsListPanelProps) {
     return <CollapsiblePanel {...props} />;
 }
 
@@ -514,43 +548,78 @@ function IntegrationsListOverflowPreview() {
     );
 }
 
-interface IntegrationsListItemProps
-    extends React.ComponentProps<typeof PreviewCardTrigger> {
+interface IntegrationsListItemProps {
+    children: React.ReactNode;
     integration: Integration;
 }
 
 function IntegrationsListItem({
+    children,
     integration,
-    ...props
 }: IntegrationsListItemProps) {
-    const { connectedIntegrations } = useIntegrationsListContext();
     const m = useMessages();
+    const { connectedIntegrations } = useIntegrationsListContext();
     const isExtensionInstalled = useIsExtensionInstalled();
-    const isConnected = connectedIntegrations.has(integration.id);
-    const { actionStatus, actions } = useIntegrationActions({
+    const actionState = useIntegrationActions({
         integration,
-        isConnected,
+        isConnected: connectedIntegrations.has(integration.id),
         isExtensionInstalled,
+        m,
     });
+
+    const contextValue: IntegrationItemContext = {
+        actionState,
+        description: m(integration.description),
+        integration,
+    };
+
+    return (
+        <IntegrationItemContext value={contextValue}>
+            <PreviewCard>
+                <PreviewCardTrigger
+                    render={
+                        <SidebarItem className="grid grid-cols-[auto_minmax(0,1fr)_auto] opacity-100" />
+                    }
+                >
+                    {children}
+                </PreviewCardTrigger>
+                <PreviewCardPopup
+                    className="flex flex-col p-0"
+                    positionMethod="fixed"
+                    side="right"
+                >
+                    {integration.image ? (
+                        <div className="relative aspect-3/2 w-full shrink-0">
+                            <Image
+                                alt=""
+                                className="object-cover"
+                                fill
+                                sizes="256px"
+                                src={integration.image}
+                            />
+                        </div>
+                    ) : null}
+                    <PreviewCardDescription className="p-3">
+                        {m(integration.hint)}
+                    </PreviewCardDescription>
+                </PreviewCardPopup>
+            </PreviewCard>
+        </IntegrationItemContext>
+    );
+}
+
+function IntegrationsListItemValue() {
+    const { actionState, description, integration } =
+        useIntegrationItemContext();
+
+    const { actions, actionStatus } = actionState;
 
     const primaryAction = resolvePrimaryAction(actions);
     const isAnyActionLoading = actions.some((action) => action.isLoading);
-    const hasActionStatus = actionStatus !== null;
     const IntegrationIcon = getIntegrationIcon(integration.id);
 
-    const handlePrimaryActionClick = useStableCallback(() => {
-        if (isAnyActionLoading) {
-            return;
-        }
-        primaryAction?.onClick();
-    });
-
     return (
-        <IntegrationsListItemPreviewTrigger
-            {...props}
-            integration={integration}
-            render={<SidebarItem className="opacity-100" />}
-        >
+        <>
             <Avatar aria-hidden className="size-6 rounded-md">
                 <AvatarFallback className="rounded-md">
                     <IntegrationIcon
@@ -562,83 +631,35 @@ function IntegrationsListItem({
             </Avatar>
             {primaryAction ? (
                 <button
-                    className="min-w-0 flex-1 cursor-pointer text-left text-sm leading-snug font-medium after:absolute after:inset-0 disabled:cursor-default"
+                    className="min-w-0 cursor-pointer text-left text-sm leading-snug font-medium after:absolute after:inset-0 disabled:cursor-default"
                     disabled={isAnyActionLoading}
-                    onClick={handlePrimaryActionClick}
+                    onClick={primaryAction.onClick}
                     type="button"
                 >
                     {integration.label}
                 </button>
             ) : (
-                <span className="min-w-0 flex-1 text-sm leading-snug font-medium">
+                <span className="min-w-0 text-sm leading-snug font-medium">
                     {integration.label}
                 </span>
             )}
-            <div className="text-muted-foreground pointer-events-none grid w-fit items-center justify-self-end leading-snug">
-                <span
-                    className={cn(
-                        "text-right text-[11px] opacity-0 [grid-area:1/1] sm:opacity-100 sm:group-focus-within:opacity-0 sm:group-hover:opacity-0",
-                        hasActionStatus && "sm:opacity-0"
-                    )}
-                >
-                    {m(integration.description)}
-                </span>
-                <IntegrationsListItemActions
-                    actionStatus={actionStatus}
-                    actions={actions}
-                />
-            </div>
-        </IntegrationsListItemPreviewTrigger>
-    );
-}
-
-interface IntegrationsListItemPreviewTriggerProps
-    extends React.ComponentProps<typeof PreviewCardTrigger> {
-    integration: Integration;
-}
-
-function IntegrationsListItemPreviewTrigger({
-    integration,
-    ...props
-}: IntegrationsListItemPreviewTriggerProps) {
-    const m = useMessages();
-
-    return (
-        <PreviewCard>
-            <PreviewCardTrigger {...props} />
-            <PreviewCardPopup
-                className="flex flex-col p-0"
-                positionMethod="fixed"
-                side="right"
+            <span
+                className={cn(
+                    "text-muted-foreground pointer-events-none col-start-3 row-start-1 justify-self-end truncate text-right text-[11px] leading-snug opacity-0 sm:opacity-100 sm:group-focus-within:opacity-0 sm:group-hover:opacity-0",
+                    actionStatus !== null && "sm:opacity-0"
+                )}
             >
-                {integration.image ? (
-                    <div className="relative aspect-3/2 w-full shrink-0">
-                        <Image
-                            alt=""
-                            className="object-cover"
-                            fill
-                            sizes="256px"
-                            src={integration.image}
-                        />
-                    </div>
-                ) : null}
-                <PreviewCardDescription className="p-3">
-                    {m(integration.hint)}
-                </PreviewCardDescription>
-            </PreviewCardPopup>
-        </PreviewCard>
+                {description}
+            </span>
+        </>
     );
 }
 
-interface IntegrationsListItemActionsProps {
-    actionStatus: IntegrationActionStatus | null;
-    actions: IntegrationActionViewModel[];
-}
+function IntegrationsListItemControls() {
+    const { actionState } = useIntegrationItemContext();
 
-function IntegrationsListItemActions({
-    actions,
-    actionStatus,
-}: IntegrationsListItemActionsProps) {
+    const { actions, actionStatus } = actionState;
+
     if (!actions.length) {
         return null;
     }
@@ -648,34 +669,40 @@ function IntegrationsListItemActions({
     return (
         <div
             className={cn(
-                "z-10 -mr-2.5 flex w-fit min-w-0 shrink-0 items-center justify-end justify-self-end [grid-area:1/1]",
+                "text-muted-foreground z-10 col-start-3 row-start-1 -mr-2.5 flex w-fit min-w-0 shrink-0 items-center justify-end justify-self-end leading-snug",
                 hasActionStatus
                     ? "pointer-events-auto opacity-100"
                     : "pointer-events-auto opacity-100 sm:pointer-events-none sm:opacity-0 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100"
             )}
         >
-            <IntegrationsListActionStatus tone={actionStatus?.tone}>
+            <IntegrationsListItemStatus tone={actionStatus?.tone}>
                 {actionStatus?.message}
-            </IntegrationsListActionStatus>
+            </IntegrationsListItemStatus>
             {actions.map((action) => (
-                <IntegrationsListItemActionButton
-                    action={action}
+                <Button
+                    className="rounded-full text-xs!"
+                    isLoading={action.isLoading}
                     key={action.role}
-                />
+                    onClick={action.onControlClick}
+                    size="sm"
+                    variant="ghost"
+                >
+                    {action.label}
+                </Button>
             ))}
         </div>
     );
 }
 
-interface IntegrationsListActionStatusProps extends React.ComponentProps<"p"> {
+interface IntegrationsListItemStatusProps extends React.ComponentProps<"p"> {
     tone?: IntegrationActionStatusTone;
 }
 
-function IntegrationsListActionStatus({
+function IntegrationsListItemStatus({
     tone = "success",
     className,
     ...props
-}: IntegrationsListActionStatusProps) {
+}: IntegrationsListItemStatusProps) {
     const isError = tone === "error";
 
     return (
@@ -690,31 +717,6 @@ function IntegrationsListActionStatus({
             )}
             role={isError ? "alert" : "status"}
         />
-    );
-}
-
-interface IntegrationsListItemActionButtonProps {
-    action: IntegrationActionViewModel;
-}
-
-function IntegrationsListItemActionButton({
-    action,
-}: IntegrationsListItemActionButtonProps) {
-    const handleClick = useStableCallback((event: React.MouseEvent) => {
-        event.stopPropagation();
-        action.onClick();
-    });
-
-    return (
-        <Button
-            className="rounded-full text-xs!"
-            isLoading={action.isLoading}
-            onClick={handleClick}
-            size="sm"
-            variant="ghost"
-        >
-            {action.label}
-        </Button>
     );
 }
 

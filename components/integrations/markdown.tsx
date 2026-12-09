@@ -34,8 +34,6 @@ import type { MarkdownImportResult } from "@/lib/integrations/sources/markdown/s
 
 const MARKDOWN_FILE_EXTENSIONS: FILE_EXTENSION[] = ["md", "markdown"];
 
-type ImportStep = "choose" | "importing" | "done";
-
 interface MarkdownFileEntry {
     markdown: string;
     relativePath: string;
@@ -51,15 +49,20 @@ interface MarkdownFileSelection {
     skippedFiles: SkippedMarkdownFile[];
 }
 
+type MarkdownImportState =
+    | { step: "choose"; selection: MarkdownFileSelection; error: string | null }
+    | { step: "importing"; count: number }
+    | { step: "done"; result: MarkdownImportResult };
+
 const TEXT_ENCODER = new TextEncoder();
 
-const STEP_TITLES: Record<ImportStep, string> = {
+const STEP_TITLES: Record<MarkdownImportState["step"], string> = {
     choose: "Import Markdown files",
     done: "Import complete",
     importing: "Importing…",
 };
 
-const STEP_DESCRIPTIONS: Record<ImportStep, string> = {
+const STEP_DESCRIPTIONS: Record<MarkdownImportState["step"], string> = {
     choose: "Choose Markdown files or a folder to add them as notes. Importing the same file again creates another note. Nested folders create matching collections.",
     done: "Review what was created, skipped, or failed.",
     importing: "This can take a moment for large folders.",
@@ -237,163 +240,212 @@ function addBatchFailure(
     }
 }
 
-export function MarkdownImportDialog() {
-    const { isOpen, setIsOpen } = useMarkdownImportStore();
+async function importMarkdownSelection(selection: MarkdownFileSelection) {
+    const result = createImportResult(selection.skippedFiles);
+    let collections: MarkdownImportBatchData["collections"] | null = null;
+    for (const batch of buildImportBatches(selection.entries)) {
+        try {
+            const response = await importMarkdownBatch({ files: batch });
+            if (response.status !== "SUCCESS") {
+                addBatchFailure(result, batch, response.message);
+                continue;
+            }
+            mergeImportResult(result, response.data);
+            collections = response.data.collections;
+        } catch (error) {
+            log.error("Failed to import markdown batch", error);
+            addBatchFailure(result, batch, "We couldn't import these files.");
+        }
+    }
+    return { collections, result };
+}
 
-    const [step, setStep] = React.useState<ImportStep>("choose");
-    const [fileSelection, setFileSelection] = React.useState(
-        createEmptyFileSelection
-    );
-    const [result, setResult] = React.useState<MarkdownImportResult | null>(
-        null
-    );
-    const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+function initialImportState(): MarkdownImportState {
+    return {
+        step: "choose",
+        selection: createEmptyFileSelection(),
+        error: null,
+    };
+}
+
+function getSelectionError(selection: MarkdownFileSelection) {
+    if (selection.entries.length > 0) {
+        return null;
+    }
+    return selection.skippedFiles.length > 0
+        ? "None of the selected files can be imported. Check the file sizes and content."
+        : "No Markdown files found there. Choose a folder that contains .md or .markdown files.";
+}
+
+function useMarkdownImport() {
+    const [state, setState] = React.useState(initialImportState);
     const { replaceCollections } = useCollectionsContext();
     const { mergeImportedItems } = useItemsActionsContext();
     const router = useRouter();
-    // Guards the import completion update against a close/reset mid-import.
-    const importSessionIdRef = React.useRef(0);
-    const isSubmissionPendingRef = React.useRef(false);
+    const operationId = React.useRef(0);
+    const submitting = React.useRef(false);
 
-    const resetDialog = useStableCallback(() => {
-        importSessionIdRef.current += 1;
-        isSubmissionPendingRef.current = false;
-        setStep("choose");
-        setFileSelection(createEmptyFileSelection());
-        setResult(null);
-        setErrorMessage(null);
+    const reset = useStableCallback(() => {
+        operationId.current += 1;
+        submitting.current = false;
+        setState(initialImportState());
     });
+
+    const pick = useStableCallback(async (source: "files" | "folder") => {
+        if (state.step !== "choose" || submitting.current) {
+            return;
+        }
+        operationId.current += 1;
+        const id = operationId.current;
+        setState({ ...state, error: null });
+        try {
+            const files =
+                source === "files"
+                    ? await fileOpen({
+                          description: "Markdown files",
+                          extensions: MARKDOWN_FILE_EXTENSIONS,
+                          multiple: true,
+                      })
+                    : await (await import("browser-fs-access")).directoryOpen({
+                          recursive: true,
+                      });
+            const selection = await readMarkdownFileEntries(
+                files,
+                source === "folder"
+            );
+            if (id === operationId.current) {
+                setState({
+                    step: "choose",
+                    selection,
+                    error: getSelectionError(selection),
+                });
+            }
+        } catch (error) {
+            if (id !== operationId.current || isPickerAbortError(error)) {
+                return;
+            }
+            log.error(`Failed to pick Markdown ${source}`, error);
+            setState({
+                ...state,
+                error:
+                    source === "files"
+                        ? "We couldn't open those files. Try again."
+                        : "We couldn't open that folder. Try again.",
+            });
+        }
+    });
+
+    const submit = useStableCallback(async () => {
+        if (
+            state.step !== "choose" ||
+            state.selection.entries.length === 0 ||
+            submitting.current
+        ) {
+            return;
+        }
+        operationId.current += 1;
+        const id = operationId.current;
+        submitting.current = true;
+        setState({ step: "importing", count: state.selection.entries.length });
+        try {
+            const { collections, result } = await importMarkdownSelection(
+                state.selection
+            );
+            if (result.items.length > 0) {
+                mergeImportedItems(result.items);
+            }
+            if (collections !== null) {
+                replaceCollections(collections);
+            }
+            router.refresh();
+            // The import still updates the library if the dialog was dismissed.
+            if (id === operationId.current) {
+                setState({ step: "done", result });
+            }
+        } finally {
+            if (id === operationId.current) {
+                submitting.current = false;
+            }
+        }
+    });
+
+    return { state, reset, pick, submit };
+}
+
+export function MarkdownImportDialog() {
+    const { isOpen, setIsOpen } = useMarkdownImportStore();
+    const { state, reset, pick, submit } = useMarkdownImport();
 
     const handleOpenChange = useStableCallback((open: boolean) => {
         setIsOpen(open);
         if (!open) {
-            resetDialog();
+            reset();
         }
     });
 
-    const handleEntriesReady = useStableCallback(
-        (selection: MarkdownFileSelection) => {
-            setFileSelection(selection);
-            const { entries, skippedFiles } = selection;
-            if (entries.length > 0) {
-                setErrorMessage(null);
-                return;
-            }
-            if (skippedFiles.length > 0) {
-                setErrorMessage(
-                    "None of the selected files can be imported. Check the file sizes and content."
-                );
-                return;
-            }
-            setErrorMessage(
-                "No Markdown files found there. Choose a folder that contains .md or .markdown files."
-            );
-        }
+    return (
+        <Dialog onOpenChange={handleOpenChange} open={isOpen}>
+            <DialogPopup>
+                <DialogHeader>
+                    <DialogTitle>{STEP_TITLES[state.step]}</DialogTitle>
+                    <DialogDescription>
+                        {STEP_DESCRIPTIONS[state.step]}
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogPanel>
+                    {state.step === "choose" && (
+                        <MarkdownImportChoose
+                            error={state.error}
+                            onPick={pick}
+                            selection={state.selection}
+                        />
+                    )}
+                    {state.step === "importing" && (
+                        <MarkdownImportProgress count={state.count} />
+                    )}
+                    {state.step === "done" && (
+                        <MarkdownImportReport result={state.result} />
+                    )}
+                </DialogPanel>
+                <DialogFooter>
+                    {state.step === "choose" &&
+                        state.selection.entries.length > 0 && (
+                            <Button onClick={submit} size="sm">
+                                Import {state.selection.entries.length}{" "}
+                                {pluralize(
+                                    state.selection.entries.length,
+                                    "file"
+                                )}
+                            </Button>
+                        )}
+                    {state.step === "done" && (
+                        <DialogClose render={<Button size="sm" />}>
+                            Close
+                        </DialogClose>
+                    )}
+                </DialogFooter>
+            </DialogPopup>
+        </Dialog>
     );
+}
 
-    const handlePickFiles = useStableCallback(async () => {
-        setErrorMessage(null);
-        try {
-            const openedFiles = await fileOpen({
-                description: "Markdown files",
-                extensions: MARKDOWN_FILE_EXTENSIONS,
-                multiple: true,
-            });
-            const selection = await readMarkdownFileEntries(openedFiles, false);
-            handleEntriesReady(selection);
-        } catch (error) {
-            if (isPickerAbortError(error)) {
-                return;
-            }
-            log.error("Failed to pick Markdown files", error);
-            setErrorMessage("We couldn't open those files. Try again.");
-        }
-    });
+interface MarkdownImportChooseProps {
+    error: string | null;
+    onPick: (source: "files" | "folder") => void;
+    selection: MarkdownFileSelection;
+}
 
-    const handlePickFolder = useStableCallback(async () => {
-        setErrorMessage(null);
-        try {
-            const { directoryOpen } = await import("browser-fs-access");
-            const dirFiles = await directoryOpen({ recursive: true });
-            const selection = await readMarkdownFileEntries(dirFiles, true);
-            handleEntriesReady(selection);
-        } catch (error) {
-            if (isPickerAbortError(error)) {
-                return;
-            }
-            log.error("Failed to pick Markdown folder", error);
-            setErrorMessage("We couldn't open that folder. Try again.");
-        }
-    });
+function MarkdownImportChoose({
+    error,
+    selection,
+    onPick,
+}: MarkdownImportChooseProps) {
+    const count = selection.entries.length;
 
-    const handleImport = useStableCallback(async () => {
-        if (fileSelection.entries.length === 0) {
-            return;
-        }
-        if (isSubmissionPendingRef.current) {
-            return;
-        }
+    const handlePickFiles = useStableCallback(() => onPick("files"));
+    const handlePickFolder = useStableCallback(() => onPick("folder"));
 
-        isSubmissionPendingRef.current = true;
-
-        try {
-            const sessionId = importSessionIdRef.current + 1;
-            importSessionIdRef.current = sessionId;
-            setStep("importing");
-
-            const aggregatedResult = createImportResult(
-                fileSelection.skippedFiles
-            );
-
-            let collectionsFromImport:
-                | MarkdownImportBatchData["collections"]
-                | null = null;
-
-            for (const batch of buildImportBatches(fileSelection.entries)) {
-                try {
-                    const response = await importMarkdownBatch({
-                        files: batch,
-                    });
-
-                    if (response.status === "SUCCESS") {
-                        const { data } = response;
-                        mergeImportResult(aggregatedResult, data);
-                        collectionsFromImport = data.collections;
-                    } else {
-                        addBatchFailure(
-                            aggregatedResult,
-                            batch,
-                            response.message
-                        );
-                    }
-                } catch (err) {
-                    log.error("Failed to import markdown batch", err);
-                    addBatchFailure(
-                        aggregatedResult,
-                        batch,
-                        "We couldn't import these files."
-                    );
-                }
-            }
-
-            if (aggregatedResult.items.length > 0) {
-                mergeImportedItems(aggregatedResult.items);
-            }
-            if (collectionsFromImport !== null) {
-                replaceCollections(collectionsFromImport);
-            }
-            router.refresh();
-
-            if (importSessionIdRef.current === sessionId) {
-                setResult(aggregatedResult);
-                setStep("done");
-            }
-        } finally {
-            isSubmissionPendingRef.current = false;
-        }
-    });
-
-    const renderChooseStep = (
+    return (
         <div className="flex flex-col gap-3 py-2">
             <Button onClick={handlePickFiles} size="sm">
                 Choose files
@@ -401,32 +453,43 @@ export function MarkdownImportDialog() {
             <Button onClick={handlePickFolder} size="sm" variant="outline">
                 Choose folder
             </Button>
-            {fileSelection.entries.length > 0 ? (
+            {count > 0 && (
                 <p className="text-muted-foreground text-sm">
-                    {fileSelection.entries.length} Markdown file
-                    {fileSelection.entries.length === 1 ? "" : "s"} ready
-                    {fileSelection.skippedFiles.length > 0
-                        ? ` · ${fileSelection.skippedFiles.length} skipped`
+                    {count} Markdown {pluralize(count, "file")} ready
+                    {selection.skippedFiles.length > 0
+                        ? ` · ${selection.skippedFiles.length} skipped`
                         : ""}
                 </p>
-            ) : null}
-            {errorMessage ? (
-                <ErrorMessage className="pt-2">{errorMessage}</ErrorMessage>
-            ) : null}
+            )}
+            <ErrorMessage className="pt-2">{error}</ErrorMessage>
         </div>
     );
+}
 
-    const renderImportingStep = (
-        <div className="flex items-center justify-center gap-2 py-6">
-            <Loader2 className="size-5 animate-spin" />
+interface MarkdownImportProgressProps {
+    count: number;
+}
+
+function MarkdownImportProgress({ count }: MarkdownImportProgressProps) {
+    return (
+        <div
+            className="flex items-center justify-center gap-2 py-6"
+            role="status"
+        >
+            <Loader2 aria-hidden className="size-5 animate-spin" />
             <span className="text-muted-foreground text-sm">
-                Importing {fileSelection.entries.length} file
-                {fileSelection.entries.length === 1 ? "" : "s"}…
+                Importing {count} {pluralize(count, "file")}…
             </span>
         </div>
     );
+}
 
-    const renderDoneStep = result ? (
+interface MarkdownImportReportProps {
+    result: MarkdownImportResult;
+}
+
+function MarkdownImportReport({ result }: MarkdownImportReportProps) {
+    return (
         <div className="flex flex-col gap-2 py-2 text-sm">
             <p>
                 <strong>{result.createdCount}</strong> created
@@ -454,85 +517,53 @@ export function MarkdownImportDialog() {
                 );
             })}
             {result.skipped.length > 0 && (
-                <details className="mt-1">
-                    <summary className="text-muted-foreground cursor-pointer text-xs">
-                        {result.skipped.length}{" "}
-                        {pluralize(result.skipped.length, "file")} left out
-                    </summary>
-                    <ul className="text-muted-foreground mt-1 max-h-32 list-none space-y-1 overflow-y-auto text-xs">
-                        {result.skipped.map((skippedFile) => (
-                            <li
-                                className="list-none"
-                                key={`${skippedFile.relativePath}-${skippedFile.message}`}
-                            >
-                                <code>{skippedFile.relativePath}</code>:{" "}
-                                {skippedFile.message}
-                            </li>
-                        ))}
-                    </ul>
-                </details>
+                <MarkdownImportFileDetails files={result.skipped}>
+                    {result.skipped.length}{" "}
+                    {pluralize(result.skipped.length, "file")} left out
+                </MarkdownImportFileDetails>
             )}
             {result.errors.length > 0 && (
-                <details className="mt-1">
-                    <summary className="text-destructive cursor-pointer text-xs">
-                        {result.errors.length}{" "}
-                        {pluralize(result.errors.length, "error")}
-                    </summary>
-                    <ul className="text-muted-foreground mt-1 max-h-32 list-none space-y-1 overflow-y-auto text-xs">
-                        {result.errors.map((error) => (
-                            <li
-                                className="list-none"
-                                key={`${error.relativePath}-${error.message}`}
-                            >
-                                <code>{error.relativePath}</code>:{" "}
-                                {error.message}
-                            </li>
-                        ))}
-                    </ul>
-                </details>
+                <MarkdownImportFileDetails files={result.errors} isError>
+                    {result.errors.length}{" "}
+                    {pluralize(result.errors.length, "error")}
+                </MarkdownImportFileDetails>
             )}
         </div>
-    ) : null;
+    );
+}
 
-    const renderFooter = () => {
-        if (step === "done") {
-            return (
-                <DialogClose render={<Button size="sm" />}>Close</DialogClose>
-            );
-        }
+interface MarkdownImportFileDetailsProps {
+    children: React.ReactNode;
+    files: { message: string; relativePath: string }[];
+    isError?: boolean;
+}
 
-        if (step === "importing") {
-            return null;
-        }
-
-        if (fileSelection.entries.length === 0) {
-            return null;
-        }
-
-        return (
-            <Button onClick={handleImport} size="sm">
-                Import {fileSelection.entries.length} file
-                {fileSelection.entries.length === 1 ? "" : "s"}
-            </Button>
-        );
-    };
-
+function MarkdownImportFileDetails({
+    children,
+    files,
+    isError,
+}: MarkdownImportFileDetailsProps) {
     return (
-        <Dialog onOpenChange={handleOpenChange} open={isOpen}>
-            <DialogPopup>
-                <DialogHeader>
-                    <DialogTitle>{STEP_TITLES[step]}</DialogTitle>
-                    <DialogDescription>
-                        {STEP_DESCRIPTIONS[step]}
-                    </DialogDescription>
-                </DialogHeader>
-                <DialogPanel>
-                    {step === "choose" && renderChooseStep}
-                    {step === "importing" && renderImportingStep}
-                    {step === "done" && renderDoneStep}
-                </DialogPanel>
-                <DialogFooter>{renderFooter()}</DialogFooter>
-            </DialogPopup>
-        </Dialog>
+        <details className="mt-1">
+            <summary
+                className={
+                    isError
+                        ? "text-destructive cursor-pointer text-xs"
+                        : "text-muted-foreground cursor-pointer text-xs"
+                }
+            >
+                {children}
+            </summary>
+            <ul className="text-muted-foreground mt-1 max-h-32 list-none space-y-1 overflow-y-auto text-xs">
+                {files.map((file) => (
+                    <li
+                        className="list-none"
+                        key={`${file.relativePath}-${file.message}`}
+                    >
+                        <code>{file.relativePath}</code>: {file.message}
+                    </li>
+                ))}
+            </ul>
+        </details>
     );
 }

@@ -36,6 +36,16 @@ const { useStore: useRssManageStore, actions: rssManageStoreActions } =
         isOpen: false,
     });
 
+const RssFeedItemContext = React.createContext<FeedViewModel | null>(null);
+
+function useRssFeedItemContext(): FeedViewModel {
+    const feed = React.use(RssFeedItemContext);
+    if (!feed) {
+        throw new Error("RSS feed item parts must be used within RssFeedItem.");
+    }
+    return feed;
+}
+
 export function openRssManageDialog() {
     rssManageStoreActions.setIsOpen(true);
 }
@@ -118,11 +128,7 @@ export function RssManageDialog() {
                 </DialogHeader>
                 <DialogPanel className="space-y-2">
                     <RssAddFeedForm onFeedAdded={refreshFeeds} />
-                    {removeError ? (
-                        <ErrorMessage className="pt-2">
-                            {removeError}
-                        </ErrorMessage>
-                    ) : null}
+                    <ErrorMessage className="pt-2">{removeError}</ErrorMessage>
                     <RssFeedList
                         error={error}
                         feeds={feeds}
@@ -130,12 +136,13 @@ export function RssManageDialog() {
                         onRetry={refreshFeeds}
                     >
                         {(feed) => (
-                            <RssFeedItem
-                                feed={feed}
-                                isRemoving={removingFeedIds.has(feed.id)}
-                                key={feed.id}
-                                onRemove={handleRemove}
-                            />
+                            <RssFeedItem feed={feed} key={feed.id}>
+                                <RssFeedItemValue />
+                                <RssFeedItemControls
+                                    isRemoving={removingFeedIds.has(feed.id)}
+                                    onRemove={handleRemove}
+                                />
+                            </RssFeedItem>
                         )}
                     </RssFeedList>
                 </DialogPanel>
@@ -216,44 +223,64 @@ function RssFeedListEmpty() {
 }
 
 interface RssFeedItemProps {
+    children: React.ReactNode;
     feed: FeedViewModel;
+}
+
+function RssFeedItem({ children, feed }: RssFeedItemProps) {
+    return (
+        <RssFeedItemContext value={feed}>
+            <div className="bg-muted flex items-center gap-3 rounded-lg p-3 text-sm">
+                <Rss
+                    aria-hidden
+                    className="text-muted-foreground size-4 shrink-0"
+                    focusable="false"
+                />
+                {children}
+            </div>
+        </RssFeedItemContext>
+    );
+}
+
+function RssFeedItemValue() {
+    const feed = useRssFeedItemContext();
+
+    return (
+        <div className="min-w-0 flex-1">
+            <p className="truncate font-medium">{feed.title ?? feed.feedUrl}</p>
+            {feed.title ? (
+                <p className="text-muted-foreground truncate">{feed.feedUrl}</p>
+            ) : null}
+            {feed.lastError ? (
+                <p className="text-destructive text-xs">{feed.lastError}</p>
+            ) : null}
+        </div>
+    );
+}
+
+interface RssFeedItemControlsProps {
     isRemoving: boolean;
     onRemove: (feedId: string) => void;
 }
 
-function RssFeedItem({ feed, isRemoving, onRemove }: RssFeedItemProps) {
+function RssFeedItemControls({
+    isRemoving,
+    onRemove,
+}: RssFeedItemControlsProps) {
+    const feed = useRssFeedItemContext();
+
     const handleRemove = useStableCallback(() => onRemove(feed.id));
 
     return (
-        <div className="bg-muted flex items-center gap-3 rounded-lg p-3 text-sm">
-            <Rss
-                aria-hidden
-                className="text-muted-foreground size-4 shrink-0"
-                focusable="false"
-            />
-            <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">
-                    {feed.title ?? feed.feedUrl}
-                </p>
-                {feed.title ? (
-                    <p className="text-muted-foreground truncate">
-                        {feed.feedUrl}
-                    </p>
-                ) : null}
-                {feed.lastError ? (
-                    <p className="text-destructive text-xs">{feed.lastError}</p>
-                ) : null}
-            </div>
-            <Button
-                aria-label={`Remove ${feed.title ?? feed.feedUrl}`}
-                isLoading={isRemoving}
-                onClick={handleRemove}
-                size="icon"
-                variant="ghost"
-            >
-                <Trash2 aria-hidden className="size-4" focusable="false" />
-            </Button>
-        </div>
+        <Button
+            aria-label={`Remove ${feed.title ?? feed.feedUrl}`}
+            isLoading={isRemoving}
+            onClick={handleRemove}
+            size="icon"
+            variant="ghost"
+        >
+            <Trash2 aria-hidden className="size-4" focusable="false" />
+        </Button>
     );
 }
 
@@ -312,11 +339,9 @@ function RssAddFeedForm({ onFeedAdded }: RssAddFeedFormProps) {
                     Add feed
                 </Button>
             </div>
-            {error ? (
-                <ErrorMessage className="pt-2" id="add-feed-error">
-                    {error}
-                </ErrorMessage>
-            ) : null}
+            <ErrorMessage className="pt-2" id="add-feed-error">
+                {error}
+            </ErrorMessage>
         </form>
     );
 }
