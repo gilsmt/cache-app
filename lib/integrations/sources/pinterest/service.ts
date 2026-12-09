@@ -17,20 +17,20 @@ export async function importPinterestBoards(args: {
     importedCount: number;
     skippedCount: number;
     smartCollectionItemIds: string[];
+    truncated: boolean;
 }> {
     const { accessToken, userId } = args;
     const span = log.time("import-boards", { userId });
 
     try {
-        const boards = await listPinterestBoards(accessToken);
+        const { boards, truncated: boardsTruncated } =
+            await listPinterestBoards(accessToken);
 
         const results = await mapConcurrent(
             boards,
             async (board) => {
                 try {
-                    return {
-                        pins: await listPinterestBoardPins(accessToken, board),
-                    };
+                    return await listPinterestBoardPins(accessToken, board);
                 } catch (error) {
                     log.error("Failed to fetch pins for board", {
                         boardId: board.id,
@@ -43,21 +43,34 @@ export async function importPinterestBoards(args: {
             4
         );
 
-        const errors = results.flatMap(({ boardId }) =>
-            boardId === undefined ? [] : [{ boardId }]
+        const errors = results.flatMap((board) =>
+            "boardId" in board ? [{ boardId: board.boardId }] : []
         );
         const [firstBoard] = results;
-        if (firstBoard && errors.length === results.length) {
+        if (
+            firstBoard &&
+            "error" in firstBoard &&
+            errors.length === results.length
+        ) {
             const accessFailure = results.find(
-                ({ error }) =>
-                    IntegrationApiError.isInstance(error) &&
-                    (error.data.status === 401 || error.data.status === 403)
+                (board) =>
+                    "error" in board &&
+                    IntegrationApiError.isInstance(board.error) &&
+                    (board.error.data.status === 401 ||
+                        board.error.data.status === 403)
             );
-            throw (accessFailure ?? firstBoard).error;
+            throw accessFailure && "error" in accessFailure
+                ? accessFailure.error
+                : firstBoard.error;
         }
 
+        const truncated =
+            boardsTruncated ||
+            results.some((board) => "truncated" in board && board.truncated);
         const result = await importArtifactLinks({
-            items: results.flatMap(({ pins }) => pins ?? []),
+            items: results.flatMap((board) =>
+                "pins" in board ? board.pins : []
+            ),
             userId,
         });
 
@@ -73,6 +86,7 @@ export async function importPinterestBoards(args: {
             importedCount: result.importedCount,
             skippedCount: result.skippedCount,
             smartCollectionItemIds: result.createdItemIds,
+            truncated,
         };
     } catch (error) {
         log.error("Failed to import Pinterest pins", {

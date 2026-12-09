@@ -122,9 +122,10 @@ async function listPinterestCollection(
     path: string,
     accessToken: string,
     maxPages: number
-): Promise<unknown[]> {
+): Promise<{ items: unknown[]; truncated: boolean }> {
     const items: unknown[] = [];
     let bookmark: string | null = null;
+    const seenBookmarks = new Set<string>();
 
     for (let page = 0; page < maxPages; page += 1) {
         const searchParams = new URLSearchParams({
@@ -142,12 +143,16 @@ async function listPinterestCollection(
         items.push(...payload.items);
 
         bookmark = payload.bookmark;
-        if (!bookmark || payload.items.length === 0) {
-            break;
+        if (!bookmark) {
+            return { items, truncated: false };
         }
+        if (seenBookmarks.has(bookmark)) {
+            return { items, truncated: true };
+        }
+        seenBookmarks.add(bookmark);
     }
 
-    return items;
+    return { items, truncated: true };
 }
 
 function parseBoard(candidate: unknown): PinterestBoardSummary | null {
@@ -195,8 +200,8 @@ function parsePin(
 
 export async function listPinterestBoards(
     accessToken: string
-): Promise<PinterestBoardSummary[]> {
-    const rawBoards = await listPinterestCollection(
+): Promise<{ boards: PinterestBoardSummary[]; truncated: boolean }> {
+    const { items: rawBoards, truncated } = await listPinterestCollection(
         "/boards",
         accessToken,
         MAX_BOARD_PAGES
@@ -209,18 +214,19 @@ export async function listPinterestBoards(
         }
     }
 
-    return boards.sort((a, b) => {
+    boards.sort((a, b) => {
         const left = a.updatedAt?.getTime() ?? 0;
         const right = b.updatedAt?.getTime() ?? 0;
         return right - left;
     });
+    return { boards, truncated };
 }
 
 export async function listPinterestBoardPins(
     accessToken: string,
     board: PinterestBoardSummary
-): Promise<PinterestImportablePin[]> {
-    const rawPins = await listPinterestCollection(
+): Promise<{ pins: PinterestImportablePin[]; truncated: boolean }> {
+    const { items: rawPins, truncated } = await listPinterestCollection(
         `/boards/${encodeURIComponent(board.id)}/pins`,
         accessToken,
         MAX_PIN_PAGES_PER_BOARD
@@ -232,5 +238,5 @@ export async function listPinterestBoardPins(
             pins.push(pin);
         }
     }
-    return pins;
+    return { pins, truncated };
 }
