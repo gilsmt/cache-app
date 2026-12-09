@@ -51,11 +51,11 @@ When a function has several validation branches or supporting details, make the 
 
 Inline single-use values when the expression is obvious in place. Keep a name when it encodes units, domain meaning, or a non-obvious intermediate — even if used once.
 
-Great names capture what a thing actually is or does. Append qualifiers to names. Units, bounds, and modifiers come at the end. This groups related variables together and makes scanning easier. The adequate variables should also follow a regular prefix convention, such as `is`, `has`, `can`, `should`, `allow`...
+Great names capture what a thing actually is or does. Append qualifiers to names. Units, bounds, and modifiers come at the end. This groups related variables together and makes scanning easier. The adequate variables should also follow a regular prefix convention, such as `is`, `has`, `can`, `should`, `allow`... Use the same vocabulary for same domain methods.
 
 Constants are module-level and UPPER_SNAKE_CASE: Physics constants, selectors, and thresholds are declared at the top of the file, never inside the component.
 
-Before adding a new utility, check if a similar one exists in the `lib/common` directory or nearby module scope as utils. Keep the utility at the smallest scope that uses it: file-private, then `lib/{module}/utils.ts` for domain logic. Promote to `lib/common` only when two or more unrelated modules share the same reason to change under a domain-free name with no domain imports.
+Before adding a new utility, check if a similar one exists in the `lib/common` directory or nearby module scope as shared utils. Keep the utility at the smallest scope that uses it: file-private, then `lib/{module}/utils.ts` for domain logic. Promote to `lib/common` only when two or more unrelated modules share the same reason to change under a domain-free name with no domain imports.
 
 ## React
 
@@ -135,7 +135,7 @@ Logging module lives at `lib/common/logs/console/logger.ts`:
 `createLogger(module)` returns a scoped logger with `.debug/.info/.warn/.error` and a `.time()` helper for spans.
 
 Tagged error module lives at `lib/common/error.ts`:
-`TaggedError.create("SomeDomainError", z.object({...}))` creates a typed error class with a stable `name`. Construction assigns `data` without parsing it; use `isInstance` to validate an error's payload.
+`TaggedError.create("SomeDomainError", z.object({...}))` creates a typed error class with a stable `name`. Payload schemas must be plain data that parsing does not change (no defaults or transforms). Construction assigns `data` without parsing it; use `isInstance` to validate an error's payload of unknown origin.
 
 Use these in services and actions to propagate domain failures with structured metadata (e.g., `{ operation, message, ... }`).
 

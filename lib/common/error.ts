@@ -2,6 +2,14 @@
 import * as z from "zod";
 import { asRecord, isRecord } from "@/lib/common/object";
 
+type SameInputAndOutput<Data extends z.ZodType> = [z.input<Data>] extends [
+    z.output<Data>,
+]
+    ? [z.output<Data>] extends [z.input<Data>]
+        ? unknown
+        : never
+    : never;
+
 export abstract class TaggedError extends Error {
     abstract readonly data: unknown;
     abstract schema(): z.ZodType;
@@ -9,21 +17,21 @@ export abstract class TaggedError extends Error {
 
     static create<Name extends string, Data extends z.ZodType>(
         name: Name,
-        data: Data
+        data: Data & SameInputAndOutput<Data>
     ) {
         const schema = z.object({
             data,
             name: z.literal(name),
         });
-        type DataInput = z.input<Data>;
+        type DataOutput = z.output<Data>;
 
         const result = class extends TaggedError {
             static readonly Schema = schema;
             readonly #schema = schema;
-            readonly data: DataInput;
+            readonly data: DataOutput;
             override readonly name: Name = name;
 
-            constructor(payload: DataInput, options?: ErrorOptions) {
+            constructor(payload: DataOutput, options?: ErrorOptions) {
                 const _payload = asRecord(payload);
                 const message =
                     typeof _payload?.message === "string"
@@ -31,7 +39,6 @@ export abstract class TaggedError extends Error {
                         : name;
 
                 super(message, options);
-                this.name = name;
                 this.data = payload;
             }
 
