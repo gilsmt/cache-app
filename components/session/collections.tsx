@@ -3127,8 +3127,14 @@ function CollectionsListEmpty({
 }: React.ComponentProps<"div">) {
     const { collections, collectionSummaries } = useCollectionsContext();
     const { openCreateDialog } = useCollectionsListActionsContext();
-    const { setTextMatchQuery, setView, textMatchQuery, view } =
-        useCollectionsListStore();
+    const {
+        setSortField,
+        setTextMatchQuery,
+        setView,
+        sortField,
+        textMatchQuery,
+        view,
+    } = useCollectionsListStore();
 
     const collectionCount = collections.length;
     const hasActiveFilters = view !== "show-all" || textMatchQuery.length > 0;
@@ -3136,6 +3142,10 @@ function CollectionsListEmpty({
     const handleRequestCreate = useStableCallback(() => openCreateDialog());
 
     const handleClearFilters = useStableCallback(() => {
+        if (sortField === "text-match") {
+            setSortField("priority");
+        }
+
         setView("show-all");
         setTextMatchQuery("");
     });
@@ -4309,7 +4319,7 @@ function CollectionsListItemShareSubmenu() {
                     className="text-muted-foreground inline-block size-4"
                     focusable="false"
                 />
-                Share
+                <T>Share</T>
             </MenuSubTrigger>
             <MenuSubPopup>
                 {isShared ? (
@@ -4322,7 +4332,7 @@ function CollectionsListItemShareSubmenu() {
                             className="text-muted-foreground size-4"
                             focusable="false"
                         />
-                        Copy public link
+                        <T>Copy public link</T>
                     </MenuItem>
                 ) : (
                     <MenuItem
@@ -4335,7 +4345,7 @@ function CollectionsListItemShareSubmenu() {
                             className="text-muted-foreground size-4"
                             focusable="false"
                         />
-                        Create public link
+                        <T>Create public link</T>
                     </MenuItem>
                 )}
                 <MenuItem closeOnClick={false} disabled>
@@ -4344,7 +4354,7 @@ function CollectionsListItemShareSubmenu() {
                         className="text-muted-foreground size-4"
                         focusable="false"
                     />
-                    {isShared ? "Anyone with the link" : "Just me"}
+                    {isShared ? <T>Anyone with the link</T> : <T>Just me</T>}
                 </MenuItem>
                 {isShared ? (
                     <MenuItem
@@ -4358,7 +4368,7 @@ function CollectionsListItemShareSubmenu() {
                             className="size-4"
                             focusable="false"
                         />
-                        Stop sharing
+                        <T>Stop sharing</T>
                     </MenuItem>
                 ) : null}
             </MenuSubPopup>

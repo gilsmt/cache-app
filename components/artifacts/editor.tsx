@@ -958,7 +958,7 @@ function EditorExportControls() {
                 />
             ) : null}
             <Button
-                aria-label={gt("Copy note")}
+                aria-label={isCopied ? gt("Copied") : gt("Copy note")}
                 disabled={!hasPlainText}
                 onClick={handleCopyNote}
                 size="icon-sm"

@@ -3,7 +3,7 @@
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { parseDate } from "chrono-node";
-import { T, useLocale, Var } from "gt-next";
+import { T, useGT, useLocale, Var } from "gt-next";
 import type { LucideIcon } from "lucide-react";
 import { CalendarDays, ChevronRight, Clock, FolderOpen } from "lucide-react";
 import Image from "next/image";
@@ -310,6 +310,7 @@ export function AutomationComposerDialog({
     trigger,
 }: AutomationComposerDialogProps) {
     const router = useRouter();
+    const gt = useGT();
     const errorId = React.useId();
 
     const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
@@ -392,7 +393,7 @@ export function AutomationComposerDialog({
 
             if (!(formState.title.trim() && formState.prompt.trim())) {
                 updateFormState({
-                    errorMessage: "Title and instructions are required.",
+                    errorMessage: gt("Title and instructions are required."),
                 });
                 return;
             }
@@ -438,8 +439,9 @@ export function AutomationComposerDialog({
                 } catch (error) {
                     log.error("Automation submit action failed", error);
                     updateFormState({
-                        errorMessage:
-                            "We couldn't save this automation. Please try again.",
+                        errorMessage: gt(
+                            "We couldn't save this automation. Please try again."
+                        ),
                     });
                 } finally {
                     submissionPendingRef.current = false;

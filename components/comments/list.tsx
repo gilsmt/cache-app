@@ -175,7 +175,7 @@ function CommentsListItemDetails() {
             <p className="text-foreground truncate text-sm font-medium">
                 {title}
             </p>
-            {displayUrl ? (
+            {displayUrl && displayUrl !== title ? (
                 <p className="text-muted-foreground truncate text-xs">
                     {displayUrl}
                 </p>

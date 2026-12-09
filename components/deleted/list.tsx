@@ -59,7 +59,7 @@ function displayTitle(item: ArtifactWithCollections): string {
 
 function formatCountdownCopy(daysRemaining: number): React.ReactNode {
     if (daysRemaining <= 0) {
-        return <T>Deletes today</T>;
+        return <T>Deletes in less than a day</T>;
     }
     if (daysRemaining === 1) {
         return <T>Deletes in 1 day</T>;

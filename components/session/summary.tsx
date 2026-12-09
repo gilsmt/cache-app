@@ -52,16 +52,6 @@ const ACTIVITY_COLOR_SCALE = [
     "var(--primary)",
 ];
 
-const ACTIVITY_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-});
-
-const ACTIVITY_MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, {
-    month: "short",
-});
-
 const ACTIVITY_WINDOW_DAY_COUNT = 365;
 
 interface ActivityWindow {
@@ -473,6 +463,8 @@ interface SummaryActivityProps {
 
 function SummaryActivity({ activity }: SummaryActivityProps) {
     const gt = useGT();
+    const locale = useLocale();
+
     const {
         activity: windowedActivity,
         end,
@@ -493,6 +485,13 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
             </div>
         );
     }
+
+    const dateFormatter = new Intl.DateTimeFormat(locale, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
+    const monthFormatter = new Intl.DateTimeFormat(locale, { month: "short" });
 
     return (
         <div className="col-span-full grid w-full min-w-0 gap-2">
@@ -527,7 +526,7 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
                                         left: `${(label.column / totalWeeks) * 100}%`,
                                     }}
                                 >
-                                    {ACTIVITY_MONTH_FORMATTER.format(
+                                    {monthFormatter.format(
                                         new Date(2000, label.month, 1)
                                     )}
                                 </span>
@@ -544,7 +543,7 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
                     {({ cell }) => (
                         <>
                             {formatAddedCount(cell.count, gt)}{" "}
-                            {ACTIVITY_DATE_FORMATTER.format(cell.date)}
+                            {dateFormatter.format(cell.date)}
                         </>
                     )}
                 </HeatGraph.Tooltip>

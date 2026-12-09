@@ -1,7 +1,7 @@
 "use client";
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
-import { T } from "gt-next";
+import { T, useGT } from "gt-next";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,7 @@ async function signOutDeletedAccount() {
 export function AccountDeleteDialogTrigger(
     props: React.ComponentProps<typeof DialogTrigger>
 ) {
+    const gt = useGT();
     const router = useRouter();
     const [isOpen, setIsOpen] = React.useState(false);
     const [isPending, startTransition] = React.useTransition();
@@ -68,7 +69,7 @@ export function AccountDeleteDialogTrigger(
             } catch (error) {
                 log.error("deleteAccountAction failed", error);
                 setErrorMessage(
-                    "We couldn't delete your account. Please try again."
+                    gt("We couldn't delete your account. Please try again.")
                 );
             } finally {
                 deleteSubmissionPendingRef.current = false;
