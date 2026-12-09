@@ -258,7 +258,10 @@ export function SidebarProvider({
         }
 
         event.preventDefault();
-        toggleSidebar();
+
+        if (!event.repeat) {
+            toggleSidebar();
+        }
     });
 
     useHotkeys("mod+b", handleKeyDown, {
