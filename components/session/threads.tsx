@@ -2,7 +2,7 @@
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
-import { T, useGT, Var } from "gt-next";
+import { T, useGT, useLocale, Var } from "gt-next";
 import Link, { useLocalizeHref } from "gt-next/link";
 import {
     Archive,
@@ -59,6 +59,7 @@ import {
     PreviewCardTitle,
     PreviewCardTrigger,
 } from "@/components/ui/preview-card";
+import { Separator } from "@/components/ui/separator";
 import { SidebarItem, SidebarItemValue } from "@/components/ui/sidebar";
 import { Ticker } from "@/components/ui/ticker";
 import type { RelativeDateGroupId } from "@/lib/collections/groups";
@@ -95,7 +96,7 @@ const THREADS_LIST_GROUP_LABELS: Record<RelativeDateGroupId, React.ReactNode> =
 
 type ThreadListView = "show-all" | "exclude-archives";
 
-interface ThreadSection {
+interface ThreadGroup {
     groupId: RelativeDateGroupId;
     threads: ThreadListItem[];
 }
@@ -121,6 +122,20 @@ function useThreadsListContext(): ThreadsListContext {
     return context;
 }
 
+const ThreadsListItemContext = React.createContext<ThreadListItem | null>(null);
+
+function useThreadsListItemContext(): ThreadListItem {
+    const item = React.use(ThreadsListItemContext);
+
+    if (!item) {
+        throw new Error(
+            "ThreadsListItem compound components must be used within ThreadsListItem."
+        );
+    }
+
+    return item;
+}
+
 const { useStore: useThreadsListStore } = createStore({
     isOpen: storage(true, {
         storageKey: THREADS_OPEN_STORAGE_KEY,
@@ -139,53 +154,61 @@ function getVisibleThreads(
     view: ThreadListView,
     textMatchQuery: string
 ): ThreadListItem[] {
-    const visibleThreads =
-        view === "show-all"
-            ? threads
-            : threads.filter((thread) => !thread.isArchived);
     const normalizedQuery = textMatchQuery.trim().toLowerCase();
+    const includesArchives = view === "show-all";
 
     if (normalizedQuery.length === 0) {
-        return visibleThreads;
+        return includesArchives
+            ? threads
+            : threads.filter((thread) => !thread.isArchived);
     }
 
-    return visibleThreads
-        .map((thread) => ({
-            score: getTextMatchScore(
-                thread.title.trim().toLowerCase(),
-                normalizedQuery
-            ),
-            thread,
-        }))
-        .filter(({ score }) => score > 0)
-        .toSorted((left, right) => right.score - left.score)
-        .map(({ thread }) => thread);
+    const matches: { score: number; thread: ThreadListItem }[] = [];
+
+    for (const thread of threads) {
+        if (!includesArchives && thread.isArchived) {
+            continue;
+        }
+
+        const score = getTextMatchScore(
+            thread.title.trim().toLowerCase(),
+            normalizedQuery
+        );
+
+        if (score > 0) {
+            matches.push({ score, thread });
+        }
+    }
+
+    matches.sort((left, right) => right.score - left.score);
+
+    return matches.map(({ thread }) => thread);
 }
 
 function groupThreadsByUpdatedAt(
     threads: ThreadListItem[],
     now: Dayjs
-): ThreadSection[] {
-    const sections = RELATIVE_DATE_GROUP_IDS.map((groupId) => ({
+): ThreadGroup[] {
+    const groups = RELATIVE_DATE_GROUP_IDS.map((groupId) => ({
         groupId,
         threads: [] as ThreadListItem[],
     }));
-    const sectionByGroupId = new Map<RelativeDateGroupId, ThreadSection>(
-        sections.map((section) => [section.groupId, section])
+    const groupById = new Map<RelativeDateGroupId, ThreadGroup>(
+        groups.map((group) => [group.groupId, group])
     );
 
     for (const thread of threads) {
         const groupId = resolveRelativeDateGroupId(thread.updatedAt, now);
-        const section = sectionByGroupId.get(groupId);
-        if (section === undefined) {
+        const group = groupById.get(groupId);
+        if (group === undefined) {
             throw new Error(
                 `Thread grouping resolved "${groupId}", which is not a declared relative date group.`
             );
         }
-        section.threads.push(thread);
+        group.threads.push(thread);
     }
 
-    return sections.filter((section) => section.threads.length > 0);
+    return groups.filter((group) => group.threads.length > 0);
 }
 
 function useArchiveThread(threadId: string, isArchived: boolean) {
@@ -240,12 +263,6 @@ function useDeleteThread(threadId: string | null, onDeleted: () => void) {
         threadId: string;
     } | null>(null);
 
-    React.useEffect(() => {
-        setFailure((current) =>
-            current && current.threadId !== threadId ? null : current
-        );
-    }, [threadId]);
-
     const removeThread = useStableCallback(() => {
         if (!threadId) {
             return;
@@ -280,7 +297,12 @@ function useDeleteThread(threadId: string | null, onDeleted: () => void) {
     const errorMessage =
         failure && failure.threadId === threadId ? failure.message : null;
 
-    return { errorMessage, isPending, removeThread };
+    return {
+        clearFailure: () => setFailure(null),
+        errorMessage,
+        isPending,
+        removeThread,
+    };
 }
 
 function scheduleAutomationRunRefresh(delay: number, refresh: () => void) {
@@ -393,8 +415,8 @@ export function Threads({ nextScheduledRunInMs, threads }: ThreadsProps) {
                     <ThreadsListTrigger>
                         <T>Recents</T>
                     </ThreadsListTrigger>
-                    <ThreadsListFilterMenu />
                     <ThreadsListSearch />
+                    <ThreadsListFilterMenu />
                 </div>
                 <ThreadsListPanel>
                     <ThreadsListEmpty />
@@ -414,7 +436,15 @@ export function Threads({ nextScheduledRunInMs, threads }: ThreadsProps) {
                                             ? `run:${item.automationRunId}`
                                             : item.id
                                     }
-                                />
+                                >
+                                    <ThreadsListItemTrigger>
+                                        <ThreadsListItemIcon />
+                                        <ThreadsListItemValue>
+                                            {item.title}
+                                        </ThreadsListItemValue>
+                                    </ThreadsListItemTrigger>
+                                    <ThreadsListItemControls />
+                                </ThreadsListItem>
                             )
                         }
                     </ThreadsListContent>
@@ -629,72 +659,112 @@ interface ThreadsListContentProps {
 
 function ThreadsListContent({ children }: ThreadsListContentProps) {
     const { visibleThreads } = useThreadsListContext();
+    const groupLabelId = React.useId();
 
-    const now = dayjs();
-    const activeThreads = visibleThreads.filter((thread) => !thread.isArchived);
-    const archivedThreads = visibleThreads.filter(
-        (thread) => thread.isArchived
-    );
-    const groups = groupThreadsByUpdatedAt(activeThreads, now);
+    const activeThreads: ThreadListItem[] = [];
+    const archivedThreads: ThreadListItem[] = [];
+
+    for (const thread of visibleThreads) {
+        (thread.isArchived ? archivedThreads : activeThreads).push(thread);
+    }
+
+    const groups = groupThreadsByUpdatedAt(activeThreads, dayjs());
 
     return (
         <>
-            {groups.map((group) => (
-                <ThreadsListGroup
-                    key={group.groupId}
-                    label={THREADS_LIST_GROUP_LABELS[group.groupId]}
-                    threads={group.threads}
-                >
-                    {children}
-                </ThreadsListGroup>
-            ))}
+            {groups.map((group) => {
+                const labelId = `${groupLabelId}-${group.groupId}`;
+
+                return (
+                    <ThreadsListGroup
+                        aria-labelledby={labelId}
+                        key={group.groupId}
+                    >
+                        <ThreadsListGroupLabel
+                            count={group.threads.length}
+                            labelId={labelId}
+                        >
+                            {THREADS_LIST_GROUP_LABELS[group.groupId]}
+                        </ThreadsListGroupLabel>
+                        <div className="relative flex w-full min-w-0 flex-col gap-1 ps-1.25">
+                            {group.threads.map(children)}
+                        </div>
+                    </ThreadsListGroup>
+                );
+            })}
             {archivedThreads.length > 0 ? (
-                <ThreadsListGroup
-                    collapsible
-                    label={<T>Archived</T>}
-                    threads={archivedThreads}
-                >
-                    {children}
+                <ThreadsListGroup aria-labelledby={`${groupLabelId}-archived`}>
+                    <ThreadsListGroupLabel
+                        count={archivedThreads.length}
+                        labelId={`${groupLabelId}-archived`}
+                    >
+                        <T>Archived</T>
+                    </ThreadsListGroupLabel>
+                    <CollapsibleListVertical className="ps-1.25" maxVisible={5}>
+                        {archivedThreads.map(children)}
+                    </CollapsibleListVertical>
                 </ThreadsListGroup>
             ) : null}
         </>
     );
 }
 
-interface ThreadsListGroupProps {
-    children: (item: ThreadListItem, index: number) => React.ReactNode;
-    collapsible?: boolean;
-    label: React.ReactNode;
-    threads: ThreadListItem[];
+function ThreadsListGroup({
+    className,
+    ...props
+}: React.ComponentProps<"section">) {
+    return (
+        <section
+            {...props}
+            className={cn("group/group-header flex flex-col", className)}
+        />
+    );
 }
 
-function ThreadsListGroup({
+interface ThreadsListGroupLabelProps extends React.ComponentProps<"div"> {
+    count: number;
+    labelId: string;
+}
+
+function ThreadsListGroupLabel({
     children,
-    collapsible = false,
-    label,
-    threads,
-}: ThreadsListGroupProps) {
+    className,
+    count,
+    labelId,
+    ...props
+}: ThreadsListGroupLabelProps) {
+    const locale = useLocale();
+
     return (
-        <div className="flex flex-col">
-            <div className="bg-background sticky -top-9 flex items-center justify-between p-2.5">
-                <span className="text-muted-foreground min-w-0 truncate text-[11px]">
-                    {label}
-                </span>
-            </div>
-            {collapsible ? (
-                <CollapsibleListVertical className="pl-1.25" maxVisible={5}>
-                    {threads.map(children)}
-                </CollapsibleListVertical>
-            ) : (
-                <div className="relative flex w-full min-w-0 flex-col gap-1 pl-1.25">
-                    {threads.map(children)}
-                </div>
+        <div
+            {...props}
+            className={cn(
+                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5",
+                className
             )}
+        >
+            <span
+                className="text-muted-foreground min-w-0 truncate text-xs"
+                id={labelId}
+            >
+                {children}
+            </span>
+            <Separator
+                aria-hidden
+                className="flex-1 opacity-0 group-focus-within/group-header:opacity-100 group-hover/group-header:opacity-100 pointer-coarse:opacity-100"
+                role="none"
+            />
+            <span className="text-muted-foreground shrink-0 text-xs tabular-nums opacity-0 group-focus-within/group-header:opacity-100 group-hover/group-header:opacity-100 pointer-coarse:opacity-100">
+                {count.toLocaleString(locale)}
+            </span>
         </div>
     );
 }
 
-function ThreadsListEmpty() {
+function ThreadsListEmpty({
+    className,
+    ...props
+}: React.ComponentProps<"div">) {
     const { onClearSearch, threads, textMatchQuery, visibleThreads } =
         useThreadsListContext();
     const { setView } = useThreadsListStore();
@@ -706,7 +776,13 @@ function ThreadsListEmpty() {
     }
 
     return (
-        <div className="border-border/30 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed px-4 py-6 text-center">
+        <div
+            {...props}
+            className={cn(
+                "border-border/30 flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-7 text-center",
+                className
+            )}
+        >
             {threads.length > 0 ? (
                 <>
                     <p className="text-muted-foreground text-xs leading-tight font-medium">
@@ -737,10 +813,10 @@ function ThreadsListEmpty() {
             ) : (
                 <>
                     <p className="text-muted-foreground truncate text-xs leading-tight font-medium">
-                        <T>No chats yet.</T>
+                        <T>No chats... Yet.</T>
                     </p>
                     <p className="text-muted-foreground/70 truncate text-[11px] leading-tight">
-                        <T>Recent sessions will appear here.</T>
+                        <T>Recent sessions will show up here.</T>
                     </p>
                 </>
             )}
@@ -765,38 +841,18 @@ function ThreadsListLiveRun({ status, title }: ThreadsListLiveRunProps) {
     );
 }
 
-interface ThreadsListItemProps {
+interface ThreadsListItemProps extends React.ComponentProps<"div"> {
     item: ThreadListItem;
 }
 
-function ThreadsListItem({ item }: ThreadsListItemProps) {
-    const { errorMessage, isPending, setArchived } = useArchiveThread(
-        item.id,
-        !item.isArchived
-    );
-    const { setPendingDeleteThreadId } = useThreadsListStore();
-
-    const requestDelete = useStableCallback(() =>
-        setPendingDeleteThreadId(item.id)
-    );
-
+function ThreadsListItem({ className, item, ...props }: ThreadsListItemProps) {
     return (
-        <div className="group/thread-item relative">
-            <ThreadsListItemTrigger item={item}>
-                <ThreadsListItemIcon />
-                <ThreadsListItemValue>{item.title}</ThreadsListItemValue>
-            </ThreadsListItemTrigger>
-            <ThreadsListItemControls
-                isArchived={item.isArchived}
-                isPending={isPending}
-                onArchiveToggle={setArchived}
-                onDelete={requestDelete}
-                updatedAt={item.updatedAt}
+        <ThreadsListItemContext value={item}>
+            <div
+                {...props}
+                className={cn("group/thread-item relative", className)}
             />
-            <ErrorMessage className="px-2 py-1 text-[11px]">
-                {errorMessage}
-            </ErrorMessage>
-        </div>
+        </ThreadsListItemContext>
     );
 }
 
@@ -808,98 +864,102 @@ function ThreadsListItemIcon() {
     );
 }
 
-interface ThreadsListItemControlsProps {
-    isArchived: boolean;
-    isPending: boolean;
-    onArchiveToggle: () => void;
-    onDelete: () => void;
-    updatedAt: Date;
-}
-
 function ThreadsListItemControls({
-    isArchived,
-    isPending,
-    onArchiveToggle,
-    onDelete,
-    updatedAt,
-}: ThreadsListItemControlsProps) {
+    className,
+    ...props
+}: React.ComponentProps<"div">) {
     const gt = useGT();
+    const { id, isArchived, updatedAt } = useThreadsListItemContext();
+    const { errorMessage, isPending, setArchived } = useArchiveThread(
+        id,
+        !isArchived
+    );
+    const { setPendingDeleteThreadId } = useThreadsListStore();
+
+    const requestDelete = useStableCallback(() => setPendingDeleteThreadId(id));
 
     const label = isArchived ? gt("Unarchive chat") : gt("Archive chat");
     const deleteLabel = gt("Delete chat");
 
     return (
-        <div className="absolute top-1/2 right-1 flex h-9 -translate-y-1/2 items-center justify-end">
-            <time
+        <>
+            <div
+                {...props}
                 className={cn(
-                    "text-muted-foreground/80 pointer-events-none min-w-5 shrink-0 text-[11px] text-nowrap tabular-nums pointer-fine:group-focus-within/thread-item:opacity-0 pointer-fine:group-hover/thread-item:opacity-0",
-                    isPending && "opacity-0",
-                    isArchived && "pointer-coarse:hidden"
+                    "absolute top-1/2 right-1 flex h-9 -translate-y-1/2 items-center justify-end",
+                    className
                 )}
-                data-sidebar-collapsible=""
-                dateTime={updatedAt.toISOString()}
-                title={dayjs(updatedAt).format("MMM DD, YYYY, h:mm A")}
             >
-                {dayjs(updatedAt).fromNow(true)}&nbsp;
-            </time>
-            <div className="absolute inline-flex items-center gap-px">
-                <Button
-                    aria-label={label}
+                <time
                     className={cn(
-                        "relative size-6 shrink-0 group-focus-within/thread-item:pointer-events-auto group-focus-within/thread-item:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/thread-item:pointer-events-auto pointer-fine:group-hover/thread-item:opacity-100",
-                        isPending &&
-                            "pointer-fine:pointer-events-auto pointer-fine:opacity-100"
+                        "text-muted-foreground/80 pointer-events-none min-w-5 shrink-0 text-[11px] text-nowrap tabular-nums pointer-fine:group-focus-within/thread-item:opacity-0 pointer-fine:group-hover/thread-item:opacity-0",
+                        isPending && "opacity-0",
+                        isArchived && "pointer-coarse:hidden"
                     )}
-                    isLoading={isPending}
-                    onClick={onArchiveToggle}
-                    size="icon-xs"
-                    title={label}
-                    variant="ghost"
+                    data-sidebar-collapsible=""
+                    dateTime={updatedAt.toISOString()}
+                    title={dayjs(updatedAt).format("MMM DD, YYYY, h:mm A")}
                 >
-                    {isArchived ? (
-                        <ArchiveRestore
-                            aria-hidden
-                            className="size-3.5"
-                            focusable="false"
-                        />
-                    ) : (
-                        <Archive
-                            aria-hidden
-                            className="size-3.5"
-                            focusable="false"
-                        />
-                    )}
-                </Button>
-                {isArchived ? (
+                    {dayjs(updatedAt).fromNow(true)}&nbsp;
+                </time>
+                <div className="absolute inline-flex items-center gap-px">
                     <Button
-                        aria-label={deleteLabel}
-                        className="relative size-6 shrink-0 group-focus-within/thread-item:pointer-events-auto group-focus-within/thread-item:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/thread-item:pointer-events-auto pointer-fine:group-hover/thread-item:opacity-100"
-                        onClick={onDelete}
+                        aria-label={label}
+                        className={cn(
+                            "relative size-6 shrink-0 group-focus-within/thread-item:pointer-events-auto group-focus-within/thread-item:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/thread-item:pointer-events-auto pointer-fine:group-hover/thread-item:opacity-100",
+                            isPending &&
+                                "pointer-fine:pointer-events-auto pointer-fine:opacity-100"
+                        )}
+                        isLoading={isPending}
+                        onClick={setArchived}
                         size="icon-xs"
-                        title={deleteLabel}
+                        title={label}
                         variant="ghost"
                     >
-                        <Trash2
-                            aria-hidden
-                            className="size-3.5"
-                            focusable="false"
-                        />
+                        {isArchived ? (
+                            <ArchiveRestore
+                                aria-hidden
+                                className="size-3.5"
+                                focusable="false"
+                            />
+                        ) : (
+                            <Archive
+                                aria-hidden
+                                className="size-3.5"
+                                focusable="false"
+                            />
+                        )}
                     </Button>
-                ) : null}
+                    {isArchived ? (
+                        <Button
+                            aria-label={deleteLabel}
+                            className="relative size-6 shrink-0 group-focus-within/thread-item:pointer-events-auto group-focus-within/thread-item:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/thread-item:pointer-events-auto pointer-fine:group-hover/thread-item:opacity-100"
+                            onClick={requestDelete}
+                            size="icon-xs"
+                            title={deleteLabel}
+                            variant="ghost"
+                        >
+                            <Trash2
+                                aria-hidden
+                                className="size-3.5"
+                                focusable="false"
+                            />
+                        </Button>
+                    ) : null}
+                </div>
             </div>
-        </div>
+            <ErrorMessage className="px-2 py-1 text-[11px]">
+                {errorMessage}
+            </ErrorMessage>
+        </>
     );
 }
 
-interface ThreadsListItemTriggerProps
-    extends Omit<React.ComponentProps<typeof PreviewCardTrigger>, "render"> {
-    item: ThreadListItem;
-}
-
 function ThreadsListItemTrigger({
-    item,
+    render,
     ...props
-}: ThreadsListItemTriggerProps) {
+}: React.ComponentProps<typeof PreviewCardTrigger>) {
+    const item = useThreadsListItemContext();
     const localizeHref = useLocalizeHref();
 
     const href = `/c/${item.id}`;
@@ -909,19 +969,21 @@ function ThreadsListItemTrigger({
             <PreviewCardTrigger
                 {...props}
                 render={
-                    <SidebarItem
-                        className={cn(
-                            "pr-15 pl-8.5 pointer-fine:pr-8",
-                            item.isArchived &&
-                                "pointer-fine:group-focus-within/thread-item:pr-13.5 pointer-fine:group-hover/thread-item:pr-13.5"
-                        )}
-                        render={
-                            <ActivePathname
-                                href={localizeHref(href)}
-                                render={<Link href={href} />}
-                            />
-                        }
-                    />
+                    render ?? (
+                        <SidebarItem
+                            className={cn(
+                                "pr-15 pl-8.5 pointer-fine:pr-8",
+                                item.isArchived &&
+                                    "pointer-fine:group-focus-within/thread-item:pr-13.5 pointer-fine:group-hover/thread-item:pr-13.5"
+                            )}
+                            render={
+                                <ActivePathname
+                                    href={localizeHref(href)}
+                                    render={<Link href={href} />}
+                                />
+                            }
+                        />
+                    )
                 }
             />
             <PreviewCardPopup
@@ -970,10 +1032,8 @@ function ThreadsListDeleteDialog() {
         setPendingDeleteThreadId(null);
     });
 
-    const { errorMessage, isPending, removeThread } = useDeleteThread(
-        pendingDeleteThreadId,
-        handleDeleted
-    );
+    const { clearFailure, errorMessage, isPending, removeThread } =
+        useDeleteThread(pendingDeleteThreadId, handleDeleted);
 
     const thread = threads.find((item) => item.id === pendingDeleteThreadId);
     const shouldOpen = thread !== undefined;
@@ -982,6 +1042,7 @@ function ThreadsListDeleteDialog() {
         if (isOpen || isPending) {
             return;
         }
+        clearFailure();
         setPendingDeleteThreadId(null);
     });
 

@@ -288,7 +288,7 @@ export function AutomationsList({
             {automations.length > 0 ? (
                 <AutomationsListGroup>
                     <AutomationsListGroupLabel>
-                        <T>Your automations</T>
+                        <T>My automations</T>
                     </AutomationsListGroupLabel>
                     <ul className="grid list-none grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                         {automations.map((automation) => (

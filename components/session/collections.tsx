@@ -8,7 +8,7 @@ import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { useValueAsRef } from "@base-ui/utils/useValueAsRef";
 import { cn } from "cn";
-import { T, useGT } from "gt-next";
+import { T, useGT, useLocale } from "gt-next";
 import {
     ArchiveIcon,
     ArchiveX,
@@ -2594,6 +2594,7 @@ function CollectionsListContent({
 }: CollectionsListChildrenProps<LibraryCollectionSummary>) {
     const { collectionSummaries } = useCollectionsContext();
     const { sortField } = useCollectionsListStore();
+    const groupLabelId = React.useId();
 
     const groups = groupCollectionsBySortField(
         collectionSummaries,
@@ -2609,18 +2610,25 @@ function CollectionsListContent({
         );
     }
 
-    return groups.map((group) => (
-        <CollectionsListGroup key={group.groupId}>
-            <CollectionsListGroupLabel count={group.collections.length}>
-                {isRelativeDateGroupId(group.groupId)
-                    ? COLLECTIONS_LIST_GROUP_LABELS[group.groupId]
-                    : group.groupId}
-            </CollectionsListGroupLabel>
-            <CollapsibleListVertical className="ml-1.25" maxVisible={10}>
-                {group.collections.map(children)}
-            </CollapsibleListVertical>
-        </CollectionsListGroup>
-    ));
+    return groups.map((group) => {
+        const labelId = `${groupLabelId}-${group.groupId}`;
+
+        return (
+            <CollectionsListGroup aria-labelledby={labelId} key={group.groupId}>
+                <CollectionsListGroupLabel
+                    count={group.collections.length}
+                    labelId={labelId}
+                >
+                    {isRelativeDateGroupId(group.groupId)
+                        ? COLLECTIONS_LIST_GROUP_LABELS[group.groupId]
+                        : group.groupId}
+                </CollectionsListGroupLabel>
+                <CollapsibleListVertical className="ms-1.25" maxVisible={10}>
+                    {group.collections.map(children)}
+                </CollapsibleListVertical>
+            </CollectionsListGroup>
+        );
+    });
 }
 
 function CollectionsListFavoritesContent({
@@ -2635,14 +2643,12 @@ function CollectionsListFavoritesContent({
     );
 }
 
-interface CollectionsListGroupProps extends React.ComponentProps<"div"> {}
-
 function CollectionsListGroup({
     className,
     ...props
-}: CollectionsListGroupProps) {
+}: React.ComponentProps<"section">) {
     return (
-        <div
+        <section
             {...props}
             className={cn("group/group-header flex flex-col", className)}
         />
@@ -2651,28 +2657,39 @@ function CollectionsListGroup({
 
 interface CollectionsListGroupLabelProps extends React.ComponentProps<"div"> {
     count: number;
+    labelId: string;
 }
 
 function CollectionsListGroupLabel({
     children,
     className,
     count,
+    labelId,
     ...props
 }: CollectionsListGroupLabelProps) {
+    const locale = useLocale();
+
     return (
         <div
             {...props}
             className={cn(
-                "bg-background sticky -top-9 flex items-center justify-between p-2.5",
+                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5",
                 className
             )}
         >
-            <span className="text-muted-foreground min-w-0 truncate text-[11px]">
+            <span
+                className="text-muted-foreground min-w-0 truncate text-xs"
+                id={labelId}
+            >
                 {children}
             </span>
-            <Separator className="flex-1" />
-            <span className="text-muted-foreground text-[11px] opacity-0 transition-opacity group-hover/group-header:opacity-100">
-                {count}
+            <Separator
+                aria-hidden
+                className="flex-1 opacity-0 group-focus-within/group-header:opacity-100 group-hover/group-header:opacity-100 pointer-coarse:opacity-100"
+                role="none"
+            />
+            <span className="text-muted-foreground shrink-0 text-xs tabular-nums opacity-0 group-focus-within/group-header:opacity-100 group-hover/group-header:opacity-100 pointer-coarse:opacity-100">
+                {count.toLocaleString(locale)}
             </span>
         </div>
     );
@@ -2762,7 +2779,7 @@ function CollectionsListSummaryTrigger({
                         {sectionTitle}
                     </span>
                 </PreviewCardTitle>
-                <Separator />
+                <Separator className="flex-1" />
                 {isOpen && items.length > 0 ? (
                     <DataList>
                         <DataListGroup className="pb-0">
@@ -3609,7 +3626,10 @@ function CollectionsListSuggestionsItem({
         onCreateFromSuggestion(collection);
     });
 
-    const contextValue = { handleClick, template: collection };
+    const contextValue: CollectionsListSuggestionsItemContext = {
+        handleClick,
+        template: collection,
+    };
 
     return (
         <CollectionsListSuggestionsItemContext value={contextValue}>
@@ -3750,7 +3770,11 @@ function CollectionsListItem({
 
     React.useEffect(() => releaseHoverClaim, [releaseHoverClaim]);
 
-    const contextValue = { collection, isSelected, source };
+    const contextValue: CollectionsListItemContext = {
+        collection,
+        isSelected,
+        source,
+    };
 
     return (
         <CollectionsListItemContext value={contextValue}>
@@ -4021,16 +4045,14 @@ function CollectionsListItemPriorityCombobox() {
                 <ComboboxEmpty>No matching priorities</ComboboxEmpty>
                 <ComboboxList>
                     <ComboboxCollection>
-                        {(priorityOption: PriorityOption) => (
+                        {(option: PriorityOption) => (
                             <ComboboxItem
-                                key={priorityOption.value}
+                                key={option.value}
                                 shouldShowIndicatorLast
-                                value={priorityOption.value}
+                                value={option.value}
                             >
-                                <CollectionsComboboxItem
-                                    icon={priorityOption.icon}
-                                >
-                                    {priorityOption.label}
+                                <CollectionsComboboxItem icon={option.icon}>
+                                    {option.label}
                                 </CollectionsComboboxItem>
                             </ComboboxItem>
                         )}

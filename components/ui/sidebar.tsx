@@ -267,12 +267,13 @@ export function SidebarProvider({
     });
 
     const state = isOpen ? "expanded" : "collapsed";
-    const contextValue = {
+
+    const contextValue: SidebarContext = {
         isOpen,
         setIsOpen,
         state,
         toggleSidebar,
-    } satisfies SidebarContext;
+    };
 
     return <SidebarContext value={contextValue}>{children}</SidebarContext>;
 }

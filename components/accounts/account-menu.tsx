@@ -140,7 +140,7 @@ export function AccountMenuHeader() {
                         <MenuSubPopup align="end">
                             <MenuGroup>
                                 <MenuGroupLabel>
-                                    <T>Your accounts</T>
+                                    <T>My accounts</T>
                                 </MenuGroupLabel>
                                 <AccountSwitcherSubMenuContent />
                             </MenuGroup>
@@ -617,20 +617,11 @@ function AccountActionsSubMenu(
             />
             <MenuSubPopup align="end">
                 <MenuGroup>
-                    <AccountActionsLinkItem href={`mailto:${SUPPORT_ADDRESS}`}>
-                        <T>Support</T>
-                    </AccountActionsLinkItem>
-                    <AccountActionsLinkItem href={CHANGELOG_URL}>
-                        <T>Changelog</T>
-                    </AccountActionsLinkItem>
                     <AccountActionsLinkItem href={DOCS_URL}>
-                        <T>Documentation</T>
+                        <T>Docs</T>
                     </AccountActionsLinkItem>
-                    <AccountActionsLinkItem href={STATUS_URL}>
-                        <T>Status Page</T>
-                    </AccountActionsLinkItem>
-                    <AccountActionsLinkItem href={GITHUB_URL}>
-                        <T>GitHub repository</T>
+                    <AccountActionsLinkItem href={`mailto:${SUPPORT_ADDRESS}`}>
+                        <T>Contact us…</T>
                     </AccountActionsLinkItem>
                     <ShortcutsDialogTrigger
                         nativeButton={false}
@@ -646,6 +637,15 @@ function AccountActionsSubMenu(
                             </MenuItem>
                         }
                     />
+                    <AccountActionsLinkItem href={CHANGELOG_URL}>
+                        <T>Changelog</T>
+                    </AccountActionsLinkItem>
+                    <AccountActionsLinkItem href={STATUS_URL}>
+                        <T>Status Page</T>
+                    </AccountActionsLinkItem>
+                    <AccountActionsLinkItem href={GITHUB_URL}>
+                        <T>GitHub repository</T>
+                    </AccountActionsLinkItem>
                     <MenuSeparator />
                     <AccountExportDialogTrigger
                         nativeButton={false}
