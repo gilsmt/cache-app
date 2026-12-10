@@ -17,8 +17,8 @@ import { Group } from "@/components/ui/group";
 import "@blossom-carousel/react/style.css";
 import { ProgressCircle } from "./progress-circle";
 
-function runAfter(delayMs: number, callback: () => void): () => void {
-    const timeoutId = setTimeout(callback, delayMs);
+function runAfter(delayMs: number, callbackFn: () => void): () => void {
+    const timeoutId = setTimeout(callbackFn, delayMs);
     return () => clearTimeout(timeoutId);
 }
 
