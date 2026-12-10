@@ -89,13 +89,14 @@ interface ComposerContext {
     allowAttachments: boolean;
     attachmentError: string | null;
     attachments: DraftAttachment[];
+    beforeSubmitRef: React.RefObject<(() => void) | null>;
     input: string;
     isBusy: boolean;
     isPreparingFiles: boolean;
     removeAttachment: (id: string) => void;
     setInput: (value: string) => void;
     stop: () => void;
-    submit: () => void;
+    submit: (value?: string) => boolean;
 }
 
 const ComposerContext = React.createContext<ComposerContext | null>(null);
@@ -212,6 +213,7 @@ export function Composer({
     );
     const [isPreparingFiles, setIsPreparingFiles] = React.useState(false);
     const isPreparingFilesRef = React.useRef(false);
+    const beforeSubmitRef = React.useRef<(() => void) | null>(null);
 
     const input = value ?? internalValue;
 
@@ -267,15 +269,16 @@ export function Composer({
         setAttachmentError(null);
     });
 
-    const submit = useStableCallback(() => {
-        const text = input.trim();
+    const submit = useStableCallback((draft = input) => {
+        const text = draft.trim();
         if (
             (!text && attachments.length === 0) ||
             isBusy ||
             isPreparingFilesRef.current
         ) {
-            return;
+            return false;
         }
+        beforeSubmitRef.current?.();
         onSubmit(
             text,
             attachments.map((attachment) => ({
@@ -288,6 +291,7 @@ export function Composer({
         setInput("");
         setAttachments([]);
         setAttachmentError(null);
+        return true;
     });
 
     const handleSubmit = useStableCallback(
@@ -297,11 +301,12 @@ export function Composer({
         }
     );
 
-    const contextValue = {
+    const contextValue: ComposerContext = {
         addAttachments,
         allowAttachments,
         attachmentError,
         attachments,
+        beforeSubmitRef,
         input,
         isBusy,
         isPreparingFiles,
@@ -444,33 +449,28 @@ export function ComposerSubmitButton() {
     const { attachments, input, isBusy, isPreparingFiles, stop } =
         useComposerContext();
 
-    return (
-        <div className="flex items-center justify-end px-2.5 pt-1">
-            {isBusy ? (
-                <Button
-                    aria-label={gt("Stop generating")}
-                    className="rounded-full"
-                    onClick={stop}
-                    size="icon-sm"
-                    type="button"
-                >
-                    <Square aria-hidden className="size-4 fill-current" />
-                </Button>
-            ) : (
-                <Button
-                    aria-label={gt("Send message")}
-                    className="rounded-full"
-                    disabled={
-                        isPreparingFiles ||
-                        (!input.trim() && attachments.length === 0)
-                    }
-                    size="icon-sm"
-                    type="submit"
-                >
-                    <ArrowUp aria-hidden className="size-4.5" />
-                </Button>
-            )}
-        </div>
+    return isBusy ? (
+        <Button
+            aria-label={gt("Stop generating")}
+            className="rounded-full"
+            onClick={stop}
+            size="icon-sm"
+            type="button"
+        >
+            <Square aria-hidden className="size-4 fill-current" />
+        </Button>
+    ) : (
+        <Button
+            aria-label={gt("Send message")}
+            className="rounded-full"
+            disabled={
+                isPreparingFiles || (!input.trim() && attachments.length === 0)
+            }
+            size="icon-sm"
+            type="submit"
+        >
+            <ArrowUp aria-hidden className="size-4.5" />
+        </Button>
     );
 }
 

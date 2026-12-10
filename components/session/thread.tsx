@@ -16,8 +16,10 @@ import {
     GitFork,
     Globe,
     MessageCircle,
+    Mic,
     RotateCcw,
     Search,
+    Square,
     TriangleAlert,
     Wrench,
 } from "lucide-react";
@@ -48,12 +50,14 @@ import { Badge } from "@/components/ui/badge";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { CollapsibleListHorizontal } from "@/components/ui/collapsible-list";
+import { ErrorMessage } from "@/components/ui/error-message";
 import { Textarea } from "@/components/ui/textarea";
 import { ToBottomButton } from "@/components/ui/to-bottom-button";
 import { getErrorMessage } from "@/lib/common/error";
 import { isSubmitKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { isHttpUrl, normalizeURL } from "@/lib/common/url";
+import { AI_INPUT_MAX_LENGTH } from "@/lib/session/ai/constants";
 import { THREAD_NEW_ROUTE_ID } from "@/lib/session/threads/constants";
 import {
     getMessageCreatedAt,
@@ -62,6 +66,9 @@ import {
 import type { ThreadSource } from "@/lib/session/threads/sources";
 
 const MESSAGE_RECENCY_MS = 60_000;
+const DICTATION_HOLD_MS = 550;
+const DICTATION_FINALIZE_TIMEOUT_MS = 8000;
+const WHITESPACE_AT_END_PATTERN = /\s$/u;
 
 const THREAD_TOOL_ICONS: Record<string, LucideIcon> = {
     getAutomationPayloadSummary: Search,
@@ -71,6 +78,36 @@ const THREAD_TOOL_ICONS: Record<string, LucideIcon> = {
     web_fetch: Globe,
     web_search: Globe,
 };
+
+interface DictationResult {
+    0: { transcript: string };
+    isFinal: boolean;
+}
+
+interface DictationRecognition {
+    abort: () => void;
+    continuous: boolean;
+    lang: string;
+    onend: (() => void) | null;
+    onerror: ((event: { error: string }) => void) | null;
+    onresult: ((event: { results: ArrayLike<DictationResult> }) => void) | null;
+    start: () => void;
+    stop: () => void;
+}
+
+interface DictationSession {
+    ended: boolean;
+    recognition: DictationRecognition;
+    send: boolean;
+    timeout?: number;
+    transcript: string;
+}
+
+interface DictationPress {
+    id: number | string;
+    startedAt: number;
+    startedSession: boolean;
+}
 
 const log = createLogger("Threads");
 
@@ -96,6 +133,270 @@ function useMessageTimestampStatus(createdAtMs: number) {
         // Server and browser may have different clocks and time zones.
         () => "server"
     );
+}
+
+function useThreadDictation() {
+    const gt = useGT();
+    const locale = useLocale();
+    const {
+        beforeSubmitRef,
+        input,
+        isBusy,
+        isPreparingFiles,
+        setInput,
+        submit,
+    } = useComposerContext();
+    const [phase, setPhase] = React.useState<
+        "idle" | "listening" | "finishing"
+    >("idle");
+    const [error, setError] = React.useState<string | null>(null);
+    const sessionRef = React.useRef<DictationSession | null>(null);
+    const pressRef = React.useRef<DictationPress | null>(null);
+    const permissionRef = React.useRef<object | null>(null);
+
+    const cancel = useStableCallback(() => {
+        const session = sessionRef.current;
+        sessionRef.current = null;
+        pressRef.current = null;
+
+        if (session) {
+            disposeDictation(session);
+            setPhase("idle");
+        }
+    });
+
+    React.useEffect(() => {
+        beforeSubmitRef.current = cancel;
+        return () => {
+            if (beforeSubmitRef.current === cancel) {
+                beforeSubmitRef.current = null;
+            }
+            permissionRef.current = null;
+            cancel();
+        };
+    }, [beforeSubmitRef, cancel]);
+
+    const finish = useStableCallback(
+        (session: DictationSession, allowSend = true) => {
+            if (sessionRef.current !== session) {
+                return;
+            }
+
+            sessionRef.current = null;
+            pressRef.current = null;
+            disposeDictation(session);
+            setPhase("idle");
+
+            if (!session.transcript) {
+                return;
+            }
+            const prefix =
+                input && !WHITESPACE_AT_END_PATTERN.test(input)
+                    ? `${input} `
+                    : input;
+            const text = `${prefix}${session.transcript}`;
+            if (text.length > AI_INPUT_MAX_LENGTH) {
+                setError(
+                    gt("The message is too long to add all of the dictation.")
+                );
+                if (prefix.length < AI_INPUT_MAX_LENGTH) {
+                    setInput(text.slice(0, AI_INPUT_MAX_LENGTH));
+                }
+                return;
+            }
+            if (!(allowSend && session.send && submit(text))) {
+                setInput(text);
+            }
+        }
+    );
+
+    const start = () => {
+        const recognitionWindow: Window & {
+            SpeechRecognition?: new () => DictationRecognition;
+            webkitSpeechRecognition?: new () => DictationRecognition;
+        } = window;
+        const Recognition =
+            recognitionWindow.SpeechRecognition ??
+            recognitionWindow.webkitSpeechRecognition;
+        if (!Recognition) {
+            setError(gt("Dictation isn’t supported by this browser."));
+            return;
+        }
+
+        const recognition = new Recognition();
+        const session: DictationSession = {
+            ended: false,
+            recognition,
+            send: false,
+            transcript: "",
+        };
+        recognition.lang = locale;
+        recognition.continuous = true;
+        recognition.onresult = ({ results }) => {
+            const transcript: string[] = [];
+            for (const result of Array.from(results)) {
+                if (result.isFinal) {
+                    transcript.push(result[0].transcript.trim());
+                }
+            }
+            session.transcript = transcript.filter(Boolean).join(" ");
+        };
+        recognition.onend = () => {
+            session.ended = true;
+            if (!pressRef.current?.startedSession) {
+                finish(session);
+            }
+        };
+        recognition.onerror = ({ error: reason }) => {
+            if (reason === "not-allowed" || reason === "service-not-allowed") {
+                setError(
+                    gt("Allow microphone access in your browser to dictate.")
+                );
+            } else if (reason !== "aborted" && reason !== "no-speech") {
+                setError(gt("Dictation stopped unexpectedly. Try again."));
+            }
+            finish(session, false);
+        };
+
+        sessionRef.current = session;
+        setError(null);
+        setPhase("listening");
+
+        try {
+            recognition.start();
+        } catch {
+            setError(gt("Could not start dictation. Try again."));
+            finish(session, false);
+        }
+    };
+
+    const stop = (session: DictationSession, send: boolean) => {
+        session.send = send;
+        if (session.ended) {
+            finish(session);
+            return;
+        }
+
+        setPhase("finishing");
+        session.timeout = window.setTimeout(() => {
+            setError(gt("Dictation took too long to finish. Try again."));
+            finish(session, false);
+        }, DICTATION_FINALIZE_TIMEOUT_MS);
+        try {
+            session.recognition.stop();
+        } catch {
+            setError(gt("Dictation stopped unexpectedly. Try again."));
+            finish(session, false);
+        }
+    };
+
+    const press = (id: number | string) => {
+        if (
+            isBusy ||
+            isPreparingFiles ||
+            permissionRef.current ||
+            pressRef.current ||
+            phase === "finishing"
+        ) {
+            return false;
+        }
+
+        const startedSession = !sessionRef.current;
+        pressRef.current = { id, startedAt: performance.now(), startedSession };
+        if (startedSession) {
+            start();
+        }
+        return true;
+    };
+
+    const release = (id: number | string, canceled = false) => {
+        const gesture = pressRef.current;
+        if (gesture?.id !== id) {
+            return;
+        }
+        pressRef.current = null;
+
+        const session = sessionRef.current;
+        if (!session) {
+            return;
+        }
+        if (canceled) {
+            if (gesture.startedSession) {
+                cancel();
+            }
+            return;
+        }
+
+        const shouldSend =
+            gesture.startedSession &&
+            performance.now() - gesture.startedAt >= DICTATION_HOLD_MS;
+        if (!gesture.startedSession || shouldSend) {
+            stop(session, shouldSend);
+        } else if (session.ended) {
+            finish(session);
+        }
+    };
+
+    const toggle = () => {
+        if (
+            isBusy ||
+            isPreparingFiles ||
+            permissionRef.current ||
+            pressRef.current ||
+            phase === "finishing"
+        ) {
+            return;
+        }
+        const session = sessionRef.current;
+        if (session) {
+            stop(session, false);
+        } else {
+            start();
+        }
+    };
+
+    const requestPermission = async () => {
+        if (permissionRef.current || sessionRef.current || isBusy) {
+            return;
+        }
+        const request = {};
+        permissionRef.current = request;
+        setError(null);
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                audio: true,
+            });
+            for (const track of stream.getTracks()) {
+                track.stop();
+            }
+        } catch {
+            if (permissionRef.current === request) {
+                setError(
+                    gt(
+                        "Microphone access is unavailable. Check your browser settings."
+                    )
+                );
+            }
+        } finally {
+            if (permissionRef.current === request) {
+                permissionRef.current = null;
+            }
+        }
+    };
+
+    return { error, phase, press, release, requestPermission, toggle };
+}
+
+function disposeDictation(session: DictationSession) {
+    window.clearTimeout(session.timeout);
+    const { recognition } = session;
+    recognition.onend = null;
+    recognition.onerror = null;
+    recognition.onresult = null;
+    if (!session.ended) {
+        recognition.abort();
+    }
 }
 
 function createThreadTransport(
@@ -664,9 +965,158 @@ function ThreadComposerInput() {
             <ComposerAttachments />
             <div className="flex items-center justify-between ps-2.5">
                 <ComposerAttachButton />
-                <ComposerSubmitButton />
+                <div className="flex items-center gap-1 px-2.5 pt-1">
+                    <ThreadComposerDictateButton />
+                    <ComposerSubmitButton />
+                </div>
             </div>
         </ComposerInput>
+    );
+}
+
+function ThreadComposerDictateButton() {
+    const gt = useGT();
+    const { isBusy, isPreparingFiles } = useComposerContext();
+    const { error, phase, press, release, requestPermission, toggle } =
+        useThreadDictation();
+    const isListening = phase === "listening";
+    const isFinishing = phase === "finishing";
+    const permissionAskedRef = React.useRef(false);
+    const title = gt(
+        "Press to dictate. Hold to dictate and send. Control-click to request microphone access."
+    );
+
+    const handleBlur = useStableCallback(() => {
+        release("Enter", true);
+        release(" ", true);
+    });
+
+    const requestClickPermission = () => {
+        if (!permissionAskedRef.current) {
+            permissionAskedRef.current = true;
+            requestPermission();
+        }
+    };
+
+    const handleClick = useStableCallback(
+        (event: React.MouseEvent<HTMLButtonElement>) => {
+            if (event.ctrlKey) {
+                requestClickPermission();
+            } else if (event.detail === 0) {
+                toggle();
+            }
+        }
+    );
+
+    const handleContextMenu = useStableCallback(
+        (event: React.MouseEvent<HTMLButtonElement>) => {
+            if (event.ctrlKey) {
+                event.preventDefault();
+                requestClickPermission();
+            } else if (
+                "pointerType" in event.nativeEvent &&
+                event.nativeEvent.pointerType === "touch"
+            ) {
+                event.preventDefault();
+            }
+        }
+    );
+
+    const handleKeyDown = useStableCallback(
+        (event: React.KeyboardEvent<HTMLButtonElement>) => {
+            if (event.key !== "Enter" && event.key !== " ") {
+                return;
+            }
+            event.preventDefault();
+            if (event.repeat) {
+                return;
+            }
+            if (event.ctrlKey) {
+                requestPermission();
+            } else {
+                press(event.key);
+            }
+        }
+    );
+
+    const handleKeyUp = useStableCallback(
+        (event: React.KeyboardEvent<HTMLButtonElement>) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                release(event.key);
+            }
+        }
+    );
+
+    const handlePointerCancel = useStableCallback(
+        (event: React.PointerEvent<HTMLButtonElement>) =>
+            release(event.pointerId, true)
+    );
+
+    const handlePointerDown = useStableCallback(
+        (event: React.PointerEvent<HTMLButtonElement>) => {
+            if (!event.isPrimary) {
+                return;
+            }
+
+            permissionAskedRef.current = false;
+            if (event.ctrlKey && (event.button === 0 || event.button === 2)) {
+                requestClickPermission();
+                return;
+            }
+            if (event.button === 0 && press(event.pointerId)) {
+                event.currentTarget.setPointerCapture(event.pointerId);
+            }
+        }
+    );
+
+    const handlePointerUp = useStableCallback(
+        (event: React.PointerEvent<HTMLButtonElement>) => {
+            const { clientX, clientY, currentTarget, pointerId } = event;
+            const target = currentTarget.ownerDocument.elementFromPoint(
+                clientX,
+                clientY
+            );
+            release(pointerId, !currentTarget.contains(target));
+        }
+    );
+
+    return (
+        <div className="relative flex items-center">
+            <Button
+                aria-disabled={isFinishing || undefined}
+                aria-label={isListening ? gt("Stop dictation") : title}
+                aria-pressed={isListening}
+                className="touch-none rounded-full [-webkit-touch-callout:none]"
+                disabled={isBusy || isPreparingFiles}
+                onBlur={handleBlur}
+                onClick={handleClick}
+                onContextMenu={handleContextMenu}
+                onKeyDown={handleKeyDown}
+                onKeyUp={handleKeyUp}
+                onLostPointerCapture={handlePointerCancel}
+                onPointerCancel={handlePointerCancel}
+                onPointerDown={handlePointerDown}
+                onPointerUp={handlePointerUp}
+                size="icon-sm"
+                title={title}
+                type="button"
+                variant={isListening ? "destructive" : "secondary"}
+            >
+                {isListening ? (
+                    <Square aria-hidden className="size-3 fill-current" />
+                ) : (
+                    <Mic aria-hidden className="size-4" />
+                )}
+            </Button>
+            <span className="sr-only" role="status">
+                {isFinishing && <T>Finishing dictation</T>}
+                {isListening && <T>Listening</T>}
+            </span>
+            <ErrorMessage className="bg-popover absolute right-0 bottom-full z-10 mb-2 w-max max-w-48 rounded-md px-2 py-1 shadow-sm">
+                {error}
+            </ErrorMessage>
+        </div>
     );
 }
 
