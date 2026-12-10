@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import {
     getValidationErrorMessage,
     handleActionError,
@@ -46,7 +46,7 @@ export async function haveLiveThreadRunsChanged(input: {
         return false;
     }
 
-    const actor = await requireActionUserId("Sign in again to view chats.");
+    const actor = await requireActionAuth("Sign in again to view chats.");
     if (isUnauthenticated(actor)) {
         return false;
     }
@@ -85,7 +85,7 @@ export async function setThreadArchived(input: {
         };
     }
 
-    const actor = await requireActionUserId("Sign in again to manage chats.");
+    const actor = await requireActionAuth("Sign in again to manage chats.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -137,7 +137,7 @@ export async function deleteThread(input: {
         };
     }
 
-    const actor = await requireActionUserId("Sign in again to manage chats.");
+    const actor = await requireActionAuth("Sign in again to manage chats.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -204,9 +204,7 @@ export async function createThreadFromAssistant(input: {
         };
     }
 
-    const actor = await requireActionUserId(
-        "Sign in again to continue in chat."
-    );
+    const actor = await requireActionAuth("Sign in again to continue in chat.");
     if (isUnauthenticated(actor)) {
         return actor;
     }

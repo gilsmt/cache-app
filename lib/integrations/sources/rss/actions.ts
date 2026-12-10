@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import { getValidationErrorMessage } from "@/lib/common/action";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { RssFeedError } from "./error";
@@ -69,7 +69,7 @@ export async function addFeed(input: {
         };
     }
 
-    const actor = await requireActionUserId("Sign in again to add feeds.");
+    const actor = await requireActionAuth("Sign in again to add feeds.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -112,7 +112,7 @@ export async function removeFeed(input: {
         };
     }
 
-    const actor = await requireActionUserId("Sign in again to manage feeds.");
+    const actor = await requireActionAuth("Sign in again to manage feeds.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -133,9 +133,7 @@ export async function removeFeed(input: {
 }
 
 export async function listFeeds(): Promise<ListFeedsResult> {
-    const actor = await requireActionUserId(
-        "Sign in again to view your feeds."
-    );
+    const actor = await requireActionAuth("Sign in again to view your feeds.");
     if (isUnauthenticated(actor)) {
         return actor;
     }

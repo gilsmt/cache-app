@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import { getValidationErrorMessage } from "@/lib/common/action";
 import { parseTaggedErrorMessage } from "@/lib/common/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
@@ -104,7 +104,7 @@ async function sendToNotion(
         userId: string;
     }) => Promise<NotionServiceResult>
 ): Promise<NotionSendResult> {
-    const actor = await requireActionUserId("Sign in again to send to Notion.");
+    const actor = await requireActionAuth("Sign in again to send to Notion.");
     if (isUnauthenticated(actor)) {
         return actor;
     }

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { requireRouteUserId } from "@/lib/auth/session";
+import { requireRouteAuth } from "@/lib/auth/session";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {
     hasLinkedProviderAccount,
@@ -108,7 +108,7 @@ export async function runOAuthImport<
         smartCollectionItemIds: string[];
     },
 >(config: OAuthImportConfig<T>): Promise<Response> {
-    const sessionResult = await requireRouteUserId();
+    const sessionResult = await requireRouteAuth();
     if (sessionResult instanceof Response) {
         return sessionResult;
     }

@@ -1,6 +1,6 @@
 "use server";
 
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import { getValidationErrorMessage } from "@/lib/common/action";
 import type { GenerationActionStatus } from "@/lib/session/ai/error";
 import { mapGenerationFailure } from "@/lib/session/ai/error";
@@ -47,7 +47,7 @@ export async function getOverview(
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to generate an overview."
     );
     if (isUnauthenticated(actor)) {
@@ -93,7 +93,7 @@ export async function getCollectionDescription(
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to generate a collection description."
     );
     if (isUnauthenticated(actor)) {

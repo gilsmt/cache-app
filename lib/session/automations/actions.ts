@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import {
     getValidationErrorMessage,
     handleActionError,
@@ -65,9 +65,7 @@ export type AutomationActionResult =
       };
 
 export async function listAutomations() {
-    const actor = await requireActionUserId(
-        "Sign in again to view automations."
-    );
+    const actor = await requireActionAuth("Sign in again to view automations.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -97,9 +95,7 @@ export async function listAutomationRuns(input: {
         };
     }
 
-    const actor = await requireActionUserId(
-        "Sign in again to view run history."
-    );
+    const actor = await requireActionAuth("Sign in again to view run history.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -135,7 +131,7 @@ export async function createAutomation(
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to create automations."
     );
     if (isUnauthenticated(actor)) {
@@ -178,7 +174,7 @@ export async function updateAutomation(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to update automations."
     );
     if (isUnauthenticated(actor)) {
@@ -216,7 +212,7 @@ export async function resumeAutomation(
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to resume automations."
     );
     if (isUnauthenticated(actor)) {
@@ -253,9 +249,7 @@ export async function runAutomationNow(input: {
             status: "INVALID" as const,
         };
     }
-    const actor = await requireActionUserId(
-        "Sign in again to run automations."
-    );
+    const actor = await requireActionAuth("Sign in again to run automations.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -313,7 +307,7 @@ export async function deleteAutomation(input: { automationId: string }) {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to delete automations."
     );
     if (isUnauthenticated(actor)) {
@@ -355,7 +349,7 @@ async function updateStatusAction(
         };
     }
 
-    const actor = await requireActionUserId(copy.unauthorizedMessage);
+    const actor = await requireActionAuth(copy.unauthorizedMessage);
     if (isUnauthenticated(actor)) {
         return actor;
     }

@@ -20,7 +20,7 @@ import {
     validateUIMessages,
 } from "ai";
 import * as z from "zod";
-import { requireRouteUserId } from "@/lib/auth/session";
+import { requireRouteAuth } from "@/lib/auth/session";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { GenAiProtectionError } from "@/lib/session/ai/error";
 import {
@@ -142,7 +142,7 @@ function createCompletedThreadResponse(args: {
 export async function POST(request: Request, { params }: ThreadRouteParams) {
     const { id: routeThreadId } = await params;
 
-    const auth = await requireRouteUserId();
+    const auth = await requireRouteAuth();
     if (auth instanceof Response) {
         return auth;
     }

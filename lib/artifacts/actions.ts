@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import * as z from "zod";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import type {
     LibraryCollectionItemStats,
     LibraryCollectionSummary,
@@ -142,7 +142,7 @@ export async function createArtifactNote(input: {
         };
     }
 
-    const actor = await requireActionUserId("Sign in again to create notes.");
+    const actor = await requireActionAuth("Sign in again to create notes.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -197,7 +197,7 @@ export async function updateArtifactNote(input: {
         };
     }
 
-    const actor = await requireActionUserId("Sign in again to save notes.");
+    const actor = await requireActionAuth("Sign in again to save notes.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -247,7 +247,7 @@ export async function getArtifactsByIds(input: {
     if (!parsed.success) {
         return { status: "INVALID", message: "Choose saved items to refresh." };
     }
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to refresh saved items."
     );
     if (isUnauthenticated(actor)) {
@@ -333,7 +333,7 @@ export async function trashArtifact(
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage saved items."
     );
     if (isUnauthenticated(actor)) {
@@ -379,7 +379,7 @@ export async function trashArtifacts(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage saved items."
     );
     if (isUnauthenticated(actor)) {
@@ -423,7 +423,7 @@ export async function restoreArtifact(
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage saved items."
     );
     if (isUnauthenticated(actor)) {
@@ -470,7 +470,7 @@ export async function purgeArtifact(
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage saved items."
     );
     if (isUnauthenticated(actor)) {
@@ -508,7 +508,7 @@ export type PurgeTrashedArtifactsResult =
     | ActionError;
 
 export async function purgeTrashedArtifacts(): Promise<PurgeTrashedArtifactsResult> {
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage saved items."
     );
     if (isUnauthenticated(actor)) {
@@ -551,7 +551,7 @@ export async function toggleArtifactFavorite(
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage saved items."
     );
     if (isUnauthenticated(actor)) {
@@ -593,7 +593,7 @@ export async function checkArtifactLinkReachability(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to check saved links."
     );
     if (isUnauthenticated(actor)) {
@@ -645,7 +645,7 @@ export async function saveArtifactLink(input: {
         return { message: "This URL is too long to save.", status: "INVALID" };
     }
 
-    const actor = await requireActionUserId("Sign in again to save links.");
+    const actor = await requireActionAuth("Sign in again to save links.");
     if (isUnauthenticated(actor)) {
         return actor;
     }

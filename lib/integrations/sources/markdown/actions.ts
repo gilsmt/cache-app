@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import { listCollections } from "@/lib/collections/service";
 import type { LibraryCollectionSummary } from "@/lib/collections/utils";
 import { getValidationErrorMessage } from "@/lib/common/action";
@@ -59,7 +59,7 @@ export async function importMarkdownBatch(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to import Markdown files."
     );
     if (isUnauthenticated(actor)) {

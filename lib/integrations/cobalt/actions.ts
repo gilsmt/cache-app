@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import type { ActionErrorWithoutNotFound } from "@/lib/common/action";
 import { getValidationErrorMessage } from "@/lib/common/action";
 import { ACTION_STATUS } from "@/lib/common/constants";
@@ -33,7 +33,7 @@ export async function downloadMedia(url: string): Promise<MediaDownloadResult> {
         };
     }
 
-    const actor = await requireActionUserId("Sign in again to download media.");
+    const actor = await requireActionAuth("Sign in again to download media.");
     if (isUnauthenticated(actor)) {
         return actor;
     }

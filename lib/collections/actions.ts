@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import type {
     LibraryCollectionSummary,
     LibraryCollectionTag,
@@ -187,7 +187,7 @@ export async function createCollection(input: {
     description?: string;
     name: string;
 }): Promise<CollectionCreateResult> {
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to create collections."
     );
     if (isUnauthenticated(actor)) {
@@ -245,7 +245,7 @@ export async function createCollectionFromItems(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to create collections."
     );
     if (isUnauthenticated(actor)) {
@@ -289,7 +289,7 @@ export async function deleteCollection(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage collections."
     );
     if (isUnauthenticated(actor)) {
@@ -325,7 +325,7 @@ export async function exportCollectionMarkdown(input: {
         return { status: "invalid" } as const;
     }
 
-    const actor = await requireActionUserId();
+    const actor = await requireActionAuth();
     if (isUnauthenticated(actor)) {
         return { status: "unauthorized" } as const;
     }
@@ -358,7 +358,7 @@ export async function duplicateCollection(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage collections."
     );
     if (isUnauthenticated(actor)) {
@@ -402,7 +402,7 @@ export async function renameCollection(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage collections."
     );
     if (isUnauthenticated(actor)) {
@@ -446,7 +446,7 @@ export async function updateCollectionPriority(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage collections."
     );
     if (isUnauthenticated(actor)) {
@@ -485,7 +485,7 @@ export async function getSmartCollectionsPreference(): Promise<
               | typeof ACTION_STATUS.UNAUTHORIZED;
       }
 > {
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage smart collections."
     );
     if (isUnauthenticated(actor)) {
@@ -529,7 +529,7 @@ export async function setSmartCollectionsPreference(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage smart collections."
     );
     if (isUnauthenticated(actor)) {
@@ -570,7 +570,7 @@ export async function updateArtifactsCollections(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage collections."
     );
     if (isUnauthenticated(actor)) {
@@ -614,7 +614,7 @@ export async function updateArtifactCollections(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage collections."
     );
     if (isUnauthenticated(actor)) {

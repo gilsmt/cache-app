@@ -1,4 +1,4 @@
-import { requireRouteUserId } from "@/lib/auth/session";
+import { requireRouteAuth } from "@/lib/auth/session";
 import { extensionTokenCorsHeaders } from "@/lib/integrations/extension/ingest/adapter";
 import {
     getOrCreateExtensionIngestToken,
@@ -14,7 +14,7 @@ export function OPTIONS(request: Request) {
 
 export async function GET(request: Request) {
     const cors = extensionTokenCorsHeaders(request);
-    const session = await requireRouteUserId({
+    const session = await requireRouteAuth({
         unauthorizedResponseHeaders: cors,
     });
     if (session instanceof Response) {
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
     const cors = extensionTokenCorsHeaders(request);
-    const session = await requireRouteUserId({
+    const session = await requireRouteAuth({
         unauthorizedResponseHeaders: cors,
     });
     if (session instanceof Response) {

@@ -2,7 +2,7 @@
 
 import { request as getArcjetRequest } from "@arcjet/next";
 import { revalidatePath } from "next/cache";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import { getValidationErrorMessage } from "@/lib/common/action";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import type { GenerationActionStatus } from "@/lib/session/ai/error";
@@ -53,7 +53,7 @@ export async function runAssistant(
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to use the assistant."
     );
     if (isUnauthenticated(actor)) {
@@ -124,7 +124,7 @@ export async function getAgentViewPage(
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to use the assistant."
     );
     if (isUnauthenticated(actor)) {

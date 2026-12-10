@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { requireRouteUserId } from "@/lib/auth/session";
+import { requireRouteAuth } from "@/lib/auth/session";
 import type { McpScope } from "@/lib/mcp/auth";
 import { MCP_SCOPES } from "@/lib/mcp/auth";
 import { generateMcpSetupPrompt, rotateMcpTokens } from "@/lib/mcp/service";
@@ -37,7 +37,7 @@ const MCP_PROMPT_REQUEST_SCHEMA = z.strictObject({
  * token leaks, then POST again to configure the client with a fresh one.
  */
 export async function POST(request: Request): Promise<Response> {
-    const auth = await requireRouteUserId({
+    const auth = await requireRouteAuth({
         unauthorizedResponseHeaders: PRIVATE_RESPONSE_HEADERS,
     });
     if (auth instanceof Response) {
@@ -133,7 +133,7 @@ async function readRequestedScopes(
  * MCP clients stop working until they are reconfigured with a new token.
  */
 export async function DELETE(): Promise<Response> {
-    const auth = await requireRouteUserId({
+    const auth = await requireRouteAuth({
         unauthorizedResponseHeaders: PRIVATE_RESPONSE_HEADERS,
     });
     if (auth instanceof Response) {

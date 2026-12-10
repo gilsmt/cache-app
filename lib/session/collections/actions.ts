@@ -1,6 +1,6 @@
 "use server";
 
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import type { CollectionTemplateOption } from "@/lib/collections/templates";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getCollectionSuggestions as getCollectionSuggestionsService } from "./suggestions";
@@ -21,7 +21,7 @@ export type CollectionSuggestionsResult =
       };
 
 export async function getCollectionSuggestions(): Promise<CollectionSuggestionsResult> {
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to view collection suggestions."
     );
     if (isUnauthenticated(actor)) {

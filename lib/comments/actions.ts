@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import {
     getValidationErrorMessage,
     handleActionError,
@@ -67,7 +67,7 @@ export async function getArtifactComments(
         };
     }
 
-    const actor = await requireActionUserId("Sign in again to load comments.");
+    const actor = await requireActionAuth("Sign in again to load comments.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -111,7 +111,7 @@ export async function saveArtifactComment(input: {
         };
     }
 
-    const actor = await requireActionUserId("Sign in again to save comments.");
+    const actor = await requireActionAuth("Sign in again to save comments.");
     if (isUnauthenticated(actor)) {
         return actor;
     }

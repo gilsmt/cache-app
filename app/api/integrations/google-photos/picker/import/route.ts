@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import * as z from "zod";
-import { requireRouteUserId } from "@/lib/auth/session";
+import { requireRouteAuth } from "@/lib/auth/session";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { resolveProviderAccountAccessToken } from "@/lib/integrations/account";
 import { IntegrationApiError } from "@/lib/integrations/error";
@@ -24,7 +24,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-    const sessionResult = await requireRouteUserId();
+    const sessionResult = await requireRouteAuth();
     if (sessionResult instanceof Response) {
         return sessionResult;
     }

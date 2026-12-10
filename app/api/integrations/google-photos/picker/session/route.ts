@@ -1,4 +1,4 @@
-import { requireRouteUserId } from "@/lib/auth/session";
+import { requireRouteAuth } from "@/lib/auth/session";
 import {
     attemptProviderAccounts,
     resolveProviderAccountAccessToken,
@@ -34,7 +34,7 @@ function isPhotosAuthFailure(error: unknown): error is IntegrationApiError {
 }
 
 export async function POST() {
-    const sessionResult = await requireRouteUserId();
+    const sessionResult = await requireRouteAuth();
     if (sessionResult instanceof Response) {
         return sessionResult;
     }
@@ -85,7 +85,7 @@ export async function POST() {
 }
 
 export async function GET(request: Request) {
-    const sessionResult = await requireRouteUserId();
+    const sessionResult = await requireRouteAuth();
     if (sessionResult instanceof Response) {
         return sessionResult;
     }

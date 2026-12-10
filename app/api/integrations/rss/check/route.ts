@@ -1,11 +1,11 @@
-import { requireRouteUserId } from "@/lib/auth/session";
+import { requireRouteAuth } from "@/lib/auth/session";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { refreshFeedsForUser } from "@/lib/integrations/sources/rss/service";
 
 const log = createLogger("api:integrations:rss:check");
 
 export async function POST() {
-    const auth = await requireRouteUserId();
+    const auth = await requireRouteAuth();
     if (auth instanceof Response) {
         return auth;
     }

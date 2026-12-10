@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import type { AccountErrorCode } from "@/lib/accounts/error";
 import { AccountError } from "@/lib/accounts/error";
 import { deleteUserAccount } from "@/lib/accounts/service";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import { createLogger } from "@/lib/common/logs/console/logger";
 
 const log = createLogger("accounts:actions");
@@ -25,7 +25,7 @@ type DeleteAccountActionResult =
     | { message: string; redirect: null; status: "error" };
 
 export async function deleteAccountAction(): Promise<DeleteAccountActionResult> {
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to delete your account."
     );
     if (isUnauthenticated(actor)) {

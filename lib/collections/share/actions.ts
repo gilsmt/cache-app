@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { isUnauthenticated, requireActionUserId } from "@/lib/auth/session";
+import { isUnauthenticated, requireActionAuth } from "@/lib/auth/session";
 import type { LibraryCollectionTag } from "@/lib/collections/utils";
 import { COLLECTION_VALIDATION_MESSAGES } from "@/lib/collections/utils";
 import type { ActionError } from "@/lib/common/action";
@@ -71,7 +71,7 @@ export async function shareCollectionPublicly(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to share collections."
     );
     if (isUnauthenticated(actor)) {
@@ -117,7 +117,7 @@ export async function disableCollectionShare(input: {
         };
     }
 
-    const actor = await requireActionUserId(
+    const actor = await requireActionAuth(
         "Sign in again to manage shared collections."
     );
     if (isUnauthenticated(actor)) {

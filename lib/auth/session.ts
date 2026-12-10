@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getSessionCookie } from "better-auth/cookies";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { SessionError } from "@/lib/auth/error";
@@ -11,6 +12,11 @@ import { createLogger } from "@/lib/common/logs/console/logger";
 const log = createLogger("auth:session");
 
 export type Session = typeof auth.$Infer.Session;
+
+/** Checks only cookie presence. Verify the session before granting access. */
+export function hasSessionCookie(requestHeaders: Headers): boolean {
+    return getSessionCookie(requestHeaders) !== null;
+}
 
 export const getServerSession = cache(async () =>
     auth.api.getSession({
@@ -30,7 +36,7 @@ type WithSessionCallback<T> = (session: Session | null) => Promise<T> | T;
  * propagate untouched so their domain is preserved.
  */
 export async function withSession<T>(
-    callback: WithSessionCallback<T>
+    callbackFn: WithSessionCallback<T>
 ): Promise<T> {
     let session: Session | null;
 
@@ -52,7 +58,7 @@ export async function withSession<T>(
         );
     }
 
-    return callback(session);
+    return callbackFn(session);
 }
 
 interface UnauthorizedActionResult {
@@ -72,7 +78,7 @@ export function isUnauthenticated(
     return "status" in result && result.status === ACTION_STATUS.UNAUTHORIZED;
 }
 
-export async function requireActionUserId(
+export async function requireActionAuth(
     unauthorizedMessage = "Sign in to continue."
 ): Promise<ActionAuthResult> {
     const userId = await getSessionUserId();
@@ -87,7 +93,7 @@ export async function requireActionUserId(
     return { userId };
 }
 
-export async function requireRouteUserId(args?: {
+export async function requireRouteAuth(args?: {
     unauthorizedResponseHeaders?: HeadersInit;
 }): Promise<{ userId: string } | Response> {
     const userId = await getSessionUserId();
