@@ -100,6 +100,7 @@ import {
     DialogPanel,
     DialogPopup,
     DialogTitle,
+    DialogTrigger,
 } from "@/components/ui/dialog";
 import { ErrorMessage } from "@/components/ui/error-message";
 import { GradientWaveText } from "@/components/ui/gradient-wave-text";
@@ -4385,6 +4386,8 @@ function CollectionsListItemExportSubmenu() {
     const { showError, showSuccess } = useCollectionStatus();
     const { runCollectionAction } = useCollectionActionRunner();
 
+    const cancelOpenLinksRef = React.useRef<HTMLButtonElement>(null);
+
     const hasItems = collection.itemCount > 0;
     const isNotionPending = isCollectionActionPending("notion", collection.id);
 
@@ -4449,14 +4452,49 @@ function CollectionsListItemExportSubmenu() {
                     />
                     Copy all links
                 </MenuItem>
-                <MenuItem disabled={!hasItems} onClick={handleOpenLinks}>
-                    <ExternalLinkIcon
-                        aria-hidden
-                        className="text-muted-foreground size-4"
-                        focusable="false"
-                    />
-                    Open all links
-                </MenuItem>
+                <Dialog>
+                    <MenuItem
+                        closeOnClick={false}
+                        disabled={!hasItems}
+                        nativeButton
+                        render={<DialogTrigger disabled={!hasItems} />}
+                    >
+                        <ExternalLinkIcon
+                            aria-hidden
+                            className="text-muted-foreground size-4"
+                            focusable="false"
+                        />
+                        <T>Open all links</T>
+                    </MenuItem>
+                    <DialogPopup initialFocus={cancelOpenLinksRef}>
+                        <DialogHeader>
+                            <DialogTitle>
+                                <T>Open all links?</T>
+                            </DialogTitle>
+                            <DialogDescription>
+                                <T>
+                                    This opens each link from this collection in
+                                    a new browser tab. Your browser may block
+                                    some tabs.
+                                </T>
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter>
+                            <DialogClose
+                                ref={cancelOpenLinksRef}
+                                render={<Button variant="ghost" />}
+                            >
+                                <T>Cancel</T>
+                            </DialogClose>
+                            <DialogClose
+                                onClick={handleOpenLinks}
+                                render={<Button />}
+                            >
+                                <T>Open links</T>
+                            </DialogClose>
+                        </DialogFooter>
+                    </DialogPopup>
+                </Dialog>
                 <MenuSeparator />
                 <MenuItem disabled={!hasItems} onClick={handleExportCsv}>
                     <FileSpreadsheetIcon
