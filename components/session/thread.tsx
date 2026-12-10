@@ -6,7 +6,7 @@ import { useAnimationFrame } from "@base-ui/utils/useAnimationFrame";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { Markdown } from "@pierre/words/react";
 import type { FileUIPart, UIMessage } from "ai";
-import { DefaultChatTransport, getToolName, isToolUIPart } from "ai";
+import { getToolName, isToolUIPart } from "ai";
 import { T, useGT, useLocale } from "gt-next";
 import { useLocalizeHref } from "gt-next/link";
 import type { LucideIcon } from "lucide-react";
@@ -64,6 +64,10 @@ import {
     getMessageText,
 } from "@/lib/session/threads/message";
 import type { ThreadSource } from "@/lib/session/threads/sources";
+import {
+    INCOMPLETE_THREAD_STREAM_ERROR,
+    ThreadChatTransport,
+} from "@/lib/session/threads/transport";
 
 const MESSAGE_RECENCY_MS = 60_000;
 const DICTATION_HOLD_MS = 550;
@@ -403,7 +407,7 @@ function createThreadTransport(
     threadId: string,
     createdThreadId: React.RefObject<string | null>
 ) {
-    return new DefaultChatTransport({
+    return new ThreadChatTransport({
         api: `/api/threads/${threadId}`,
         prepareSendMessagesRequest: ({ messages }) => ({
             api: `/api/threads/${createdThreadId.current ?? threadId}`,
@@ -627,7 +631,15 @@ export function Thread({ initialMessages, sources, threadId }: ThreadProps) {
                             <T>Request failed</T>
                         </AlertTitle>
                         <AlertDescription>
-                            {getThreadErrorMessage(error)}
+                            {error.name === INCOMPLETE_THREAD_STREAM_ERROR ? (
+                                <T>
+                                    The connection ended before the answer
+                                    finished. If you asked it to change your
+                                    Library, check there before retrying.
+                                </T>
+                            ) : (
+                                getThreadErrorMessage(error)
+                            )}
                         </AlertDescription>
                         <AlertAction>
                             <Button
