@@ -7,7 +7,7 @@ import { createLogger } from "@/lib/common/logs/console/logger";
 import type { GenerationUsage } from "@/lib/session/ai/generate";
 import { createThreadForAutomationRun } from "@/lib/session/threads/service";
 import { prisma } from "@/prisma";
-import type { Prisma } from "@/prisma/client/client";
+import type { AutomationRun, Prisma } from "@/prisma/client/client";
 import type {
     AutomationCadence,
     AutomationTemplateKey,
@@ -919,16 +919,28 @@ export async function markAutomationRunRunning(args: {
         },
     });
 
+    if (!run || (args.leaseId && run.leaseId !== args.leaseId)) {
+        return null;
+    }
+    const isSameWorkflow = run.workflowRunId === args.workflowRunId;
+    if (run.status === AutomationRunStatus.running) {
+        return isSameWorkflow ? getAutomationRunWorkflowInput(run) : null;
+    }
     if (
-        !run ||
         run.status !== AutomationRunStatus.starting ||
-        (args.leaseId
-            ? run.leaseId !== args.leaseId
-            : run.workflowRunId !== args.workflowRunId)
+        (!isSameWorkflow && (!args.leaseId || run.workflowRunId !== null))
     ) {
         return null;
     }
 
+    const startingRunWhere: Prisma.AutomationRunWhereInput = {
+        id: run.id,
+        leaseId: args.leaseId,
+        OR: args.leaseId
+            ? [{ workflowRunId: null }, { workflowRunId: args.workflowRunId }]
+            : [{ workflowRunId: args.workflowRunId }],
+        status: AutomationRunStatus.starting,
+    };
     const { automation } = run;
     if (automation.status !== AutomationStatus.active) {
         await prisma.$transaction(async (tx) => {
@@ -942,14 +954,7 @@ export async function markAutomationRunRunning(args: {
                     leaseId: null,
                     status: AutomationRunStatus.canceled,
                 },
-                where: {
-                    id: run.id,
-                    leaseId: args.leaseId,
-                    workflowRunId: args.leaseId
-                        ? undefined
-                        : args.workflowRunId,
-                    status: AutomationRunStatus.starting,
-                },
+                where: startingRunWhere,
             });
             if (canceled.count !== 1) {
                 return;
@@ -969,9 +974,8 @@ export async function markAutomationRunRunning(args: {
         if (!collectionId) {
             await pauseAutomationForMissingCollection({
                 automationId: automation.id,
-                leaseId: args.leaseId,
-                workflowRunId: args.workflowRunId,
                 runId: run.id,
+                startingRunWhere,
                 userId: run.userId,
             });
             return null;
@@ -987,9 +991,8 @@ export async function markAutomationRunRunning(args: {
         if (!collection) {
             await pauseAutomationForMissingCollection({
                 automationId: automation.id,
-                leaseId: args.leaseId,
-                workflowRunId: args.workflowRunId,
                 runId: run.id,
+                startingRunWhere,
                 userId: run.userId,
             });
             return null;
@@ -1002,17 +1005,24 @@ export async function markAutomationRunRunning(args: {
             status: AutomationRunStatus.running,
             workflowRunId: args.workflowRunId,
         },
-        where: {
-            id: run.id,
-            leaseId: args.leaseId,
-            workflowRunId: args.leaseId ? undefined : args.workflowRunId,
-            status: AutomationRunStatus.starting,
-        },
+        where: startingRunWhere,
     });
-    if (promoted.count !== 1) {
-        return null;
+    if (promoted.count === 1) {
+        return getAutomationRunWorkflowInput(run);
     }
 
+    const running = await prisma.automationRun.findFirst({
+        where: {
+            id: args.runId,
+            leaseId: args.leaseId,
+            status: AutomationRunStatus.running,
+            workflowRunId: args.workflowRunId,
+        },
+    });
+    return running ? getAutomationRunWorkflowInput(running) : null;
+}
+
+function getAutomationRunWorkflowInput(run: AutomationRun) {
     return {
         automationId: run.automationId,
         collectionId: run.collectionIdSnapshot,
@@ -1031,11 +1041,19 @@ export async function finishAutomationRun(
     "use step";
 
     const { runId, ...outcome } = args;
-    await completeAutomationRun({
+    const status = await completeAutomationRun({
         expectedStatus: AutomationRunStatus.running,
         outcome,
         runId,
     });
+    switch (status) {
+        case AutomationRunStatus.canceled:
+        case AutomationRunStatus.failed:
+        case AutomationRunStatus.succeeded:
+            return status;
+        default:
+            return "skipped";
+    }
 }
 
 async function completeAutomationRun(completion: AutomationRunCompletion) {
@@ -1050,7 +1068,7 @@ async function completeAutomationRun(completion: AutomationRunCompletion) {
               }
             : completion.outcome;
 
-    await prisma.$transaction(async (tx) => {
+    return await prisma.$transaction(async (tx) => {
         await lockAutomationForRun(tx, runId);
         const [run] = await tx.automationRun.updateManyAndReturn({
             data: {
@@ -1081,7 +1099,11 @@ async function completeAutomationRun(completion: AutomationRunCompletion) {
             },
         });
         if (!run) {
-            return;
+            const current = await tx.automationRun.findUnique({
+                select: { status: true },
+                where: { id: runId },
+            });
+            return current?.status;
         }
 
         await tx.automation.update({
@@ -1106,6 +1128,7 @@ async function completeAutomationRun(completion: AutomationRunCompletion) {
             tx,
             userId: run.userId,
         });
+        return outcome.status;
     });
 }
 
@@ -1555,9 +1578,8 @@ async function materializeNextRunAfterClaim(
 
 async function pauseAutomationForMissingCollection(args: {
     automationId: string;
-    workflowRunId: string;
-    leaseId?: string;
     runId: string;
+    startingRunWhere: Prisma.AutomationRunWhereInput;
     userId: string;
 }) {
     const now = new Date();
@@ -1573,12 +1595,7 @@ async function pauseAutomationForMissingCollection(args: {
                 leaseId: null,
                 status: AutomationRunStatus.failed,
             },
-            where: {
-                id: args.runId,
-                leaseId: args.leaseId,
-                workflowRunId: args.leaseId ? undefined : args.workflowRunId,
-                status: AutomationRunStatus.starting,
-            },
+            where: args.startingRunWhere,
         });
         if (failed.count !== 1) {
             return;

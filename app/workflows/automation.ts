@@ -18,6 +18,5 @@ export async function automationRunWorkflow(runId: string, leaseId?: string) {
         return { status: "skipped" };
     }
 
-    await executeAutomationRun(ready);
-    return { status: "succeeded" };
+    return await executeAutomationRun(ready);
 }
