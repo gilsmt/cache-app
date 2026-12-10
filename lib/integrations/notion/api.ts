@@ -1,7 +1,7 @@
 import "server-only";
 
 import * as z from "zod";
-import { isAbortError } from "@/lib/common/abort";
+import { TaggedError } from "@/lib/common/error";
 import { readResponseJson } from "@/lib/common/http";
 import { fetchWithTimeout } from "@/lib/common/timeout";
 import { IntegrationApiError } from "@/lib/integrations/error";
@@ -43,87 +43,69 @@ function parseNotionApiError(
     });
 }
 
-async function fetchNotion(
-    accessToken: string,
-    path: string,
-    init: RequestInit,
-    operation: string
-): Promise<unknown> {
-    try {
-        const response = await fetchWithTimeout(
-            `${NOTION_API_BASE_URL}${path}`,
-            {
-                ...init,
-                cache: "no-store",
-                headers: {
-                    Accept: "application/json",
-                    Authorization: `Bearer ${accessToken}`,
-                    "Content-Type": "application/json",
-                    "Notion-Version": NOTION_API_VERSION,
-                    ...init.headers,
-                },
-            },
-            NOTION_API_TIMEOUT_MS
-        );
-
-        const payload = await readResponseJson(response);
-        if (!response.ok) {
-            throw parseNotionApiError(payload, response.status, operation);
-        }
-
-        return payload;
-    } catch (error) {
-        if (isAbortError(error)) {
-            throw new IntegrationApiError(
-                {
-                    integrationId: "notion",
-                    message: "Notion took too long to respond.",
-                    operation,
-                    status: 504,
-                },
-                { cause: error }
-            );
-        }
-        throw error;
-    }
-}
+export const NotionSendUnconfirmedError = TaggedError.create(
+    "NotionSendUnconfirmedError",
+    z.object({
+        message: z.string(),
+        status: z.number().optional(),
+    })
+);
 
 export async function createNotionMarkdownPage(args: {
     accessToken: string;
     markdown: string;
     title: string;
 }): Promise<NotionCreatedPage> {
-    const payload = await fetchNotion(
-        args.accessToken,
-        "/pages",
-        {
-            body: JSON.stringify({
-                markdown: args.markdown,
-                properties: {
-                    title: {
-                        title: [
-                            {
-                                text: {
-                                    content: args.title,
-                                },
-                            },
-                        ],
-                    },
-                },
-            }),
-            method: "POST",
+    const body = JSON.stringify({
+        markdown: args.markdown,
+        properties: {
+            title: { title: [{ text: { content: args.title } }] },
         },
-        "createNotionMarkdownPage"
-    );
+    });
+    let response: Response;
+    try {
+        response = await fetchWithTimeout(
+            `${NOTION_API_BASE_URL}/pages`,
+            {
+                body,
+                cache: "no-store",
+                headers: {
+                    Accept: "application/json",
+                    Authorization: `Bearer ${args.accessToken}`,
+                    "Content-Type": "application/json",
+                    "Notion-Version": NOTION_API_VERSION,
+                },
+                method: "POST",
+            },
+            NOTION_API_TIMEOUT_MS
+        );
+    } catch (error) {
+        throw new NotionSendUnconfirmedError(
+            { message: "No response received for Notion page creation." },
+            { cause: error }
+        );
+    }
+
+    const payload = await readResponseJson(response).catch(() => null);
+    if (!response.ok) {
+        if (response.status === 408 || response.status >= 500) {
+            throw new NotionSendUnconfirmedError({
+                message: "Notion did not confirm page creation.",
+                status: response.status,
+            });
+        }
+        throw parseNotionApiError(
+            payload,
+            response.status,
+            "createNotionMarkdownPage"
+        );
+    }
 
     const parsed = NotionCreatePageResponseSchema.safeParse(payload);
     if (!parsed.success) {
-        throw new IntegrationApiError({
-            cause: payload,
-            integrationId: "notion",
-            message: "Notion created a page but did not return a page URL.",
-            operation: "createNotionMarkdownPage",
-            status: 502,
+        throw new NotionSendUnconfirmedError({
+            message: "Notion did not return a usable page URL.",
+            status: response.status,
         });
     }
 

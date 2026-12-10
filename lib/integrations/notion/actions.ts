@@ -13,6 +13,7 @@ import {
     IntegrationApiError,
     IntegrationUserError,
 } from "@/lib/integrations/error";
+import { NotionSendUnconfirmedError } from "@/lib/integrations/notion/api";
 import type { NotionSendResult as NotionServiceResult } from "@/lib/integrations/notion/service";
 import {
     sendCollectionToNotion as sendCollectionToNotionService,
@@ -40,6 +41,7 @@ export type NotionSendResult =
           status: "SUCCESS";
           truncated?: boolean;
       }
+    | { status: "UNCONFIRMED" }
     | {
           message: string;
           status:
@@ -139,6 +141,14 @@ async function sendToNotion(
             status: "SUCCESS",
         };
     } catch (error) {
+        if (NotionSendUnconfirmedError.isInstance(error)) {
+            log.warn("Notion send outcome unconfirmed", {
+                ...error.data,
+                userId: actor.userId,
+            });
+            return { status: "UNCONFIRMED" };
+        }
+
         const details = parseTaggedErrorMessage(error);
 
         if (IntegrationUserError.isInstance(error)) {

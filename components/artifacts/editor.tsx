@@ -914,15 +914,15 @@ function EditorExportControls() {
             const result = await sendNoteToNotion({
                 contentMarkdown,
                 title: getArtifactNoteTitle(plainText),
-            }).catch(() => {
+            }).catch(() => null);
+
+            if (result === null || result.status === "UNCONFIRMED") {
                 setNotionStatus({
-                    message: gt("We couldn't send this to Notion right now."),
+                    message: gt(
+                        "We couldn't confirm the send. Check Notion before trying again."
+                    ),
                     tone: "error",
                 });
-                return null;
-            });
-
-            if (result === null) {
                 return;
             }
 

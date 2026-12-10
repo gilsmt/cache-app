@@ -252,8 +252,6 @@ const COPY_SHARE_LINK_MISSING_MESSAGE =
     "Create a public link before trying to copy it.";
 const EXPORT_CSV_ERROR_MESSAGE =
     "We couldn't export this collection right now.";
-const SEND_TO_NOTION_ERROR_MESSAGE =
-    "We couldn't send this collection to Notion right now.";
 const DISABLE_SMART_COLLECTIONS_ERROR_MESSAGE =
     "We couldn't turn off smart collections right now.";
 const ENABLE_SMART_COLLECTIONS_ERROR_MESSAGE =
@@ -620,10 +618,6 @@ const updateCollectionPrioritySafely = tryAction(
 const disableCollectionShareSafely = tryAction(
     disableCollectionShare,
     DISABLE_COLLECTION_SHARE_ERROR_MESSAGE
-);
-const sendCollectionToNotionSafely = tryAction(
-    sendCollectionToNotion,
-    SEND_TO_NOTION_ERROR_MESSAGE
 );
 export const shareCollectionPubliclySafely = tryAction(
     shareCollectionPublicly,
@@ -4495,9 +4489,18 @@ function CollectionsListItemExportSubmenu() {
             action: "notion",
             collection,
             run: async () => {
-                const result = await sendCollectionToNotionSafely({
+                const result = await sendCollectionToNotion({
                     collectionId: collection.id,
-                });
+                }).catch(() => null);
+                if (result === null || result.status === "UNCONFIRMED") {
+                    showError(
+                        gt(
+                            "We couldn't confirm the send. Check Notion before trying again."
+                        )
+                    );
+                    return;
+                }
+
                 if (result.status === ACTION_STATUS.SUCCESS) {
                     showSuccess(
                         result.truncated
