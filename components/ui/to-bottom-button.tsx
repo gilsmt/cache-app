@@ -34,12 +34,11 @@ export function ToBottomButton({
 }: ToBottomButtonProps) {
     const prefersReducedMotion = useReducedMotion();
     const [isVisible, setIsVisible] = React.useState(false);
-    const onStickChangeRef = React.useRef(onStickChange);
     const previousShouldStickRef = React.useRef<boolean | undefined>(undefined);
 
-    React.useEffect(() => {
-        onStickChangeRef.current = onStickChange;
-    });
+    const notifyStickChange = React.useEffectEvent((shouldStick: boolean) =>
+        onStickChange?.(shouldStick)
+    );
 
     React.useEffect(() => {
         const viewport = viewportRef.current;
@@ -54,7 +53,7 @@ export function ToBottomButton({
                 return;
             }
             previousShouldStickRef.current = shouldStick;
-            onStickChangeRef.current?.(shouldStick);
+            notifyStickChange(shouldStick);
         };
         updateStickState();
         viewport.addEventListener("scroll", updateStickState, {
@@ -74,7 +73,7 @@ export function ToBottomButton({
                 return;
             }
             previousShouldStickRef.current = true;
-            onStickChangeRef.current?.(true);
+            onStickChange?.(true);
             setIsVisible(false);
             viewport.scrollTo({
                 behavior: prefersReducedMotion ? "auto" : "smooth",

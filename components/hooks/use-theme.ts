@@ -24,10 +24,6 @@ const DEFAULT_THEME_SNAPSHOT: ThemeSnapshot = {
 const THEME_COLOR_META_NAME = "theme-color";
 const DYNAMIC_THEME_COLOR_SELECTOR = `meta[name="${THEME_COLOR_META_NAME}"][data-dynamic-theme-color="true"]`;
 
-// The store is the sole writer of theme state on the DOM. Application points,
-// in timing order: module init below (pre-hydration), ThemeRuntime's effect
-// (post-mount, once stylesheets and layout surfaces exist), setTheme, and the
-// external sync handlers.
 let listeners: Array<() => void> = [];
 let lastSnapshot: ThemeSnapshot | null = null;
 let mediaQuery: MediaQueryList | null = null;
@@ -140,7 +136,7 @@ function resolveIsDark(theme: Theme, systemDark: boolean) {
     return theme === "dark" || (theme === "system" && systemDark);
 }
 
-export function applyTheme(theme: Theme, suppressTransitions = false) {
+function applyTheme(theme: Theme, suppressTransitions = false) {
     const ownerDocument = getOwnerDocument();
     const ownerWindow = getOwnerWindow();
     const { documentElement } = ownerDocument;
@@ -211,6 +207,7 @@ function stopExternalSync() {
 function subscribe(listener: () => void): () => void {
     if (listeners.length === 0) {
         startExternalSync();
+        applyTheme(getStored());
     }
     listeners.push(listener);
 

@@ -840,21 +840,8 @@ function useSubmissionDialog({
 
 export function useSmartCollectionsToggle() {
     const { showError } = useCollectionStatus();
-    const {
-        disabled,
-        error: preferenceError,
-        isLoading,
-        mutate,
-    } = useSmartCollectionsPreference();
+    const { disabled, isLoading, mutate } = useSmartCollectionsPreference();
     const isEnabled = typeof disabled === "undefined" ? undefined : !disabled;
-
-    React.useEffect(() => {
-        if (preferenceError) {
-            log.error("Failed to load smart collections preference", {
-                error: preferenceError,
-            });
-        }
-    }, [preferenceError]);
 
     const setEnabled = useStableCallback(async (enabled: boolean) => {
         try {
@@ -3073,7 +3060,6 @@ function CollectionsListFavoritesItemPreviewVideo({
     src,
 }: CollectionsListFavoritesItemPreviewVideoProps): React.ReactElement | null {
     const shouldReduceMotion = useReducedMotion();
-    const videoRef = React.useRef<HTMLVideoElement | null>(null);
     const [hasFailed, setHasFailed] = React.useState(false);
     const [prevSrc, setPrevSrc] = React.useState(src);
 
@@ -3091,16 +3077,6 @@ function CollectionsListFavoritesItemPreviewVideo({
 
     const playbackSrc = hasFailed || shouldReduceMotion ? null : src || null;
 
-    React.useEffect(() => {
-        const video = videoRef.current;
-        if (!video || playbackSrc === null) {
-            return;
-        }
-        video.play().catch((error: unknown) => {
-            log.debug("Failed to autoplay favorites preview", { error });
-        });
-    }, [playbackSrc]);
-
     if (playbackSrc === null) {
         return null;
     }
@@ -3108,6 +3084,7 @@ function CollectionsListFavoritesItemPreviewVideo({
     return (
         <video
             aria-hidden
+            autoPlay
             className="pointer-events-none absolute inset-0 size-full object-contain"
             draggable="false"
             key={playbackSrc}
@@ -3116,7 +3093,6 @@ function CollectionsListFavoritesItemPreviewVideo({
             onError={handleError}
             playsInline
             preload="auto"
-            ref={videoRef}
             src={playbackSrc}
         />
     );

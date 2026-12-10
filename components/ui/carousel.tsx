@@ -228,21 +228,16 @@ function CarouselAutoplay({ autoPlayMs }: CarouselAutoPlayProps) {
 export function CarouselAutoplayIndicator({
     autoPlayMs,
 }: CarouselAutoPlayProps) {
-    const [value, setValue] = React.useState(100);
-
-    React.useEffect(() => {
-        let frameId = requestAnimationFrame(() => {
-            frameId = requestAnimationFrame(() => setValue(0));
-        });
-        return () => cancelAnimationFrame(frameId);
-    }, []);
+    const style: React.CSSProperties & { "--carousel-autoplay-ms": string } = {
+        "--carousel-autoplay-ms": `${autoPlayMs}ms`,
+    };
 
     return (
         <ProgressCircle
             aria-hidden
-            className="ml-9 size-3.5 shrink-0 motion-reduce:hidden"
-            transitionDurationMs={autoPlayMs}
-            value={value}
+            className="ml-9 size-3.5 shrink-0 motion-reduce:hidden motion-safe:[&>circle:last-child]:animate-[carousel-progress_var(--carousel-autoplay-ms)_ease-out_both]"
+            style={style}
+            value={0}
         />
     );
 }

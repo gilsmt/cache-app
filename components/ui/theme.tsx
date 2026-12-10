@@ -5,10 +5,9 @@ import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useGT } from "gt-next";
 import { Monitor, Moon, Sun } from "lucide-react";
-import * as React from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import type { Theme } from "@/components/hooks/use-theme";
-import { applyTheme, useTheme } from "@/components/hooks/use-theme";
+import { useTheme } from "@/components/hooks/use-theme";
 import { Button } from "@/components/ui/button";
 import { Group } from "@/components/ui/group";
 
@@ -79,10 +78,6 @@ export function ThemeSelector() {
 export function ThemeRuntime() {
     const gt = useGT();
     const { theme, setTheme } = useTheme();
-
-    React.useEffect(() => {
-        applyTheme(theme);
-    }, [theme]);
 
     const handleThemeToggle = useStableCallback(() => {
         setTheme(getNextTheme(theme));

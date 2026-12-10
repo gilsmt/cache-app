@@ -1,9 +1,5 @@
-"use client";
-
-import { useAnimationFrame } from "@base-ui/utils/useAnimationFrame";
 import { cn } from "cn";
-import { useReducedMotion } from "motion/react";
-import * as React from "react";
+import type * as React from "react";
 
 const DEFAULT_COLORS = [
     "#ff3b30",
@@ -15,9 +11,7 @@ const DEFAULT_COLORS = [
 ];
 
 const FRAME_DURATION_MS = 16.6667;
-const GRADIENT_PROGRESS_INITIAL = -25;
-const GRADIENT_PROGRESS_RANGE = 200;
-const MAX_FRAME_DELTA_MS = 64;
+const GRADIENT_PROGRESS_DISTANCE = 225;
 
 type Align = "left" | "center" | "right";
 
@@ -30,10 +24,6 @@ const JUSTIFY_CONTENT_BY_ALIGN: Record<
     right: "flex-end",
 };
 
-interface GradientWaveContainerStyle extends React.CSSProperties {
-    "--gi": number;
-}
-
 function buildGradientColorStops(
     colors: string[],
     bandCount: number,
@@ -41,7 +31,7 @@ function buildGradientColorStops(
 ): string {
     const baseColor = "var(--gradient-wave-base, rgb(29,29,31))";
     const colorStop = (color: string, offset: number) =>
-        `${color} calc((var(--gi) + ${offset}) * 1%)`;
+        `${color} calc((var(--gradient-wave-progress, 200) + ${offset}) * 1%)`;
     const bandColors = [...colors, ...colors].slice(0, bandCount);
 
     return [
@@ -51,10 +41,6 @@ function buildGradientColorStops(
         ),
         colorStop(baseColor, (bandColors.length + 2) * bandGap),
     ].join(", ");
-}
-
-function now(): number {
-    return globalThis.performance.now();
 }
 
 interface GradientWaveTextProps {
@@ -82,98 +68,21 @@ export function GradientWaveText({
     customColors,
     ariaLabel,
 }: GradientWaveTextProps) {
-    const prefersReducedMotion = useReducedMotion();
-    const animationFrame = useAnimationFrame();
-
-    const elementRef = React.useRef<HTMLDivElement | null>(null);
-    const timeRef = React.useRef(0);
-    const cyclesDoneRef = React.useRef(0);
-    const finishedRef = React.useRef(false);
-    const startedRef = React.useRef(false);
-    const startAtRef = React.useRef(0);
-
     const colorStops = buildGradientColorStops(
         customColors?.length ? customColors : DEFAULT_COLORS,
         bandCount,
         bandGap
     );
     const backgroundImageGradient = `radial-gradient(circle at left top, ${colorStops})`;
-
-    React.useEffect(() => {
-        const node = elementRef.current;
-        if (!node) {
-            return;
-        }
-        timeRef.current = GRADIENT_PROGRESS_INITIAL;
-        cyclesDoneRef.current = 0;
-        finishedRef.current = false;
-        startedRef.current = false;
-        startAtRef.current = now() + Math.max(0, delay * 1000);
-        node.style.setProperty("--gi", String(GRADIENT_PROGRESS_INITIAL));
-    }, [delay]);
-
-    React.useEffect(() => {
-        const node = elementRef.current;
-        if (!node) {
-            return;
-        }
-
-        if (prefersReducedMotion) {
-            timeRef.current = GRADIENT_PROGRESS_RANGE;
-            node.style.setProperty("--gi", String(GRADIENT_PROGRESS_RANGE));
-            return;
-        }
-
-        let last = now();
-
-        const tick = () => {
-            const now_ = now();
-            if (finishedRef.current) {
-                return;
-            }
-
-            if (!startedRef.current) {
-                if (now_ >= startAtRef.current) {
-                    startedRef.current = true;
-                    last = now_;
-                } else {
-                    animationFrame.request(tick);
-                    return;
-                }
-            }
-
-            const dt = Math.min(MAX_FRAME_DELTA_MS, now_ - last);
-            last = now_;
-
-            const increment = (dt * speed) / FRAME_DURATION_MS;
-            let next = timeRef.current + increment;
-
-            while (
-                next >= GRADIENT_PROGRESS_RANGE &&
-                cyclesDoneRef.current < 1
-            ) {
-                next -= GRADIENT_PROGRESS_RANGE;
-                cyclesDoneRef.current += 1;
-            }
-
-            if (cyclesDoneRef.current >= 1) {
-                timeRef.current = GRADIENT_PROGRESS_RANGE;
-                node.style.setProperty("--gi", String(GRADIENT_PROGRESS_RANGE));
-                finishedRef.current = true;
-                return;
-            }
-            timeRef.current = next;
-            node.style.setProperty("--gi", String(next));
-
-            animationFrame.request(tick);
-        };
-
-        animationFrame.request(tick);
-
-        return animationFrame.cancel;
-    }, [animationFrame, prefersReducedMotion, speed]);
+    const durationMs =
+        speed > 0
+            ? (GRADIENT_PROGRESS_DISTANCE * FRAME_DURATION_MS) / speed
+            : null;
 
     const spanStyle: React.CSSProperties = {
+        animationDelay:
+            durationMs === null ? undefined : `${Math.max(0, delay)}s`,
+        animationDuration: durationMs === null ? undefined : `${durationMs}ms`,
         backfaceVisibility: "hidden",
         backgroundClip: "text",
         backgroundImage: backgroundImageGradient,
@@ -192,11 +101,6 @@ export function GradientWaveText({
         WebkitTextFillColor: "transparent",
     };
 
-    const containerStyle: GradientWaveContainerStyle = {
-        "--gi": GRADIENT_PROGRESS_INITIAL,
-        justifyContent: JUSTIFY_CONTENT_BY_ALIGN[align],
-    };
-
     return (
         <div
             aria-label={ariaLabel}
@@ -204,11 +108,19 @@ export function GradientWaveText({
                 "flex size-full items-center overflow-clip",
                 className
             )}
-            ref={elementRef}
             role="img"
-            style={containerStyle}
+            style={{ justifyContent: JUSTIFY_CONTENT_BY_ALIGN[align] }}
         >
-            <span style={spanStyle}>{children}</span>
+            <span
+                className={
+                    durationMs === null
+                        ? undefined
+                        : "motion-safe:animate-[gradient-wave_linear_both]"
+                }
+                style={spanStyle}
+            >
+                {children}
+            </span>
         </div>
     );
 }

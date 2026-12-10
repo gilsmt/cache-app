@@ -1,9 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import type { CreateCollectionResponse } from "@/lib/api";
 import styles from "./popup.module.css";
 
 const NAME_MAX_LENGTH = 64;
 const DESCRIPTION_MAX_LENGTH = 1024;
+
+function focusCollectionName(input: HTMLInputElement | null) {
+    input?.focus();
+}
 
 export interface CollectionCreateViewProps {
     createCollection: (input: {
@@ -24,17 +28,6 @@ export function CollectionCreateView({
     const [error, setError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const labelId = useId();
-    const nameInputRef = useRef<HTMLInputElement>(null);
-
-    useEffect(() => {
-        setName("");
-        setDescription("");
-        setError(null);
-        const inputEl = nameInputRef.current;
-        if (inputEl) {
-            inputEl.focus();
-        }
-    }, []);
 
     const trimmedName = name.trim();
     const isNameValid = trimmedName.length > 0;
@@ -118,7 +111,7 @@ export function CollectionCreateView({
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={handleNameKeyDown}
                 placeholder="Collection name"
-                ref={nameInputRef}
+                ref={focusCollectionName}
                 type="text"
                 value={name}
             />
