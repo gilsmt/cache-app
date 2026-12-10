@@ -5,11 +5,11 @@ import { mapMembershipRelations } from "@/lib/collections/utils";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getMarkdownTextMetrics } from "@/lib/common/markdown";
 import { IntegrationUserError } from "@/lib/integrations/error";
-import { createNotionMarkdownPage } from "@/lib/integrations/sources/notion/api";
+import { createNotionMarkdownPage } from "@/lib/integrations/notion/api";
 import {
     buildNotionCollectionMarkdown,
     buildNotionNoteMarkdown,
-} from "@/lib/integrations/sources/notion/markdown";
+} from "@/lib/integrations/notion/markdown";
 import { prisma } from "@/prisma";
 
 const log = createLogger("integrations:notion");

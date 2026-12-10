@@ -13,11 +13,11 @@ import {
     IntegrationApiError,
     IntegrationUserError,
 } from "@/lib/integrations/error";
-import type { NotionSendResult as NotionServiceResult } from "@/lib/integrations/sources/notion/service";
+import type { NotionSendResult as NotionServiceResult } from "@/lib/integrations/notion/service";
 import {
     sendCollectionToNotion as sendCollectionToNotionService,
     sendNoteToNotion as sendNoteToNotionService,
-} from "@/lib/integrations/sources/notion/service";
+} from "@/lib/integrations/notion/service";
 
 const log = createLogger("integrations:notion:actions");
 
