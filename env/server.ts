@@ -40,6 +40,20 @@ export const serverEnv = createEnv({
         GT_PROJECT_ID: z.string().optional(),
         NOTION_CLIENT_ID: z.string().optional(),
         NOTION_CLIENT_SECRET: z.string().optional(),
+        OPENAI_COMPATIBLE_API_KEY: z.string().trim().min(1).optional(),
+        OPENAI_COMPATIBLE_BASE_URL: z
+            .url({ protocol: /^https$/u })
+            .refine((value) => {
+                const url = URL.parse(value);
+                return (
+                    url !== null &&
+                    !url.username &&
+                    !url.password &&
+                    !url.search &&
+                    !url.hash
+                );
+            }, "Use an HTTPS API base URL without credentials, query, or fragment.")
+            .optional(),
         OPENROUTER_API_KEY: z.string().optional(),
         PINTEREST_CLIENT_ID: z.string().optional(),
         PINTEREST_CLIENT_SECRET: z.string().optional(),

@@ -203,6 +203,7 @@ interface GenerationInput {
 interface StructuredGenerationInput<T> extends GenerationInput {
     maxOutputTokens: number;
     parts?: GenerationContent;
+    preferDirectAnswer?: boolean;
     prompt: string;
     schema: z.ZodType<T>;
     system?: string;
@@ -234,6 +235,12 @@ export function generateStructured<T>(
                   }
                 : { prompt: input.prompt }),
             output: Output.object({ schema: input.schema }),
+            ...(input.preferDirectAnswer &&
+            typeof model !== "string" &&
+            model.provider === "openai.responses" &&
+            model.modelId === "gpt-6-luna"
+                ? { providerOptions: { openai: { reasoningEffort: "none" } } }
+                : {}),
             ...(input.temperature === undefined
                 ? {}
                 : { temperature: input.temperature }),

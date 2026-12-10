@@ -38,6 +38,7 @@
     },
     "dependencies": {
         "@ai-sdk/google": "4.0.137",
+        "@ai-sdk/openai": "4.0.133",
         "@ai-sdk/react": "4.0.199",
         "@ai-sdk/workflow": "2.0.126",
         "@arcjet/next": "1.17.0",
