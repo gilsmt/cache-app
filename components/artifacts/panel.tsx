@@ -728,10 +728,12 @@ function useSideTab(): void {
 
         let mergedItems = persistedItems;
         let mergedIndex = persistedIndex;
-        for (const entry of current.items) {
+        for (const [index, entry] of current.items.entries()) {
             const tabs = addSideTabEntry(mergedItems, entry);
             mergedItems = tabs.items;
-            mergedIndex = tabs.activeIndex;
+            if (index === current.activeIndex) {
+                mergedIndex = tabs.activeIndex;
+            }
         }
         sideStoreActions.setItems(mergedItems);
         sideStoreActions.setActiveIndex(mergedIndex);
