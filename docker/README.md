@@ -8,12 +8,12 @@ Self-host Cache with Docker for total control over your data. Cache has zero tel
 
 ### Production (app + PostgreSQL + Redis)
 
-```bash
-# 1. Configure environment
-cp .env.example .env
-# Edit .env — set SELF_HOSTED=true and at minimum set BETTER_AUTH_SECRET, GEMINI_API_KEY, DATABASE_URL, REDIS_URL
+If you're starting fresh, copy `.env.example` to `.env`. If you're upgrading, edit your existing `.env` rather than replacing it.
 
-# 2. Build and start
+Set `SELF_HOSTED=true`, `BETTER_AUTH_SECRET`, and the [AI provider variables](../README.md#ai-provider).
+
+```bash
+# Build and start
 # --env-file .env makes Compose read the repo-root .env for interpolation;
 # the compose files' own env_file entries load it as the container env.
 docker compose --env-file .env -f docker/production/docker-compose.yml up --build

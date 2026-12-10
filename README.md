@@ -44,14 +44,14 @@ The Cache App is still evolving, and its features and workflows will continue to
 
 You can self-host the Cache App for total control over your data and design. Cache has zero telemetry by default.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fgilsmt%2Fcache-app&env=DATABASE_URL,DIRECT_DATABASE_URL,BETTER_AUTH_SECRET,GEMINI_API_KEY,AI_GATEWAY_API_KEY)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fgilsmt%2Fcache-app&env=DATABASE_URL,DIRECT_DATABASE_URL,BETTER_AUTH_SECRET,OPENAI_COMPATIBLE_BASE_URL,OPENAI_COMPATIBLE_API_KEY)
 
 ### Prerequisites
 
 - [Bun](https://bun.com/) (version pinned in `package.json`)
 - [Node.js 26.x](https://nodejs.org/) (see `.nvmrc`)
 - PostgreSQL 12+ (local or remote)
-- An AI provider key: [Google Gemini](https://aistudio.google.com/apikey) for the default model, [OpenRouter](https://openrouter.ai/keys) for OpenRouter model references, or [AI Gateway](https://vercel.com/docs/ai-gateway) for its model catalog; see `.env.example`.
+- An [AI provider configuration](#ai-provider)
 - [Docker](https://www.docker.com/) (optional)
 
 To use an [AI Gateway Virtual Model](https://vercel.com/docs/ai-gateway/models-and-providers/virtual-models), set `CACHE_AI_MODEL=vmc/<slug>` alongside `AI_GATEWAY_API_KEY`. Cache uses it for text generation and automation workflows. Once configured, you can change the model behind the slug in Vercel without changing Cache's configuration or redeploying the app.
