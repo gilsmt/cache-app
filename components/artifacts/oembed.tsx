@@ -9,9 +9,12 @@ import { useOembed } from "@/components/hooks/queries/use-oembed";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import type { Oembed as OembedData } from "@/lib/common/oembed";
-import { hasOembedSupport } from "@/lib/common/oembed";
 import { isHttpUrl, parseDisplayUrl, parseValidUrl } from "@/lib/common/url";
+import type { Oembed as OembedData } from "@/lib/preview/oembed";
+import {
+    hasOembedSupport,
+    isAllowedOembedIframeUrl,
+} from "@/lib/preview/oembed";
 
 const PREVIEW_LOADING_TIMEOUT_MS = 8000;
 
@@ -22,13 +25,6 @@ const OEMBED_IFRAME_ALLOW =
     "accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share";
 const OEMBED_SRCDOC_CSP =
     "default-src 'none'; img-src https: data:; font-src https: data:; style-src 'unsafe-inline' https:; script-src 'unsafe-inline' https:; connect-src https:; media-src https: data: blob:; frame-src https:; object-src 'none'; form-action 'none';";
-
-const YOUTUBE_IFRAME_HOSTS = new Set([
-    "youtube.com",
-    "www.youtube.com",
-    "youtube-nocookie.com",
-    "www.youtube-nocookie.com",
-]);
 
 type IframeStatus = "loading" | "settled" | "timed-out";
 
@@ -41,33 +37,6 @@ function getOembedIframeSrc(oembed: OembedData): string | null {
     return url && isAllowedOembedIframeUrl(url, oembed.provider)
         ? url.href
         : null;
-}
-
-function isAllowedOembedIframeUrl(url: URL, provider: string): boolean {
-    if (url.protocol !== "https:") {
-        return false;
-    }
-    const hostname = url.hostname.toLowerCase();
-    const isPath = (p: string) => url.pathname.startsWith(p);
-
-    switch (provider) {
-        case "youtube":
-            return YOUTUBE_IFRAME_HOSTS.has(hostname) && isPath("/embed/");
-        case "vimeo":
-            return hostname === "player.vimeo.com" && isPath("/video/");
-        case "spotify":
-            return hostname === "open.spotify.com" && isPath("/embed/");
-        case "soundcloud":
-            return hostname === "w.soundcloud.com";
-        case "codepen":
-            return hostname === "codepen.io";
-        case "codesandbox":
-            return hostname === "codesandbox.io";
-        case "figma":
-            return hostname === "www.figma.com" && url.pathname === "/embed";
-        default:
-            return false;
-    }
 }
 
 function buildOembedSrcDocument(html: string): string {
