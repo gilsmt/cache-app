@@ -1,19 +1,13 @@
 import "server-only";
 import type { FilePart, LanguageModel, TextPart } from "ai";
-import {
-    APICallError,
-    generateText,
-    LoadAPIKeyError,
-    Output,
-    RetryError,
-} from "ai";
+import { APICallError, generateText, LoadAPIKeyError, Output } from "ai";
 import type * as z from "zod";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { isRecord } from "@/lib/common/object";
 import {
     EmptyGenerationOutputError,
     GenAiConfigurationError,
     GenAiGenerationError,
+    unwrapProviderError,
 } from "./error";
 import { resolveRegisteredModel } from "./resolver";
 
@@ -70,34 +64,6 @@ function classifyGenerationError(
     };
 }
 
-function unwrapProviderError(
-    error: unknown,
-    seen = new Set<unknown>()
-): unknown {
-    if (seen.has(error)) {
-        return error;
-    }
-    seen.add(error);
-
-    if (APICallError.isInstance(error) || LoadAPIKeyError.isInstance(error)) {
-        return error;
-    }
-
-    if (GenAiConfigurationError.isInstance(error)) {
-        return error;
-    }
-
-    if (RetryError.isInstance(error)) {
-        return unwrapProviderError(error.lastError, seen);
-    }
-
-    if (!(isRecord(error) && error.cause)) {
-        return error;
-    }
-
-    return unwrapProviderError(error.cause, seen);
-}
-
 function classifyProviderError(
     error: APICallError
 ): GenerationErrorClassification {
@@ -143,13 +109,13 @@ function classifyProviderError(
     }
     if (statusCode === 404) {
         return {
-            message: error.message,
+            message: "The configured AI model or endpoint is unavailable.",
             status: 404,
         };
     }
 
     return {
-        message: error.message,
+        message: "The AI service could not process this request.",
         status: statusCode ?? 500,
     };
 }

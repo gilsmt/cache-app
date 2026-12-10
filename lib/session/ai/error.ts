@@ -1,7 +1,9 @@
+import { APICallError, LoadAPIKeyError, RetryError } from "ai";
 import * as z from "zod";
 import { PRICE_TYPES } from "@/lib/billing/types";
 import { TaggedError } from "@/lib/common/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import { isRecord } from "@/lib/common/object";
 
 const log = createLogger("intelligence:pipeline");
 
@@ -44,6 +46,63 @@ export const EmptyGenerationOutputError = TaggedError.create(
     "EmptyGenerationOutputError",
     z.object({})
 );
+
+export function unwrapProviderError(
+    error: unknown,
+    seen = new Set<unknown>()
+): unknown {
+    if (seen.has(error)) {
+        return error;
+    }
+    seen.add(error);
+
+    if (APICallError.isInstance(error) || LoadAPIKeyError.isInstance(error)) {
+        return error;
+    }
+
+    if (GenAiConfigurationError.isInstance(error)) {
+        return error;
+    }
+
+    if (RetryError.isInstance(error)) {
+        return unwrapProviderError(error.lastError, seen);
+    }
+
+    if (!(isRecord(error) && error.cause)) {
+        return error;
+    }
+
+    return unwrapProviderError(error.cause, seen);
+}
+
+export function getGenerationErrorLogFields(error: unknown): {
+    kind: "provider" | "configuration" | "generation" | "unknown";
+    retryable?: boolean;
+    status?: number;
+} {
+    const cause = unwrapProviderError(error);
+
+    if (APICallError.isInstance(cause)) {
+        return {
+            kind: "provider",
+            retryable: cause.isRetryable,
+            status: cause.statusCode,
+        };
+    }
+
+    if (
+        LoadAPIKeyError.isInstance(cause) ||
+        GenAiConfigurationError.isInstance(cause)
+    ) {
+        return { kind: "configuration" };
+    }
+
+    if (GenAiGenerationError.isInstance(error)) {
+        return { kind: "generation", status: error.data.status };
+    }
+
+    return { kind: "unknown" };
+}
 
 export type GenerationActionStatus =
     | "ERROR"
@@ -90,7 +149,7 @@ export function mapGenerationFailure(
         };
     }
 
-    log.error(`Failed to ${args.logLabel}`, error);
+    log.error(`Failed to ${args.logLabel}`, getGenerationErrorLogFields(error));
     return {
         message: args.fallbackMessage,
         status: "ERROR",
