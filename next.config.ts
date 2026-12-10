@@ -103,6 +103,10 @@ const nextConfig: NextConfig = {
         ];
     },
     images: {
+        localPatterns: [
+            { pathname: "/_next/static/media/**", search: "" },
+            { pathname: "/_next/static/immutable/media/**", search: "" },
+        ],
         minimumCacheTTL: 2_678_400, // 31 days
     },
     output:

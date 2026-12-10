@@ -548,7 +548,7 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
                     )}
                 </HeatGraph.Tooltip>
             </HeatGraph.Root>
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <SummaryActivityStatus count={yearCount} />
                 <div
                     aria-hidden="true"
