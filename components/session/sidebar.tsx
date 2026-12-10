@@ -1,13 +1,6 @@
 import { cn } from "cn";
 import { msg, T } from "gt-next";
-import {
-    ClockFading,
-    Compass,
-    Ellipsis,
-    History,
-    MessageSquare,
-    SquarePen,
-} from "lucide-react";
+import { Clock, Compass, Ellipsis, History, MessageSquare } from "lucide-react";
 import type * as React from "react";
 import { Suspense } from "react";
 import {
@@ -22,6 +15,7 @@ import {
 import { AutomationsCount } from "@/components/automations/count";
 import { CommentsCount } from "@/components/comments/count";
 import { DeletedCount } from "@/components/deleted/count";
+import { NewThreadNavigationItem } from "@/components/session/new-thread";
 import { OfflineBadge } from "@/components/ui/offline";
 import {
     Sidebar,
@@ -75,7 +69,7 @@ export function SidebarPanel({
                         </SidebarNavigationItem>
                         <SidebarNavigationItem
                             href="/automations"
-                            icon={<ClockFading />}
+                            icon={<Clock />}
                             label={msg("Automations")}
                             shortcutKeys="mod+alt+a"
                             trailing={
@@ -86,13 +80,7 @@ export function SidebarPanel({
                         >
                             <T>Automations</T>
                         </SidebarNavigationItem>
-                        <SidebarNavigationItem
-                            href="/c/new"
-                            icon={<SquarePen />}
-                            label={msg("New chat")}
-                        >
-                            <T>New chat</T>
-                        </SidebarNavigationItem>
+                        <NewThreadNavigationItem />
                         <SidebarMenu>
                             <SidebarMenuTrigger icon={<Ellipsis />}>
                                 <T context="sidebar.more-menu">More</T>

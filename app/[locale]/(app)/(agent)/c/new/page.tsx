@@ -6,10 +6,9 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import * as React from "react";
 import { buildPageMetadata } from "@/app/metadata";
-import { Thread } from "@/components/session/thread";
+import { NewThread } from "@/components/session/thread";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSessionUserId } from "@/lib/auth/session";
-import { THREAD_NEW_ROUTE_ID } from "@/lib/session/threads/constants";
 
 export const instant = false;
 
@@ -68,11 +67,7 @@ async function NewThreadPageBody() {
                         </span>
                     </h1>
                 </header>
-                <Thread
-                    initialMessages={[]}
-                    sources={[]}
-                    threadId={THREAD_NEW_ROUTE_ID}
-                />
+                <NewThread />
             </div>
         </div>
     );

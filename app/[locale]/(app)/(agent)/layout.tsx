@@ -1,6 +1,7 @@
 import { T } from "gt-next";
 import { connection } from "next/server";
 import * as React from "react";
+import { NewThreadDraftProvider } from "@/components/session/new-thread";
 import { SidebarPanel } from "@/components/session/sidebar";
 import { Threads } from "@/components/session/threads";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
@@ -13,7 +14,7 @@ import {
 
 export default function ThreadsLayout({ children }: React.PropsWithChildren) {
     return (
-        <>
+        <NewThreadDraftProvider>
             <SidebarPanel>
                 <ErrorBoundary title={<T>Could not load conversations</T>}>
                     <React.Suspense fallback={<ThreadsSidebarSkeleton />}>
@@ -22,7 +23,7 @@ export default function ThreadsLayout({ children }: React.PropsWithChildren) {
                 </ErrorBoundary>
             </SidebarPanel>
             {children}
-        </>
+        </NewThreadDraftProvider>
     );
 }
 

@@ -39,6 +39,7 @@ import {
     ReadAloudResponseButton,
     useComposerContext,
 } from "@/components/session/composer";
+import { useNewThreadDraft } from "@/components/session/new-thread";
 import {
     Alert,
     AlertAction,
@@ -56,13 +57,14 @@ import { ToBottomButton } from "@/components/ui/to-bottom-button";
 import { getErrorMessage } from "@/lib/common/error";
 import { isSubmitKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { isHttpUrl, normalizeURL } from "@/lib/common/url";
+import { isHttpUrl, normalizePathname, normalizeURL } from "@/lib/common/url";
 import { AI_INPUT_MAX_LENGTH } from "@/lib/session/ai/constants";
 import { THREAD_NEW_ROUTE_ID } from "@/lib/session/threads/constants";
 import {
     getMessageCreatedAt,
     getMessageText,
 } from "@/lib/session/threads/message";
+import { getThreadNavigationRevision } from "@/lib/session/threads/navigation";
 import type { ThreadSource } from "@/lib/session/threads/sources";
 import {
     INCOMPLETE_THREAD_STREAM_ERROR,
@@ -114,30 +116,6 @@ interface DictationPress {
 }
 
 const log = createLogger("Threads");
-
-function useMessageTimestampStatus(createdAtMs: number) {
-    const expiresAt = createdAtMs + MESSAGE_RECENCY_MS;
-
-    return React.useSyncExternalStore(
-        (onExpire) => {
-            const now = Date.now();
-            if (now < createdAtMs || now >= expiresAt) {
-                return () => undefined;
-            }
-
-            const timeout = window.setTimeout(onExpire, expiresAt - now);
-            return () => window.clearTimeout(timeout);
-        },
-        () => {
-            const now = Date.now();
-            return now >= createdAtMs && now < expiresAt
-                ? "recent"
-                : "absolute";
-        },
-        // Server and browser may have different clocks and time zones.
-        () => "server"
-    );
-}
 
 function useThreadDictation() {
     const gt = useGT();
@@ -403,6 +381,30 @@ function disposeDictation(session: DictationSession) {
     }
 }
 
+function useMessageTimestampStatus(createdAtMs: number) {
+    const expiresAt = createdAtMs + MESSAGE_RECENCY_MS;
+
+    return React.useSyncExternalStore(
+        (onExpire) => {
+            const now = Date.now();
+            if (now < createdAtMs || now >= expiresAt) {
+                return () => undefined;
+            }
+
+            const timeout = window.setTimeout(onExpire, expiresAt - now);
+            return () => window.clearTimeout(timeout);
+        },
+        () => {
+            const now = Date.now();
+            return now >= createdAtMs && now < expiresAt
+                ? "recent"
+                : "absolute";
+        },
+        // Server and browser may have different clocks and time zones.
+        () => "server"
+    );
+}
+
 function createThreadTransport(
     threadId: string,
     createdThreadId: React.RefObject<string | null>
@@ -457,20 +459,61 @@ function isActiveThreadToolState(state: string): boolean {
     );
 }
 
+export function NewThread() {
+    const draft = useNewThreadDraft();
+    const localizeHref = useLocalizeHref();
+    const router = useRouter();
+    const handleCreated = React.useCallback(
+        (id: string) => {
+            if (
+                normalizePathname(window.location.pathname) !==
+                    normalizePathname(localizeHref("/c/new")) ||
+                !draft?.isCurrent(draft.generation)
+            ) {
+                return;
+            }
+            router.replace(localizeHref(`/c/${id}`));
+            router.refresh();
+        },
+        [draft, localizeHref, router]
+    );
+    if (!draft) {
+        throw new Error(
+            "NewThread must be used within NewThreadDraftProvider."
+        );
+    }
+
+    return (
+        <Thread
+            initialMessages={[]}
+            key={draft.generation}
+            onCreated={handleCreated}
+            sources={[]}
+            threadId={THREAD_NEW_ROUTE_ID}
+        />
+    );
+}
+
 interface ThreadProps {
     initialMessages: UIMessage[];
+    onCreated?: (threadId: string) => void;
     sources: ThreadSource[];
     threadId: string;
 }
 
-export function Thread({ initialMessages, sources, threadId }: ThreadProps) {
+export function Thread({
+    initialMessages,
+    onCreated,
+    sources,
+    threadId,
+}: ThreadProps) {
     const gt = useGT();
     const animationFrame = useAnimationFrame();
-    const localizeHref = useLocalizeHref();
     const router = useRouter();
     const createdThreadIdRef = React.useRef<string | null>(
         threadId === THREAD_NEW_ROUTE_ID ? null : threadId
     );
+    const draftNavigationRevisionRef = React.useRef(0);
 
     const { error, messages, regenerate, sendMessage, status, stop } = useChat({
         id: threadId,
@@ -485,21 +528,26 @@ export function Thread({ initialMessages, sources, threadId }: ThreadProps) {
             }
             createdThreadIdRef.current = dataPart.data;
         },
-        onFinish: ({ isAbort, isDisconnect, isError }) => {
-            if (
-                threadId !== THREAD_NEW_ROUTE_ID ||
-                isAbort ||
-                isDisconnect ||
-                isError
-            ) {
+        onFinish: ({ isAbort, isDisconnect, isError, message }) => {
+            if (isAbort || isDisconnect || isError) {
                 return;
             }
-            const createdThreadId = createdThreadIdRef.current;
-            if (!createdThreadId) {
+
+            if (threadId === THREAD_NEW_ROUTE_ID) {
+                const createdThreadId = createdThreadIdRef.current;
+                if (
+                    createdThreadId &&
+                    draftNavigationRevisionRef.current ===
+                        getThreadNavigationRevision()
+                ) {
+                    onCreated?.(createdThreadId);
+                }
                 return;
             }
-            router.replace(localizeHref(`/c/${createdThreadId}`));
-            router.refresh();
+
+            if (getMessageText(message).trim()) {
+                router.refresh();
+            }
         },
         transport: createThreadTransport(threadId, createdThreadIdRef),
     });
@@ -551,6 +599,10 @@ export function Thread({ initialMessages, sources, threadId }: ThreadProps) {
     const handleSubmit = useStableCallback(
         (text: string, files: FileUIPart[]) => {
             shouldStickRef.current = true;
+            if (threadId === THREAD_NEW_ROUTE_ID) {
+                draftNavigationRevisionRef.current =
+                    getThreadNavigationRevision();
+            }
             sendMessage({
                 files,
                 metadata: { createdAt: new Date().toISOString() },
@@ -561,6 +613,9 @@ export function Thread({ initialMessages, sources, threadId }: ThreadProps) {
 
     const handleRetry = useStableCallback(() => {
         shouldStickRef.current = true;
+        if (threadId === THREAD_NEW_ROUTE_ID) {
+            draftNavigationRevisionRef.current = getThreadNavigationRevision();
+        }
         regenerate();
     });
 
@@ -660,7 +715,7 @@ export function Thread({ initialMessages, sources, threadId }: ThreadProps) {
                     onStop={stop}
                     onSubmit={handleSubmit}
                 >
-                    <ThreadComposerInput />
+                    <ThreadComposerInput key={threadId} />
                 </Composer>
             </div>
         </div>
