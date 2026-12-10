@@ -1324,74 +1324,73 @@ async function syncMissingPendingRunsForOverdueAutomations(
     now: Date,
     limit: number
 ) {
+    const where = {
+        nextRunAtUtc: { lte: now },
+        runs: {
+            none: {
+                trigger: AutomationTrigger.schedule,
+                status: AutomationRunStatus.pending,
+            },
+        },
+        status: AutomationStatus.active,
+    } satisfies Prisma.AutomationWhereInput;
+
     try {
         const overdue = await prisma.automation.findMany({
-            include: {
-                collection: true,
-            },
-            orderBy: {
-                nextRunAtUtc: "asc",
-            },
+            orderBy: { nextRunAtUtc: "asc" },
+            select: { id: true, userId: true },
             take: limit,
-            where: {
-                nextRunAtUtc: {
-                    lte: now,
-                },
-                runs: {
-                    none: {
-                        trigger: AutomationTrigger.schedule,
-                        status: AutomationRunStatus.pending,
-                    },
-                },
-                status: AutomationStatus.active,
-            },
+            where,
         });
-        if (overdue.length === 0) {
-            return;
-        }
 
-        const data: Prisma.AutomationRunCreateManyInput[] = [];
         for (const automation of overdue) {
-            if (!automation.nextRunAtUtc) {
-                continue;
-            }
-            let schedule: AutomationScheduleData;
             try {
-                schedule = getAutomationSchedule(automation);
-            } catch {
-                log.warn("Skipped overdue automation with invalid schedule", {
-                    automationId: automation.id,
-                });
-                continue;
-            }
-            data.push({
-                automationId: automation.id,
-                collectionIdSnapshot: automation.collectionId,
-                collectionNameSnapshot:
-                    automation.collection?.name ??
-                    automation.collectionNameSnapshot,
-                payloadScopeSnapshot: automation.payloadScope,
-                promptSnapshot: automation.prompt,
-                scheduledForUtc: automation.nextRunAtUtc,
-                scheduleSnapshot: buildScheduleSnapshotJson({
-                    nextRunAtUtc: automation.nextRunAtUtc,
-                    schedule,
-                }),
-                status: AutomationRunStatus.pending,
-                templateKeySnapshot: automation.templateKey,
-                userId: automation.userId,
-            });
-        }
-        if (data.length === 0) {
-            return;
-        }
+                await prisma.$transaction(async (tx) => {
+                    await lockOwnedAutomation(tx, {
+                        automationId: automation.id,
+                        userId: automation.userId,
+                    });
+                    const current = await tx.automation.findFirst({
+                        include: { collection: true },
+                        where: { ...where, id: automation.id },
+                    });
+                    if (!current?.nextRunAtUtc) {
+                        return;
+                    }
 
-        await prisma.automationRun.createMany({
-            data,
-            skipDuplicates: true,
-        });
+                    const occupiedSlot = await tx.automationRun.findFirst({
+                        select: { id: true },
+                        where: {
+                            automationId: current.id,
+                            scheduledForUtc: current.nextRunAtUtc,
+                            trigger: AutomationTrigger.schedule,
+                        },
+                    });
+                    if (!occupiedSlot) {
+                        await createPendingRun(
+                            tx,
+                            current,
+                            current.nextRunAtUtc
+                        );
+                        return;
+                    }
+
+                    // A previously claimed slot must not be replayed as a new run.
+                    await materializeNextScheduledRun(tx, current, {
+                        now,
+                        previousScheduledForUtc: current.nextRunAtUtc,
+                    });
+                });
+            } catch (error) {
+                log.warn("Failed to sync overdue automation", {
+                    automationId: automation.id,
+                    error:
+                        error instanceof Error ? error.message : String(error),
+                });
+            }
+        }
     } catch (error) {
-        log.warn("Failed to sync overdue automation schedules", {
+        log.warn("Failed to list overdue automations", {
             error: error instanceof Error ? error.message : String(error),
         });
     }
@@ -1489,11 +1488,10 @@ async function claimAutomationRun(args: {
                     userId: run.userId,
                 });
                 if (run.trigger === AutomationTrigger.schedule) {
-                    await materializeNextRunAfterClaim(
-                        tx,
-                        run.automation,
-                        args.now
-                    );
+                    await materializeNextScheduledRun(tx, run.automation, {
+                        now: args.now,
+                        previousScheduledForUtc: run.scheduledForUtc,
+                    });
                 }
                 return { status: "skipped" };
             }
@@ -1518,11 +1516,10 @@ async function claimAutomationRun(args: {
             }
 
             if (run.trigger === AutomationTrigger.schedule) {
-                await materializeNextRunAfterClaim(
-                    tx,
-                    run.automation,
-                    args.now
-                );
+                await materializeNextScheduledRun(tx, run.automation, {
+                    now: args.now,
+                    previousScheduledForUtc: run.scheduledForUtc,
+                });
             }
 
             return { leaseId, status: "claimed" };
@@ -1531,13 +1528,20 @@ async function claimAutomationRun(args: {
     return claim;
 }
 
-async function materializeNextRunAfterClaim(
+async function materializeNextScheduledRun(
     tx: AutomationTransaction,
     automation: AutomationForRunSnapshot,
-    now: Date
+    {
+        now,
+        previousScheduledForUtc,
+    }: {
+        now: Date;
+        previousScheduledForUtc: Date;
+    }
 ) {
     const nextRunAtUtc = computeNextRunAtUtc({
         afterUtc: now,
+        previousScheduledForUtc,
         schedule: getAutomationSchedule(automation),
     });
 

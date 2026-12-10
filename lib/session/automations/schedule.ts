@@ -51,16 +51,27 @@ export function validateAutomationSchedule(
 
 export function computeNextRunAtUtc(args: {
     afterUtc: Date;
+    previousScheduledForUtc?: Date;
     schedule: AutomationScheduleInput;
 }): Date {
-    const { afterUtc, schedule } = args;
+    const { afterUtc, previousScheduledForUtc, schedule } = args;
     if (!validateAutomationSchedule(schedule)) {
         throw new Error("Invalid automation schedule.");
     }
 
+    // Compare epoch values below because zoned isAfter can recalculate the DST offset.
     const localAfter = dayjs(afterUtc).tz(schedule.timezone);
     const candidate = computeLocalCandidateAfter(localAfter, schedule);
-
+    if (
+        previousScheduledForUtc &&
+        formatLocalDate(candidate) ===
+            formatLocalDate(
+                dayjs(previousScheduledForUtc).tz(schedule.timezone)
+            )
+    ) {
+        // A clock fold can expose the same scheduled wall time at a second instant.
+        return computeLocalCandidateAfter(candidate, schedule).utc().toDate();
+    }
     return candidate.utc().toDate();
 }
 
@@ -96,7 +107,7 @@ function advanceDaily(
         schedule.timeOfDayMinutes,
         schedule.timezone
     );
-    if (!candidate.isAfter(localAfter)) {
+    if (candidate.valueOf() <= localAfter.valueOf()) {
         candidate = buildLocalWallClockCandidate(
             localAfter.add(1, "day"),
             schedule.timeOfDayMinutes,
@@ -115,7 +126,7 @@ function advanceWeekly(
         schedule.timeOfDayMinutes,
         schedule.timezone
     );
-    if (!candidate.isAfter(localAfter)) {
+    if (candidate.valueOf() <= localAfter.valueOf()) {
         candidate = buildLocalWallClockCandidate(
             candidate.add(1, "week"),
             schedule.timeOfDayMinutes,
@@ -130,7 +141,7 @@ function advanceMonthly(
     schedule: AutomationScheduleInput
 ): Dayjs {
     let candidate = buildMonthlyCandidate(localAfter, schedule);
-    if (!candidate.isAfter(localAfter)) {
+    if (candidate.valueOf() <= localAfter.valueOf()) {
         candidate = buildMonthlyCandidate(localAfter.add(1, "month"), schedule);
     }
     return candidate;
