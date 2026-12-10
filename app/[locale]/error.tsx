@@ -1,6 +1,5 @@
 "use client";
 
-import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { T } from "gt-next";
 import Link from "gt-next/link";
 import { useEffect } from "react";
@@ -18,16 +17,14 @@ interface NextError extends Error {
 
 export default function ErrorPage({
     error,
-    reset,
+    retry,
 }: {
     error: NextError;
-    reset: () => void;
+    retry: () => void;
 }) {
     useEffect(() => {
         log.error(JSON.stringify(error));
     }, [error]);
-
-    const handleReset = useStableCallback(() => reset());
 
     return (
         <PageShell>
@@ -40,7 +37,7 @@ export default function ErrorPage({
                     <T>We encountered an unexpected error…</T>
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
-                    <Button onClick={handleReset}>
+                    <Button onClick={retry}>
                         <T>Try again</T>
                     </Button>
                     <Link
