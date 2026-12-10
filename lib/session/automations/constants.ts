@@ -30,104 +30,106 @@ export interface AutomationTemplate extends AutomationTemplateDefinition {
 export const AUTOMATION_TEMPLATE_DEFINITIONS = {
     collection_brief: {
         defaultCadence: "weekly",
-        prompt: "Write a share-ready brief for the collection this automation is scoped to. If it is not scoped to a collection, pick the collection with the most recent saves and say which one. State the audience you are writing for in one line (for example, a collaborator unfamiliar with the collection). Lead with 3 themes in the collection, then list at most 6 standout items with a one-line reason and a link. End with 3 questions a new reader would ask. Do not quote private notes verbatim; paraphrase or omit them. If the collection has too few items, say so.",
+        prompt: "Write a private briefing for someone new to this collection. If the run covers the whole library, choose one collection with a coherent topic from the saves you inspected and name it. Open with what the collection is useful for, then explain up to 3 supported themes and point to up to 5 good starting items, with one reason for each. Paraphrase private notes; omit sensitive details. Name one genuine gap if it would help. If there are only a few related saves, give a short starter shortlist instead of stretching them into themes.",
         summary:
-            "A share-ready brief of one collection's themes and standout items.",
+            "A starting guide to one collection: its purpose, themes, and best first reads.",
         title: "Collection Brief",
     },
     collection_health: {
         defaultCadence: "monthly",
-        prompt: "Audit the collections represented in the items you inspect. Report: the 3 collections with the most recent activity, up to 3 collections that have gone quiet for more than 90 days, and up to 3 items that look misfiled based on their caption and collection names. Use counts from the items you actually inspected and state the sample size. End with 3 concrete cleanup suggestions. Do not claim a collection is empty or neglected unless the inspected items support it. Do not propose deleting anything.",
+        prompt: "Review collection hygiene in the saves you can inspect. Identify up to 3 concrete cases where an item seems better suited to another collection already seen in the sample or where two observed collection names appear to overlap. Explain each suggestion using item evidence and note when a filing choice may be intentional. If scoped to one collection, check only the fit of its items; don't assume you know what else is filed elsewhere. Finish with one low-risk cleanup to consider if supported. Never claim a collection is empty, abandoned, or inactive from a sample; don't move or delete anything.",
         summary:
-            "A sample audit of collection activity, misfiled items, and quiet collections.",
+            "Spot possible filing mismatches and overlapping collections without changing your library.",
         title: "Collection Health",
     },
     daily_digest: {
         defaultCadence: "daily",
-        prompt: "Review the items saved in the last 24 hours. Pick at most 5 that are worth attention today, ranked by usefulness. For each, write one line on what it is and one line on why it matters now, with a link. Group closely related saves under one heading instead of repeating them. End with one thing to do today. If nothing clears the bar, say 'Quiet day: N saved, none worth your attention.' Do not pad.",
+        prompt: "Look at saves added in the 24 hours before the scheduled run time, using saved time rather than publication time. Start with the one save most worth opening, if any, and say why. Add up to 3 other useful saves; group overlapping items and use a title and one sentence per entry. Use captions or note previews as evidence, not guesses about the underlying page. Suggest one practical next step only if a save supports it. If there were no recent saves in the inspected data, say so in one line; if there were saves but no clear priorities, don't force a ranking.",
         summary:
-            "A short, ranked digest of what you saved today and what deserves attention now.",
+            "A quick look at the last 24 hours of saves, led by what to open first.",
         title: "Daily Digest",
     },
     decision_memo: {
         defaultCadence: "monthly",
-        prompt: "Use the items available to this run to write a decision memo. If the run is scoped to a collection, treat it as the decision context; otherwise pick the collection with the most recent saves and say which one. State the decision the saves point to. Then give a small criteria table with the options as rows, the criteria as columns, and 'unknown' where the saves do not say. List the evidence for each option with links. Recommend one option and state the one fact that would change the recommendation. If the saves do not support a decision, say so and name what is missing.",
+        prompt: "Find one decision that the inspected saves actually support. Prefer the selected collection, or a coherent group of related saves if the run covers the library. State the decision, the viable options found, and up to 3 criteria the sources explicitly support or that you label as suggested. Compare the options in a small table; mark missing evidence as unknown. Cite the saves behind the comparison. Recommend an option only if the evidence supports it; otherwise name the one fact to check first. Do not invent a decision, option, preference, or price.",
         summary:
-            "A criteria table and recommendation for a collection of competing options.",
+            "Compare saved options, see where the evidence is thin, and decide what to check next.",
         title: "Decision Memo",
     },
     duplicate_radar: {
         defaultCadence: "monthly",
-        prompt: "Look for duplicate saves among the items you inspect. Check exact URL matches first, then near-identical titles from the same host. Report at most 5 groups. For each group, list the items with links and say 'exact URL match' or 'probable duplicate' with the evidence. Recommend which copy to keep and why, and ask the reader to verify before deleting anything. If you find no duplicates, say so. If the sample is partial, say so.",
+        prompt: "Find up to 4 groups of saved links that appear to point to the same underlying article, tool, or resource, including mirrors and reposts at different URLs. Use distinctive matching captions, hosts, and URL evidence together; don't call two items duplicates just because they cover the same topic. Keep different editions, translations, or substantive updates separate when the evidence indicates a difference. For each group, link the actual saves, explain why they may be redundant, and suggest a reference copy if there is a good reason, noting useful annotations to preserve. Ask the reader to verify before removing anything. No external browsing or changes. If no convincing groups appear, say so for the inspected sample.",
         summary:
-            "Exact and probable duplicate saves, with the evidence and which copy to keep.",
+            "Find possible repeat saves, including mirrors and reposts, and see which copy to verify first.",
         title: "Duplicate Radar",
     },
     expiring_soon: {
         defaultCadence: "weekly",
-        prompt: "Find saved items with an explicit deadline in the next 30 days: events, tickets, sales, applications, renewals, or reservations. Only include an item when its caption or note states a date or an explicit time-sensitive phrase. Quote the date or phrase. Do not infer a deadline from a URL, domain, or guess. For each, give the deadline, what to do, and a link. Rank by urgency and return at most 5. End with the one deadline to handle first. If no explicit dates are found, say so.",
+        prompt: "Find explicit deadlines in saved captions or note previews that fall within 30 days of the scheduled run time. Accept a specific, unambiguous future date; do not turn phrases like 'soon' or 'next Friday' into confirmed dates or infer dates from links. Give up to 5, earliest first, with the stated date, the action to consider, and the saved source. Keep a missing time or timezone unspecified. Don't assume an offer or event is still available. If there are no confirmed dates in the inspected saves, say so briefly; flag an ambiguous date only if it is worth checking.",
         summary:
-            "Saved items with explicit deadlines in the next 30 days, ranked by urgency.",
+            "Upcoming dates explicitly stated in your saves, with the earliest one first.",
         title: "Expiring Soon",
     },
     learning_path: {
         defaultCadence: "monthly",
-        prompt: "Use the items available to this run to build a four-week learning path. Pick one skill or topic that the saves cluster around. Sequence at most 6 saved resources from foundations to practice, with a one-line reason for each and a link. Add one small deliverable per week. Check prerequisites and mark any gap where a resource is missing. Do not add resources that are not in the payload. If the saves do not support a plan, say so and name what is missing.",
-        summary: "A four-week plan with one deliverable per week.",
+        prompt: "Find one skill or topic that the retrieved saves can help someone learn. Build a short sequence from orientation to hands-on practice using up to 5 relevant saved resources. For each stage, explain what it teaches, link a resource, and give one small exercise or deliverable. Flag an important prerequisite only if the available material does not cover it. With only one useful resource, suggest a single starter exercise instead of inventing a course. Don't import outside resources or claim you reviewed full pages.",
+        summary:
+            "Turn saved resources into a practical sequence, with a small exercise at each step.",
         title: "Learning Path",
     },
     monthly_recap: {
         defaultCadence: "monthly",
-        prompt: "Review the items saved in the last 30 days. Write a one-page recap with four parts: the 5 strongest saves and why they stood out; 3 themes that recur across the month; one number that describes the month (items saved, sources, or annotated saves); and one change to make next month. Link every item you name. If the month has too few items for a recap, say so with the count and stop. Do not present metrics without an interpretation.",
+        prompt: "Recap saves added in the 30 days before the scheduled run time. Lead with the most interesting pattern supported by the inspected saves, then give up to 4 representative saves and why they stood out. Add one observation about the mix of topics or sources and one small adjustment for the next month only if the evidence supports it. If you give a count, identify it as a count of the inspected window unless you actually covered all matching saves. With one or two useful saves, write a short recap; don't pad it or infer a trend from too little data.",
         summary:
-            "The month's strongest saves, recurring themes, and one change for next month.",
+            "The themes in your last 30 days of saves, and the items that illustrate them.",
         title: "Monthly Recap",
     },
     next_actions: {
         defaultCadence: "weekly",
-        prompt: "Scan items saved in the last 14 days, including notes. Extract concrete next actions the saves imply: things to read, try, reply to, buy, book, or decide. Group by theme and rank by impact or urgency. For each action, name the item that prompted it and link to it. Return at most 8 actions. Skip vague intentions and anything already done. End with the one action to do first. If there are no real actions, say so.",
+        prompt: "Look through saves added in the 14 days before the scheduled run time, including note previews, for explicit commitments or follow-ups. Prefer actions a person could start directly: a promised reply, a resource to try, an item to compare, or a decision to make. Skip completed actions, generic 'read this' suggestions, and implied tasks with no evidence. List up to 5 in priority order, each with a concrete first step, the saved source, and any stated due date. No purchases, bookings, outreach, or edits. If nothing actionable appears, say so briefly.",
         summary:
-            "Turn recent saves and notes into a ranked list of concrete next actions.",
+            "A short list of real follow-ups from recent saves, with a first step for each.",
         title: "Next Actions",
     },
     open_questions: {
         defaultCadence: "weekly",
-        prompt: "Scan saves and notes from the last 30 days for unresolved questions: claims you saved but did not verify, decisions you deferred, and 'I should look into this' moments. Pick at most 5. For each, quote the source text that raises the question, state the question, why it matters, the item it came from with a link, and the smallest next step to answer it. Rank by how much the answer would change what you do. End with the one question to answer first. If there are no real open questions, say so.",
+        prompt: "Look through saves added in the 30 days before the scheduled run time for explicit unresolved questions or concrete uncertainties that the saved evidence leaves open. Choose up to 4 that could change a decision or next step. For each, paraphrase the issue, cite the source save, say why answering it matters, and suggest the smallest useful check. Do not quote private notes, manufacture questions to fill space, or try to resolve them with outside research. If only one stands out, report just that one.",
         summary:
-            "Unresolved questions in your saves, ranked by what is worth answering first.",
+            "Surface questions worth answering, with a small first step to check each one.",
         title: "Open Questions",
     },
     research_digest: {
         defaultCadence: "weekly",
-        prompt: "Use the items available to this run, focusing on the last 30 days. Write a research digest with four sections: What is known (3-5 findings with the items behind them), What changed (what the newest saves add), What is contested or missing, and What to read next (at most 3 sources). Cite library items with links. Use web search only to fill a specific gap, and put outside sources in a separate labeled list. If the sample is partial, say so. If there is not enough material for a digest, say so and name the closest cluster.",
+        prompt: "Pick one research topic with related evidence among saves added in the 30 days before the scheduled run time. Start with the clearest takeaway, then separate what the saves support from disagreements, gaps, or claims they do not verify. Cite each substantive point and explain which saved item would be useful to read next and why. Treat captions and note previews as excerpts, not proof of what the full source says. Keep to library material; don't search the web. If there is only one credible source, label it a starting point instead of presenting it as consensus.",
         summary:
-            "What is known, what changed, what is contested, and what to read next.",
+            "An evidence brief on your saved research: takeaways, disagreements, and what to read next.",
         title: "Research Digest",
     },
     story_follow_up: {
         defaultCadence: "weekly",
-        prompt: "Pick one developing story or ongoing topic that appears in at least 2 saved items. Summarize what you saved about it, in order, with links. Then use web search to find what changed since the newest save. Write two clearly separate sections: 'From your library' and 'What changed outside'. Put at most 3 outside links, each labeled as not from your library. End with one thing to watch next. If you find no meaningful update, say so. If no story has enough saved material, say so.",
+        prompt: "Choose one clearly public, developing story represented by at least 2 relevant saves, and identify the newest saved time for those items. Use a focused web search with public names and facts only; never send private note text, account details, or private URLs to search. Report only dated, substantive developments after the newest save, with up to 3 credible public sources. Separate what came from the library from what the public sources report, and distinguish confirmed facts from claims. If the search finds no verified development, or the saves don't identify a suitable public story, say so briefly. Do not claim to remember a previous run.",
         summary:
-            "What changed since you saved a developing story, with sources.",
+            "Check whether a public story you saved has materially changed, with dated sources.",
         title: "Story Follow-up",
     },
     theme_thread: {
         defaultCadence: "weekly",
-        prompt: "Find one specific theme that appears in at least 3 items saved in the last 60 days, from at least 2 sources or collections. Trace it: where it first appears, how it develops, and what the newest saves add. Use search to pull one older item that extends or challenges the theme. Cite at least 4 items with links. End with one claim or implication you can use. Avoid generic themes like 'AI' or 'productivity'; the theme must be specific enough to name in one sentence. If no theme has enough evidence, say so.",
-        summary: "One specific theme traced across recent and older saves.",
+        prompt: "Find one specific idea or pattern supported by at least 2 distinct saves from the 60 days before the scheduled run time. Explain how each save contributes a different example, qualification, or counterpoint; don't connect items merely because they share a broad topic. Include an older or contrasting saved item only if it meaningfully changes the picture and you actually retrieved it. Cite each save and end with one useful implication or question. If the evidence is thin, say so rather than inventing a theme.",
+        summary:
+            "Connect related saves around one concrete idea and explain why it matters.",
         title: "Theme Thread",
     },
     unsorted_triage: {
         defaultCadence: "weekly",
-        prompt: "Find items saved in the last 14 days that have no collection and no note. Pick at most 8. For each, recommend one existing collection to file it in, or say 'new collection' if none fits, and one next step: read, act, or archive. Group items that belong together. Link every item. End with the one item to file now. If everything is already sorted, say so. Recommend at most 2 new collections.",
-        summary: "Group unsorted saves and propose where each one belongs.",
+        prompt: "Find saves added in the 14 days before the scheduled run time that have no collection membership. If this run is scoped to one collection, say that whole-library scope is needed for unsorted triage. Group up to 6 items by purpose. For each group, suggest one destination: an existing collection you actually saw in the inspected data, or one clearly labeled new collection idea. Prefer a useful bucket over many near-identical names; suggest at most 2 new ones. Cite the saves and recommend a first group to file if one stands out. Don't file or archive anything. Say 'none found in the inspected saves' if applicable.",
+        summary:
+            "Find recent saves without a collection and suggest a few useful places to file them.",
         title: "Unsorted Saves",
     },
     worth_revisiting: {
         defaultCadence: "weekly",
-        prompt: "Find items saved more than 30 days ago that still deserve attention. Prefer unfinished, high-value, or easy-to-act-on saves. Pick at most 6. For each, explain why it is worth revisiting now and give one concrete next step, with a link. Skip anything that has clearly gone stale. End with the one item to revisit first. If the inspected sample does not reach items older than 30 days, say so and work with the oldest items you can see. If nothing is worth resurfacing, say so in one line.",
-        summary:
-            "Older saves that still deserve a second look, each with a next step.",
+        prompt: "Look for saves added more than 30 days before the scheduled run time. Page through the available items while the inspection budget allows. Choose up to 4 with evidence of lasting value, an unfinished idea, or a small next step; skip dated offers and completed tasks. For each, cite the save and give a specific reason to reopen it. If the inspected items never reached the 30-day cutoff, say so. Only offer a clearly marked newer fallback if it is useful; never describe it as an older save or a previous recommendation.",
+        summary: "Resurface older saves with a concrete reason to reopen them.",
         title: "Worth Revisiting",
     },
 } as const satisfies Record<
