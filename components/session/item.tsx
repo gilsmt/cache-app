@@ -760,15 +760,19 @@ export function ItemNotePreview({
     return (
         <div
             className={cn(
-                "size-full max-h-60 mask-b-from-75% p-4 select-none",
+                "size-full max-h-60 mask-b-from-75% px-3 py-2.5 select-none",
                 className
             )}
         >
-            {isQuoted && <Quote className="mx-auto mb-2 size-4" />}
+            {isQuoted && <Quote aria-hidden className="mx-auto mb-1 size-4" />}
             {contentMarkdown ? (
                 <Markdown
                     className={cn(
-                        "text-foreground text-[11px] whitespace-pre-line",
+                        "text-foreground text-[11px] leading-snug whitespace-pre-line",
+                        "[&>:where(p,ul,ol,blockquote,table,[data-markdown=code-block])]:my-1.5",
+                        "[&>:is(h1,h2,h3,h4,h5,h6)]:mt-2 [&>:is(h1,h2,h3,h4,h5,h6)]:mb-1",
+                        "[&>:first-child]:mt-0 [&>:last-child]:mb-0",
+                        "[&_[data-markdown=code-block]_pre]:p-2 [&_[data-markdown=code-block]_pre]:text-[10px]",
                         isQuoted && "text-center text-base italic"
                     )}
                     controls={false}
@@ -781,7 +785,7 @@ export function ItemNotePreview({
             ) : (
                 <p
                     className={cn(
-                        "text-foreground text-[11px] whitespace-pre-line",
+                        "text-foreground text-[11px] leading-snug wrap-anywhere whitespace-pre-wrap",
                         isQuoted && "text-center text-base italic"
                     )}
                 >
@@ -1388,7 +1392,7 @@ function ItemCardDetails() {
     const addedLabel = formatItemDate(item.createdAt);
     const createdLabel = formatItemDate(item.createdAt);
     const shouldShowFullTitle = !isNote && displayTitle !== item.url;
-    const paletteSrc = getImagePreviewUrl(item.url, "proxy");
+    const imagePreviewSrc = getImagePreviewUrl(item.url, "proxy");
 
     return (
         <Collapsible className="group/collapsible">
@@ -1428,10 +1432,10 @@ function ItemCardDetails() {
                         {addedLabel}
                     </span>
                 </div>
-                {paletteSrc ? (
+                {imagePreviewSrc ? (
                     <div className="flex items-center justify-between gap-3 py-0.5 pb-3">
                         <span>Palette</span>
-                        <ItemCardColorPalette src={paletteSrc} />
+                        <ItemCardColorPalette src={imagePreviewSrc} />
                     </div>
                 ) : null}
             </CollapsiblePanel>
@@ -1444,18 +1448,20 @@ function ItemCardActions({ surface }: { surface: ItemCardActionVariant }) {
 
     const Separator = surface === "menu" ? MenuSeparator : ContextMenuSeparator;
 
-    const availableActions: typeof ITEM_CARD_ACTIONS = [];
+    const actions: typeof ITEM_CARD_ACTIONS = [];
     for (const action of ITEM_CARD_ACTIONS) {
         if (action.isAvailable?.(data) ?? true) {
-            availableActions.push(action);
+            actions.push(action);
         }
     }
 
     return (
         <>
-            {availableActions.map((action) => (
+            {actions.map((action) => (
                 <React.Fragment key={action.id}>
-                    {action.separatorBefore ? <Separator /> : null}
+                    {action.separatorBefore ? (
+                        <Separator className="flex-1" />
+                    ) : null}
                     <action.Component surface={surface} />
                 </React.Fragment>
             ))}
@@ -1477,7 +1483,7 @@ function ItemCardPopupContent({ surface }: { surface: ItemCardActionVariant }) {
         <>
             <ItemCardDetails />
             <ItemCardCommentComposer />
-            <Separator />
+            <Separator className="flex-1" />
             <ItemCardActions surface={surface} />
         </>
     );

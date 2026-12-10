@@ -290,6 +290,7 @@ export function OnboardingMenu({
 
     // Freeze completion-based ordering while the menu is open so items cannot move under the pointer.
     const orderingCompletedTaskIds = completedTaskIdsAtOpen ?? completedTaskIds;
+
     const contextValue: OnboardingMenuContext = {
         completedTaskIds,
         orderingCompletedTaskIds,

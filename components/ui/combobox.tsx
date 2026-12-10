@@ -25,7 +25,7 @@ export function Combobox<
 >(props: ComboboxPrimitive.Root.Props<Value, Multiple, Item>) {
     const chipsRef = React.useRef<HTMLDivElement | null>(null);
 
-    const contextValue = { chipsRef };
+    const contextValue: ComboboxContext = { chipsRef };
 
     return (
         <ComboboxContext value={contextValue}>

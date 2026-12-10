@@ -174,7 +174,12 @@ export function Attachment({
     ...props
 }: AttachmentProps) {
     const mediaCategory = getMediaCategory(data);
-    const contextValue = { data, mediaCategory, onRemove };
+
+    const contextValue: AttachmentItemContext = {
+        data,
+        mediaCategory,
+        onRemove,
+    };
 
     return (
         <AttachmentItemContext value={contextValue}>
