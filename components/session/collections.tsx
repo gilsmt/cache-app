@@ -23,6 +23,7 @@ import {
     EllipsisIcon,
     ExternalLinkIcon,
     FileSpreadsheetIcon,
+    FileTextIcon,
     Globe,
     GlobeCheck,
     LayoutList,
@@ -170,6 +171,7 @@ import {
     createCollection,
     deleteCollection,
     duplicateCollection,
+    exportCollectionMarkdown,
     renameCollection,
     setSmartCollectionsPreference,
     updateCollectionPriority,
@@ -203,6 +205,7 @@ import {
     ACTION_STATUS,
     DESCRIPTION_MAX_LENGTH,
     ITEM_KIND_DOCUMENT,
+    MIME_TYPES,
     NAME_MAX_LENGTH,
 } from "@/lib/common/constants";
 import { dayjs } from "@/lib/common/dayjs";
@@ -401,7 +404,7 @@ type CollectionShareState = Pick<
     "id" | "shareId" | "sharedAt" | "updatedAt"
 >;
 
-type CollectionAction = "notion" | "priority" | "share";
+type CollectionAction = "export-markdown" | "notion" | "priority" | "share";
 
 type CollectionsListStatusTone = "error" | "success";
 
@@ -4365,12 +4368,105 @@ function CollectionsListItemExportSubmenu() {
     const cancelOpenLinksRef = React.useRef<HTMLButtonElement>(null);
 
     const hasItems = collection.itemCount > 0;
+    const isMarkdownPending = isCollectionActionPending(
+        "export-markdown",
+        collection.id
+    );
     const isNotionPending = isCollectionActionPending("notion", collection.id);
 
     const handleCopyLinks = useStableCallback(() => onCopyLinks(collection));
     const handleCopyTitle = useStableCallback(() => onCopyTitle(collection));
     const handleExportCsv = useStableCallback(() => onExportCsv(collection));
     const handleOpenLinks = useStableCallback(() => onOpenLinks(collection));
+    const handleExportMarkdown = useStableCallback(() => {
+        runCollectionAction({
+            accessAction: "export",
+            action: "export-markdown",
+            collection,
+            run: async () => {
+                try {
+                    const result = await exportCollectionMarkdown({
+                        collectionId: collection.id,
+                    });
+
+                    if (result.status === "ready") {
+                        const blob = new Blob([result.markdown], {
+                            type: MIME_TYPES.markdown,
+                        });
+                        const link = document.createElement("a");
+                        const url = URL.createObjectURL(blob);
+                        link.href = url;
+                        link.download = `${result.name}.md`;
+
+                        try {
+                            document.body.append(link);
+                            link.click();
+                        } finally {
+                            link.remove();
+                            window.setTimeout(
+                                () => URL.revokeObjectURL(url),
+                                30_000
+                            );
+                        }
+
+                        showSuccess(
+                            gt("Markdown download started for {name}.", {
+                                name: collection.name,
+                            })
+                        );
+                        return;
+                    }
+
+                    switch (result.status) {
+                        case "empty":
+                            showError(
+                                gt("There are no items in this collection yet.")
+                            );
+                            return;
+                        case "limited":
+                            showError(
+                                gt("Upgrade to export every item in {name}.", {
+                                    name: collection.name,
+                                })
+                            );
+                            return;
+                        case "missing":
+                            showError(gt("This collection no longer exists."));
+                            return;
+                        case "too_large":
+                            showError(
+                                gt(
+                                    "This collection is too large to export as one Markdown file. Try exporting a smaller collection or download its notes individually."
+                                )
+                            );
+                            return;
+                        case "unauthorized":
+                            showError(
+                                gt("Sign in again to export collections.")
+                            );
+                            return;
+                        default:
+                            showError(
+                                gt(
+                                    "We couldn't export this collection as Markdown. Try again."
+                                )
+                            );
+                    }
+                } catch (error) {
+                    log.error("Failed to download collection Markdown", {
+                        collectionId: collection.id,
+                        error,
+                    });
+                    showError(
+                        gt(
+                            "We couldn't export this collection as Markdown. Try again."
+                        )
+                    );
+                }
+            },
+        });
+    });
+
     const handleSendToNotion = useStableCallback(() => {
         runCollectionAction({
             accessAction: "send to Notion",
@@ -4479,6 +4575,21 @@ function CollectionsListItemExportSubmenu() {
                         focusable="false"
                     />
                     Export to CSV
+                </MenuItem>
+                <MenuItem
+                    disabled={!hasItems || isMarkdownPending}
+                    onClick={handleExportMarkdown}
+                >
+                    <FileTextIcon
+                        aria-hidden
+                        className="text-muted-foreground size-4"
+                        focusable="false"
+                    />
+                    {isMarkdownPending ? (
+                        <T>Exporting Markdown…</T>
+                    ) : (
+                        <T>Export to Markdown</T>
+                    )}
                 </MenuItem>
                 <MenuItem
                     disabled={!hasItems || isNotionPending}

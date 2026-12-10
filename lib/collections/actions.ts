@@ -69,6 +69,10 @@ const CollectionDeleteInputSchema = z.object({
         .min(1, COLLECTION_VALIDATION_MESSAGES.deleteIdRequired),
 });
 
+const CollectionMarkdownExportInputSchema = z.object({
+    collectionId: z.string().trim().min(1),
+});
+
 const CollectionDuplicateInputSchema = z.object({
     collectionId: z
         .string()
@@ -310,6 +314,33 @@ export async function deleteCollection(input: {
             fallbackMessage: "We couldn't delete this collection right now.",
             log,
         });
+    }
+}
+
+export async function exportCollectionMarkdown(input: {
+    collectionId: string;
+}) {
+    const parsed = CollectionMarkdownExportInputSchema.safeParse(input);
+    if (!parsed.success) {
+        return { status: "invalid" } as const;
+    }
+
+    const actor = await requireActionUserId();
+    if (isUnauthenticated(actor)) {
+        return { status: "unauthorized" } as const;
+    }
+
+    try {
+        return await service.buildCollectionMarkdownExport({
+            collectionId: parsed.data.collectionId,
+            userId: actor.userId,
+        });
+    } catch (error) {
+        log.error("Failed to prepare collection Markdown", {
+            collectionId: parsed.data.collectionId,
+            error,
+        });
+        return { status: "error" } as const;
     }
 }
 

@@ -1,4 +1,11 @@
 import "server-only";
+import type { Nodes, PhrasingContent } from "mdast";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import remarkStringify from "remark-stringify";
+import { unified } from "unified";
+import { ARTIFACT_LIST_ORDER } from "@/lib/artifacts/record";
+import { userHasProAccess } from "@/lib/billing/service";
 import { templateDescriptionForNameKey } from "@/lib/collections/templates";
 import type {
     LibraryCollectionSummary,
@@ -13,12 +20,15 @@ import {
     toLibraryCollectionTag,
 } from "@/lib/collections/utils";
 import { unique } from "@/lib/common/array";
-import { SORT_ASC } from "@/lib/common/constants";
+import { FREE_LIBRARY_PREVIEW_ITEMS, SORT_ASC } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {
     getCollectionCopyName,
     normalizeCollectionName,
+    normalizeWhitespace,
+    slugify,
 } from "@/lib/common/string";
+import { isHttpUrl, normalizeURL } from "@/lib/common/url";
 import { prisma } from "@/prisma";
 import type { Prisma } from "@/prisma/client/client";
 import type { ArtifactKind, CollectionPriority } from "@/prisma/client/enums";
@@ -28,6 +38,18 @@ const log = createLogger("collections:service");
 
 const COLLECTION_LIST_LIMIT_MAX = 9999;
 const COLLECTION_MEMBERSHIP_BATCH_SIZE = 1000;
+const COLLECTION_MARKDOWN_MAX_ITEMS = 9999;
+const COLLECTION_MARKDOWN_MAX_SERIALIZED_BYTES = 2 * 1024 * 1024;
+const COLLECTION_MARKDOWN_SEPARATOR = "\n\n---\n\n";
+const COLLECTION_MARKDOWN_SEPARATOR_SERIALIZED_BYTES = Buffer.byteLength(
+    JSON.stringify(COLLECTION_MARKDOWN_SEPARATOR)
+);
+const COLLECTION_MARKDOWN_PAGE_SIZE = 64;
+const COLLECTION_MARKDOWN = unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkStringify, { bullet: "-", resourceLink: true })
+    .freeze();
 
 const COLLECTION_SUMMARY_SELECT = {
     ...LIBRARY_COLLECTION_TAG_SELECT,
@@ -976,6 +998,253 @@ export function updateArtifactsCollections({
             }),
         };
     });
+}
+
+export async function buildCollectionMarkdownExport({
+    collectionId,
+    userId,
+}: {
+    collectionId: string;
+    userId: string;
+}): Promise<
+    | { markdown: string; name: string; status: "ready" }
+    | { status: "empty" | "limited" | "missing" | "too_large" }
+> {
+    return await prisma.$transaction(
+        async (tx) => {
+            const collection = await tx.collection.findFirst({
+                select: { description: true, name: true },
+                where: { id: collectionId, userId },
+            });
+            if (!collection) {
+                return { status: "missing" };
+            }
+
+            const activeItems = { deletedAt: null, userId };
+            const itemsInCollection: Prisma.ArtifactWhereInput = {
+                ...activeItems,
+                memberships: { some: { collectionId, userId } },
+            };
+            const total = await tx.artifact.count({ where: itemsInCollection });
+            if (total === 0) {
+                return { status: "empty" };
+            }
+
+            if (!(await userHasProAccess(userId, tx))) {
+                const preview = await tx.artifact.findMany({
+                    orderBy: ARTIFACT_LIST_ORDER,
+                    select: { id: true },
+                    take: FREE_LIBRARY_PREVIEW_ITEMS,
+                    where: activeItems,
+                });
+                const inaccessible = await tx.artifact.findFirst({
+                    select: { id: true },
+                    where: {
+                        ...itemsInCollection,
+                        id: { notIn: preview.map(({ id }) => id) },
+                    },
+                });
+                if (inaccessible) {
+                    return { status: "limited" };
+                }
+            }
+
+            if (total > COLLECTION_MARKDOWN_MAX_ITEMS) {
+                return { status: "too_large" };
+            }
+
+            return await formatCollectionMarkdown(tx, {
+                collection,
+                itemsInCollection,
+                total,
+            });
+        },
+        { isolationLevel: "RepeatableRead", timeout: 15_000 }
+    );
+}
+
+async function formatCollectionMarkdown(
+    tx: CollectionTransaction,
+    {
+        collection,
+        itemsInCollection,
+        total,
+    }: {
+        collection: { description: string | null; name: string };
+        itemsInCollection: Prisma.ArtifactWhereInput;
+        total: number;
+    }
+): Promise<
+    | { markdown: string; name: string; status: "ready" }
+    | { status: "too_large" }
+> {
+    const header = COLLECTION_MARKDOWN.stringify({
+        children: [
+            {
+                children: [{ type: "text", value: collection.name }],
+                depth: 1,
+                type: "heading",
+            },
+            ...(collection.description
+                ? [
+                      markdownParagraph({
+                          type: "text",
+                          value: normalizeWhitespace(collection.description),
+                      }),
+                  ]
+                : []),
+        ],
+        type: "root",
+    }).trimEnd();
+
+    const parts = [header];
+    let serializedBytes = Buffer.byteLength(JSON.stringify(header));
+    let cursor: string | undefined;
+
+    for (
+        let offset = 0;
+        offset < total;
+        offset += COLLECTION_MARKDOWN_PAGE_SIZE
+    ) {
+        const page = await tx.artifact.findMany({
+            ...(cursor === undefined
+                ? {}
+                : { cursor: { id: cursor }, skip: 1 }),
+            orderBy: ARTIFACT_LIST_ORDER,
+            select: {
+                caption: true,
+                contentMarkdown: true,
+                id: true,
+                kind: true,
+                url: true,
+            },
+            take: COLLECTION_MARKDOWN_PAGE_SIZE,
+            where: itemsInCollection,
+        });
+
+        for (const [index, item] of page.entries()) {
+            if (
+                item.contentMarkdown !== null &&
+                Buffer.byteLength(item.contentMarkdown) >
+                    COLLECTION_MARKDOWN_MAX_SERIALIZED_BYTES
+            ) {
+                return { status: "too_large" };
+            }
+
+            const part = formatCollectionMarkdownItem(item, offset + index + 1);
+            serializedBytes +=
+                Buffer.byteLength(JSON.stringify(part)) +
+                COLLECTION_MARKDOWN_SEPARATOR_SERIALIZED_BYTES;
+
+            if (serializedBytes > COLLECTION_MARKDOWN_MAX_SERIALIZED_BYTES) {
+                return { status: "too_large" };
+            }
+
+            parts.push(part);
+        }
+
+        const lastItem = page.at(-1);
+        if (!lastItem) {
+            throw new Error("Missing page of collection export items.");
+        }
+        cursor = lastItem.id;
+    }
+
+    return {
+        markdown: `${parts.join(COLLECTION_MARKDOWN_SEPARATOR)}\n`,
+        name: `${slugify(collection.name) || "untitled"}-collection`,
+        status: "ready",
+    };
+}
+
+function markdownParagraph(content: PhrasingContent) {
+    return { children: [content], type: "paragraph" } as const satisfies Nodes;
+}
+
+function formatCollectionMarkdownItem(
+    item: {
+        caption: string | null;
+        contentMarkdown: string | null;
+        kind: ArtifactKind;
+        url: string | null;
+    },
+    position: number
+): string {
+    if (item.kind === "document") {
+        if (item.contentMarkdown === null) {
+            throw new Error("Missing content for collection note.");
+        }
+
+        const tree = COLLECTION_MARKDOWN.parse(item.contentMarkdown);
+        isolateCollectionNote(tree, `item-${position}-`);
+        return COLLECTION_MARKDOWN.stringify(tree).trimEnd();
+    }
+
+    if (item.url === null) {
+        throw new Error("Missing URL for collection bookmark.");
+    }
+
+    const url = normalizeURL(item.url);
+    const caption = normalizeWhitespace(item.caption ?? "");
+    const content: PhrasingContent = isHttpUrl(url)
+        ? {
+              children: [{ type: "text", value: caption || url }],
+              type: "link",
+              url,
+          }
+        : {
+              type: "text",
+              value: caption ? `${caption} (${item.url})` : item.url,
+          };
+
+    return COLLECTION_MARKDOWN.stringify({
+        children: [markdownParagraph(content)],
+        type: "root",
+    }).trimEnd();
+}
+
+function isolateCollectionNote(
+    node: Nodes,
+    referencePrefix: string,
+    referenceLabels = new Map<string, string>()
+): void {
+    if (
+        node.type === "definition" ||
+        node.type === "linkReference" ||
+        node.type === "imageReference" ||
+        node.type === "footnoteDefinition" ||
+        node.type === "footnoteReference"
+    ) {
+        let label = referenceLabels.get(node.identifier);
+        if (label === undefined) {
+            label = `${referencePrefix}${referenceLabels.size + 1}`;
+            referenceLabels.set(node.identifier, label);
+        }
+        node.label = label;
+        node.identifier = label;
+        if (node.type === "linkReference" || node.type === "imageReference") {
+            node.referenceType = "full";
+        }
+    }
+
+    if (!("children" in node)) {
+        return;
+    }
+
+    const children: Nodes[] = node.children;
+    for (const [index, child] of children.entries()) {
+        if (child.type === "html") {
+            children[index] =
+                node.type === "root" ||
+                node.type === "blockquote" ||
+                node.type === "listItem" ||
+                node.type === "footnoteDefinition"
+                    ? { lang: "html", type: "code", value: child.value }
+                    : { type: "text", value: child.value };
+        } else {
+            isolateCollectionNote(child, referencePrefix, referenceLabels);
+        }
+    }
 }
 
 interface ListCollectionsArgs {
