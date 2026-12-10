@@ -48,11 +48,12 @@ For security vulnerabilities, do not open a public issue. Follow [SECURITY.md](S
 ## Pull Request Process
 
 1. **Keep your branch up to date** — Rebase onto the latest `main` before submitting.
-2. **Pass the local gate** — A pre-commit hook runs on every commit:
+2. **Pass the local gate** — The pre-commit hook runs these commands:
 
     ```bash
-    bun lint          # Ultracite (Biome)
-    bun type-check    # TypeScript
+    bun run lint      # Ultracite (Biome)
+    bun check         # TypeScript
+    bun run doctor    # React Doctor on changed components
     ```
 
     Add a test with your change: new features need coverage, and bug fixes need a regression test.

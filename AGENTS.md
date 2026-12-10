@@ -96,7 +96,7 @@ Inside component functions, group related hooks and logic in a predictable seque
 
 ## Tech stack
 
-Runtime & Package Manager: Node.js 24.x and Bun (API docs is in `node_modules/bun-types/docs/**.mdx` if necessary)
+Runtime & Package Manager: Node.js 26.x (see `.nvmrc`) and Bun (API docs is in `node_modules/bun-types/docs/**.mdx` if necessary)
 Framework: Next.js 16 (App Router). Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 UI: [React 19](https://react.dev/llms.txt), Base-UI ([@base-ui/react](https://base-ui.com/llms.txt), @base-ui/utils), [motion (previously framer motion)](https://motion.dev/llms.txt)
 React Compiler: enabled via Next.js `reactCompiler: true`. It automatically memoizes components and values, such as render-time derived values. Do not add manual `useMemo` or `useCallback`;

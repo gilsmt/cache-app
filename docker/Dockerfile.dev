@@ -10,10 +10,8 @@ WORKDIR /app
 ENV HUSKY=0
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# prisma.config.ts reads DIRECT_DATABASE_URL at config-load time. `prisma generate`
-# (run by postinstall during `bun install`) imports that config and throws if
-# unset. `generate` never connects; a valid placeholder satisfies it. The real
-# URL is injected at runtime via env_file in docker-compose.
+# Compose supplies the actual database URLs when the dev container starts.
+# The placeholder values must not point to a real database.
 ENV DATABASE_URL=postgresql://placeholder:placeholder@localhost:5432/placeholder
 ENV DIRECT_DATABASE_URL=postgresql://placeholder:placeholder@localhost:5432/placeholder
 

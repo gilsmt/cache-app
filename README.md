@@ -48,7 +48,8 @@ You can self-host the Cache App for total control over your data and design. Cac
 
 ### Prerequisites
 
-- [Node.js 24+](https://nodejs.org/)
+- [Bun](https://bun.com/) (version pinned in `package.json`)
+- [Node.js 26.x](https://nodejs.org/) (see `.nvmrc`)
 - PostgreSQL 12+ (local or remote)
 - An AI provider key: [Google Gemini](https://aistudio.google.com/apikey) for the default model, [OpenRouter](https://openrouter.ai/keys) for OpenRouter model references, or [AI Gateway](https://vercel.com/docs/ai-gateway) for its model catalog; see `.env.example`.
 - [Docker](https://www.docker.com/) (optional)

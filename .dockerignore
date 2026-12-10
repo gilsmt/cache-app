@@ -52,12 +52,10 @@ yarn-error.log*
 .pnpm-debug.log*
 .plans
 
-# dotenv environment variable files
-.env
-.env.development.local
-.env.test.local
-.env.production.local
-.env.local
+# Keep runtime dotenv files out of the build context.
+**/.env
+**/.env.*
+!.env.example
 
 # local
 backups
