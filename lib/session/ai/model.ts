@@ -1,7 +1,7 @@
 export type RegisteredModel = `${string}/${string}`;
 
 export const DEFAULT_REGISTERED_MODEL: RegisteredModel =
-    "google/gemini-4-hydrogen";
+    "google/gemini-3.5-flash-lite";
 
 export interface ParsedRegisteredModel {
     modelId: string;

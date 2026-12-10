@@ -13,13 +13,22 @@ export function buildThreadAgentTools(args: {
     requestId: string;
     userId: string;
 }) {
-    const state: { sources: AutomationAgentSource[] } = { sources: [] };
+    const state: {
+        changedArtifactIds: Set<string>;
+        operationSummaries: string[];
+        sources: AutomationAgentSource[];
+    } = {
+        changedArtifactIds: new Set(),
+        operationSummaries: [],
+        sources: [],
+    };
     const tools = {
         ...buildArtifactTools({
             context: {
                 operationScope: `thread:${args.requestId}`,
                 userId: args.userId,
             },
+            state,
         }),
         github_repo: buildGitHubRepoTool(state),
         web_fetch: buildWebFetchTool(state),
@@ -28,7 +37,7 @@ export function buildThreadAgentTools(args: {
         search_library: buildLibrarySearchTool({ userId: args.userId }),
     };
 
-    return tools;
+    return { operationSummaries: state.operationSummaries, tools };
 }
 
 function buildAutomationRunTools(args: {

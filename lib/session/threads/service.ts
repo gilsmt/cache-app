@@ -14,6 +14,7 @@ import {
 import type { ThreadAttachment } from "./attachments";
 import { ThreadAttachmentsSchema } from "./attachments";
 import {
+    THREAD_FOLLOWUP_HISTORY_MESSAGE_LIMIT,
     THREAD_LIST_MAX_ITEMS,
     THREAD_STANDALONE_MARKDOWN_MAX_LENGTH,
     THREAD_STANDALONE_PROMPT_MAX_LENGTH,
@@ -62,6 +63,15 @@ const THREAD_RUN_CONTEXT_SELECT = {
     automationRunId: true,
     id: true,
 } satisfies Prisma.ChatSelect;
+
+const THREAD_EVENT_SELECT = {
+    attachments: true,
+    content: true,
+    createdAt: true,
+    id: true,
+    role: true,
+    sequence: true,
+} satisfies Prisma.ChatEventSelect;
 
 type ThreadListRecord = Prisma.ChatGetPayload<{
     select: typeof THREAD_LIST_SELECT;
@@ -731,19 +741,16 @@ export async function startThreadTurn(
         }
 
         const history = await tx.chatEvent.findMany({
-            orderBy: { sequence: "asc" },
-            select: {
-                attachments: true,
-                content: true,
-                createdAt: true,
-                id: true,
-                role: true,
-            },
+            orderBy: { sequence: "desc" },
+            select: THREAD_EVENT_SELECT,
+            take: THREAD_FOLLOWUP_HISTORY_MESSAGE_LIMIT + 1,
             where: { chatId: thread.id },
         });
+        const canHaveOlderEvents =
+            history.length > THREAD_FOLLOWUP_HISTORY_MESSAGE_LIMIT;
 
-        const messages = history.map(parseThreadMessage);
-        const trailing = messages.at(-1);
+        history.reverse();
+        const trailing = history.at(-1);
         const orphaned =
             previousPendingId &&
             previousPendingId !== args.message.id &&
@@ -755,13 +762,21 @@ export async function startThreadTurn(
             await tx.chatEvent.deleteMany({
                 where: { chatId: thread.id, id: orphaned.id },
             });
-            messages.pop();
+            history.pop();
         }
 
-        const retriedIndex = messages.findIndex(
+        const retriedIndex = history.findIndex(
             (message) => message.id === args.message.id
         );
-        if (retriedIndex === -1) {
+        const retried =
+            history[retriedIndex] ??
+            (canHaveOlderEvents
+                ? await tx.chatEvent.findFirst({
+                      select: THREAD_EVENT_SELECT,
+                      where: { chatId: thread.id, id: args.message.id },
+                  })
+                : null);
+        if (!retried) {
             const { attachments, content, id } = args.message;
             await tx.chatEvent.create({
                 data: {
@@ -772,6 +787,9 @@ export async function startThreadTurn(
                     role: ChatEventRole.user,
                 },
             });
+            const messages = history
+                .slice(-THREAD_FOLLOWUP_HISTORY_MESSAGE_LIMIT)
+                .map(parseThreadMessage);
             messages.push({
                 attachments,
                 content,
@@ -782,7 +800,6 @@ export async function startThreadTurn(
             return { messages, status: "started", threadId: thread.id };
         }
 
-        const retried = messages[retriedIndex];
         if (retried.role !== ChatEventRole.user) {
             throw new ThreadError({
                 code: "invalid_input",
@@ -792,7 +809,7 @@ export async function startThreadTurn(
             });
         }
 
-        if (!isSameThreadMessage(retried, args.message)) {
+        if (!isSameThreadMessage(parseThreadMessage(retried), args.message)) {
             throw new ThreadError({
                 code: "invalid_input",
                 message:
@@ -802,14 +819,28 @@ export async function startThreadTurn(
             });
         }
 
-        if (retriedIndex === messages.length - 1) {
+        if (retried.id === history.at(-1)?.id) {
             // Idempotent retry: the turn is already saved (e.g. after a
             // mid-stream failure released the claim). Reuse the trailing
             // user row instead of creating a duplicate.
-            return { messages, status: "started", threadId: thread.id };
+            return {
+                messages: history.map(parseThreadMessage),
+                status: "started",
+                threadId: thread.id,
+            };
         }
 
-        const assistantMessage = messages[retriedIndex + 1];
+        const assistantMessage =
+            retriedIndex >= 0
+                ? history[retriedIndex + 1]
+                : await tx.chatEvent.findFirst({
+                      orderBy: { sequence: "asc" },
+                      select: THREAD_EVENT_SELECT,
+                      where: {
+                          chatId: thread.id,
+                          sequence: { gt: retried.sequence },
+                      },
+                  });
         if (assistantMessage?.role !== ChatEventRole.assistant) {
             throw new ThreadError({
                 code: "invalid_input",
@@ -825,7 +856,11 @@ export async function startThreadTurn(
             },
             where: { id: thread.id, userId: args.userId },
         });
-        return { assistantMessage, status: "completed", threadId: thread.id };
+        return {
+            assistantMessage: parseThreadMessage(assistantMessage),
+            status: "completed",
+            threadId: thread.id,
+        };
     });
 }
 
