@@ -20,6 +20,7 @@ export interface ArtifactImportInput {
 
 export async function importArtifactLinks(args: {
     items: readonly ArtifactImportInput[];
+    tx?: Pick<Prisma.TransactionClient, "artifact">;
     userId: string;
 }) {
     const rows = new Map<
@@ -55,52 +56,57 @@ export async function importArtifactLinks(args: {
         const ordered = [...rows.values()].sort((left, right) =>
             left.url < right.url ? -1 : 1
         );
-        await prisma.$transaction(
-            async (tx) => {
-                for (const data of chunk(ordered, IMPORT_BATCH_SIZE)) {
-                    const created = await tx.artifact.createManyAndReturn({
-                        data,
-                        select: { id: true, url: true },
-                        skipDuplicates: true,
-                    });
-                    if (created.length === 0) {
+        async function insertRows(
+            tx: Pick<Prisma.TransactionClient, "artifact">
+        ) {
+            for (const data of chunk(ordered, IMPORT_BATCH_SIZE)) {
+                const created = await tx.artifact.createManyAndReturn({
+                    data,
+                    select: { id: true, url: true },
+                    skipDuplicates: true,
+                });
+                if (created.length === 0) {
+                    continue;
+                }
+
+                // Check after reserving the live URLs so a concurrent trash
+                // remains respected if the insert had to wait for it.
+                const trashed = await tx.artifact.findMany({
+                    select: { url: true },
+                    where: {
+                        ...buildRecoverableArtifactFilter(args.userId),
+                        url: {
+                            in: created.flatMap(({ url }) => url ?? []),
+                        },
+                    },
+                });
+                const trashedUrls = new Set(trashed.map((item) => item.url));
+                const blockedIds: string[] = [];
+                for (const { id, url } of created) {
+                    if (trashedUrls.has(url)) {
+                        blockedIds.push(id);
                         continue;
                     }
-
-                    // Check after reserving the live URLs so a concurrent trash
-                    // remains respected if the insert had to wait for it.
-                    const trashed = await tx.artifact.findMany({
-                        select: { url: true },
+                    createdItemIds.push(id);
+                }
+                if (blockedIds.length > 0) {
+                    await tx.artifact.deleteMany({
                         where: {
-                            ...buildRecoverableArtifactFilter(args.userId),
-                            url: {
-                                in: created.flatMap(({ url }) => url ?? []),
-                            },
+                            id: { in: blockedIds },
+                            userId: args.userId,
                         },
                     });
-                    const trashedUrls = new Set(
-                        trashed.map((item) => item.url)
-                    );
-                    const blockedIds: string[] = [];
-                    for (const { id, url } of created) {
-                        if (trashedUrls.has(url)) {
-                            blockedIds.push(id);
-                            continue;
-                        }
-                        createdItemIds.push(id);
-                    }
-                    if (blockedIds.length > 0) {
-                        await tx.artifact.deleteMany({
-                            where: {
-                                id: { in: blockedIds },
-                                userId: args.userId,
-                            },
-                        });
-                    }
                 }
-            },
-            { timeout: IMPORT_TIMEOUT_MS }
-        );
+            }
+        }
+
+        if (args.tx) {
+            await insertRows(args.tx);
+        } else {
+            await prisma.$transaction(insertRows, {
+                timeout: IMPORT_TIMEOUT_MS,
+            });
+        }
     }
     return {
         importedCount: createdItemIds.length,

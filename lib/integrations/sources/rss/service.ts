@@ -12,12 +12,12 @@ import { tryParseUrl } from "@/lib/common/url";
 import { prisma } from "@/prisma";
 import { Prisma } from "@/prisma/client/client";
 import { RssFeedError } from "./error";
-import type { ParsedFeed } from "./parser";
 import { parseFeed } from "./parser";
 
 const log = createLogger("integrations:rss");
 
 const REFRESH_MIN_INTERVAL_MS = 15 * 60 * 1000;
+const IMPORT_TIMEOUT_MS = 30_000;
 const TRAILING_SLASH_RE = /\/+$/u;
 
 function normalizeFeedUrl(url: string): string {
@@ -66,9 +66,9 @@ export async function addRssFeed(args: {
         await fetchAndImportFeed(feed, new Date(), args.userId);
     } catch (error) {
         const message = getErrorMessage(error, "Failed to fetch feed.");
-        await prisma.rssFeed.update({
+        await prisma.rssFeed.updateMany({
             data: { lastError: message },
-            where: { id: feed.id },
+            where: { id: feed.id, lastFetchedAt: null, userId: args.userId },
         });
         log.warn("Initial feed fetch failed", { error, feedId: feed.id });
     }
@@ -143,11 +143,28 @@ async function fetchAndImportFeed(
         });
     }
 
-    const importedCount =
-        items.length > 0
-            ? (await importArtifactLinks({ items, userId })).importedCount
-            : 0;
-    if (!(await updateFeedAfterFetch({ feed, now, parsed, userId }))) {
+    const importedCount = await prisma.$transaction(
+        async (tx) => {
+            const { count } = await tx.rssFeed.updateMany({
+                data: {
+                    description: parsed.description ?? feed.description,
+                    lastError: null,
+                    lastFetchedAt: now,
+                    siteUrl: parsed.link ?? feed.siteUrl,
+                    title: parsed.title ?? feed.title,
+                },
+                where: buildDueFeedFilter(feed.id, userId, now),
+            });
+            if (count === 0) {
+                return null;
+            }
+
+            return (await importArtifactLinks({ items, tx, userId }))
+                .importedCount;
+        },
+        { timeout: IMPORT_TIMEOUT_MS }
+    );
+    if (importedCount === null) {
         return null;
     }
 
@@ -206,7 +223,7 @@ export async function refreshFeedsForUser(args: {
 
                 const { count } = await prisma.rssFeed.updateMany({
                     data: { lastError: message },
-                    where: { id: feed.id, userId: args.userId },
+                    where: buildDueFeedFilter(feed.id, args.userId, args.now),
                 });
                 if (count === 0) {
                     return { feedId: feed.id, kind: "skipped" };
@@ -254,26 +271,21 @@ export async function refreshFeedsForUser(args: {
     };
 }
 
-async function updateFeedAfterFetch(args: {
-    feed: {
-        description: string | null;
-        id: string;
-        siteUrl: string | null;
-        title: string | null;
+function buildDueFeedFilter(
+    feedId: string,
+    userId: string,
+    now: Date
+): Prisma.RssFeedWhereInput {
+    return {
+        id: feedId,
+        OR: [
+            { lastFetchedAt: null },
+            {
+                lastFetchedAt: {
+                    lte: new Date(now.getTime() - REFRESH_MIN_INTERVAL_MS),
+                },
+            },
+        ],
+        userId,
     };
-    now: Date;
-    parsed: Pick<ParsedFeed, "description" | "link" | "title">;
-    userId: string;
-}): Promise<boolean> {
-    const { count } = await prisma.rssFeed.updateMany({
-        data: {
-            description: args.parsed.description ?? args.feed.description,
-            lastError: null,
-            lastFetchedAt: args.now,
-            siteUrl: args.parsed.link ?? args.feed.siteUrl,
-            title: args.parsed.title ?? args.feed.title,
-        },
-        where: { id: args.feed.id, userId: args.userId },
-    });
-    return count > 0;
 }
