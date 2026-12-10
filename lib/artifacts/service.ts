@@ -212,6 +212,7 @@ export function createArtifactNote(
     createKey: string
 ): Promise<{
     collectionSummaries: LibraryCollectionSummary[];
+    created: boolean;
     item: ArtifactWithCollections;
 }> {
     const { contentMarkdown } = prepareDocumentMarkdown(markdown);
@@ -274,6 +275,7 @@ export function createArtifactNote(
                 ),
                 userId,
             }),
+            created: created.count > 0,
             item,
         };
     });

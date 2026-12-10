@@ -61,6 +61,7 @@ interface ArtifactToolState {
 
 export function buildArtifactTools(args: {
     context: { operationScope: string; userId: string };
+    onCreated?: (itemId: string) => void;
     state?: ArtifactToolState;
 }) {
     return {
@@ -94,7 +95,7 @@ export function buildArtifactTools(args: {
                     const { createArtifactNote } = await import(
                         "@/lib/artifacts/service"
                     );
-                    const { item } = await createArtifactNote(
+                    const { created, item } = await createArtifactNote(
                         args.context.userId,
                         input.contentMarkdown,
                         input.collectionIds ?? [],
@@ -105,6 +106,9 @@ export function buildArtifactTools(args: {
                         item.id,
                         "Saved a note to your library."
                     );
+                    if (created) {
+                        args.onCreated?.(item.id);
+                    }
                     return artifactToolResult(item);
                 }),
             inputSchema: CreateArtifactNoteInputSchema,
@@ -117,7 +121,7 @@ export function buildArtifactTools(args: {
                     const { saveArtifactLink } = await import(
                         "@/lib/artifacts/service"
                     );
-                    const { item } = await saveArtifactLink({
+                    const { created, item } = await saveArtifactLink({
                         ...input,
                         userId: args.context.userId,
                     });
@@ -126,6 +130,9 @@ export function buildArtifactTools(args: {
                         item.id,
                         "Saved a bookmark to your library."
                     );
+                    if (created) {
+                        args.onCreated?.(item.id);
+                    }
                     return artifactToolResult(item);
                 }),
             inputSchema: SaveArtifactBookmarkInputSchema,

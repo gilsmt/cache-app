@@ -478,6 +478,7 @@ function createEditorSessionExtension(initialDraft: EditorDraft) {
 interface EditorProps {
     children?: ReactNode;
     closeNoteTab: (id: string) => void;
+    focusOnActivation?: boolean;
     isActive: boolean;
     note: SidePanelNote | null;
     onClosePreview: () => void;
@@ -511,6 +512,7 @@ export function NoteEditor(props: EditorProps) {
 function Editor({
     children,
     closeNoteTab,
+    focusOnActivation = true,
     isActive,
     note,
     onClosePreview,
@@ -592,7 +594,9 @@ function Editor({
         // is the only one that does not move focus to the tab itself.
         if (isActive && !hasFocusedOnActivationRef.current) {
             hasFocusedOnActivationRef.current = true;
-            contentEditableRef.current?.focus({ preventScroll: true });
+            if (focusOnActivation) {
+                contentEditableRef.current?.focus({ preventScroll: true });
+            }
         }
     });
 

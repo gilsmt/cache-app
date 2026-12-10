@@ -30,6 +30,9 @@ export const assistantAgent: AgentDefinition<AssistantRequest> = {
     tools: ({ input, state, userId }) => ({
         ...buildArtifactTools({
             context: { operationScope: `assistant:${input.requestId}`, userId },
+            onCreated: (itemId) => {
+                state.createdArtifactIds.add(itemId);
+            },
             state,
         }),
         define_view: buildDefineViewTool({ input, state, userId }),

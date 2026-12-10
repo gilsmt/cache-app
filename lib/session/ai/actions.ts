@@ -26,6 +26,7 @@ const log = createLogger("intelligence:assistant");
 export type AssistantResult =
     | {
           changedArtifactIds: string[];
+          createdArtifactIds: string[];
           markdown: string;
           operations: AssistantComposerPatch[];
           status: "SUCCESS";
@@ -33,6 +34,7 @@ export type AssistantResult =
       }
     | {
           changedArtifactIds: string[];
+          createdArtifactIds: string[];
           markdown?: string;
           message: string;
           status: GenerationActionStatus;
@@ -45,6 +47,7 @@ export async function runAssistant(
     if (!parsed.success) {
         return {
             changedArtifactIds: [],
+            createdArtifactIds: [],
             message: getValidationErrorMessage(
                 parsed,
                 "Enter a valid assistant request."
@@ -57,7 +60,11 @@ export async function runAssistant(
         "Sign in again to use the assistant."
     );
     if (isUnauthenticated(actor)) {
-        return { ...actor, changedArtifactIds: [] };
+        return {
+            ...actor,
+            changedArtifactIds: [],
+            createdArtifactIds: [],
+        };
     }
 
     const state = createAgentRunState();
@@ -72,6 +79,7 @@ export async function runAssistant(
 
         return {
             changedArtifactIds: [...state.changedArtifactIds],
+            createdArtifactIds: [...state.createdArtifactIds],
             markdown: result.markdown,
             operations: result.state.operations,
             status: "SUCCESS",
@@ -83,14 +91,15 @@ export async function runAssistant(
             logLabel: "run the assistant",
         });
 
-        return failure.status === "ERROR"
-            ? {
-                  changedArtifactIds: [...state.changedArtifactIds],
-                  markdown:
-                      "The assistant could not complete that request. Please try again.",
-                  ...failure,
-              }
-            : { ...failure, changedArtifactIds: [...state.changedArtifactIds] };
+        return {
+            ...failure,
+            changedArtifactIds: [...state.changedArtifactIds],
+            createdArtifactIds: [...state.createdArtifactIds],
+            ...(failure.status === "ERROR" && {
+                markdown:
+                    "The assistant could not complete that request. Please try again.",
+            }),
+        };
     } finally {
         if (state.changedArtifactIds.size > 0) {
             revalidatePath("/library");

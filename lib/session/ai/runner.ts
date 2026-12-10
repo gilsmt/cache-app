@@ -24,6 +24,7 @@ export type AutomationAgentSource =
 
 export interface AgentRunState {
     changedArtifactIds: Set<string>;
+    createdArtifactIds: Set<string>;
     operationSummaries: string[];
     operations: AssistantComposerPatch[];
     sources: AutomationAgentSource[];
@@ -33,6 +34,7 @@ export interface AgentRunState {
 export function createAgentRunState(): AgentRunState {
     return {
         changedArtifactIds: new Set(),
+        createdArtifactIds: new Set(),
         operationSummaries: [],
         operations: [],
         sources: [],

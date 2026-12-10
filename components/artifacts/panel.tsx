@@ -439,6 +439,8 @@ function writeSideItemsForUser(
     );
 }
 
+let sidePanelInteractionRevision = 0;
+
 const {
     actions: sideStoreActions,
     getState: getSideStoreState,
@@ -450,17 +452,41 @@ const {
             storageKey: OPEN_STORAGE_KEY,
         }),
         items: [] as SidePanelEntry[],
+        preserveFocus: false,
     },
     ({ actions, getState }) => ({
-        openWithEntry(entry: SidePanelEntry) {
+        openWithEntries(entries: SidePanelEntry[], preserveFocus = false) {
+            if (entries.length === 0) {
+                return;
+            }
+            sidePanelInteractionRevision += 1;
             const { items } = getState();
-            const tabs = addSideTabEntry(items, entry);
+            let nextItems = items;
+            let activeIndex = 0;
+            for (const [index, entry] of entries.entries()) {
+                const tabs = addSideTabEntry(nextItems, entry);
+                nextItems = tabs.items;
+                if (index === 0) {
+                    activeIndex = tabs.activeIndex;
+                }
+            }
 
-            actions.setItems(tabs.items);
-            actions.setActiveIndex(tabs.activeIndex);
+            actions.setPreserveFocus(preserveFocus);
+            actions.setItems(nextItems);
+            actions.setActiveIndex(activeIndex);
             actions.setIsOpen(true);
         },
+        close() {
+            sidePanelInteractionRevision += 1;
+            actions.setIsOpen(false);
+        },
+        toggle() {
+            sidePanelInteractionRevision += 1;
+            actions.setPreserveFocus(false);
+            actions.setIsOpen((prev) => !prev);
+        },
         removeTabById(id: string) {
+            sidePanelInteractionRevision += 1;
             const { activeIndex, items } = getState();
             const tabs = removeSideTabEntry(
                 items,
@@ -478,6 +504,8 @@ const {
             if (index < 0 || index >= items.length) {
                 return;
             }
+            sidePanelInteractionRevision += 1;
+            actions.setPreserveFocus(false);
             actions.setActiveIndex(index);
         },
         updateNoteEntry(id: string, note: SidePanelNote) {
@@ -767,15 +795,36 @@ function useSideTab(): void {
 
 export function openSideNote(note: ArtifactWithCollections | null) {
     const sideNote = note ? toSideNote(note) : null;
-    sideStoreActions.openWithEntry({
-        id: sideNote?.id ?? `new-note:${crypto.randomUUID()}`,
-        note: sideNote,
-        type: "note",
-    });
+    sideStoreActions.openWithEntries([
+        {
+            id: sideNote?.id ?? `new-note:${crypto.randomUUID()}`,
+            note: sideNote,
+            type: "note",
+        },
+    ]);
 }
 
 export function openSidePanel(input: SidePanelUrlInput) {
-    sideStoreActions.openWithEntry(createSideUrlEntry(input));
+    sideStoreActions.openWithEntries([createSideUrlEntry(input)]);
+}
+
+export function prepareSidePanelArtifactOpen() {
+    const revision = sidePanelInteractionRevision;
+    return (items: ArtifactWithCollections[]) => {
+        if (
+            revision !== sidePanelInteractionRevision ||
+            getSideStoreState().isOpen
+        ) {
+            return;
+        }
+
+        const entries: SidePanelEntry[] = items.map((item) =>
+            item.kind === ITEM_KIND_LINK
+                ? createSideUrlEntry({ title: item.caption, url: item.url })
+                : { id: item.id, note: toSideNote(item), type: "note" }
+        );
+        sideStoreActions.openWithEntries(entries, true);
+    };
 }
 
 interface SidePanelProps extends React.PropsWithChildren {
@@ -808,7 +857,7 @@ export function SidePanel({
     });
 
     const onClosePreview = useStableCallback(() => {
-        sideStoreActions.setIsOpen(false);
+        sideStoreActions.close();
     });
 
     const requestCloseTab = useStableCallback((item: SidePanelEntry) => {
@@ -843,7 +892,7 @@ export function SidePanel({
 
 export function SidePanelContent() {
     const gt = useGT();
-    const { activeIndex, isOpen, items, selectTabIndex, setIsOpen } =
+    const { activeIndex, isOpen, items, preserveFocus, selectTabIndex } =
         useSideStore();
     const { data: session } = useSession();
     const userId = session?.user?.id ?? null;
@@ -853,14 +902,15 @@ export function SidePanelContent() {
     const safeActiveIndex = clampActiveIndex(activeIndex, items.length);
     const activeEntry = items[safeActiveIndex] ?? null;
     const tabValue = isOpen && activeEntry ? getSideTabId(activeEntry) : null;
-    const focusTabId = activeEntry?.type === "url" ? tabValue : null;
+    const focusTabId =
+        !preserveFocus && activeEntry?.type === "url" ? tabValue : null;
 
     const asideRef = useRef<HTMLElement | null>(null);
     const invokerRef = useRef<HTMLElement | null>(null);
     const prevIsOpenRef = useRef(isOpen);
 
     const handleToggleShortcut = useStableCallback(() => {
-        setIsOpen((prev) => !prev);
+        sideStoreActions.toggle();
     });
 
     useHotkeys("mod+j, mod+i, mod+enter", handleToggleShortcut, {
@@ -872,7 +922,7 @@ export function SidePanelContent() {
     const handleKeyDown = useStableCallback(
         (event: React.KeyboardEvent<HTMLElement>) => {
             if (event.key === "Escape" && !event.defaultPrevented) {
-                setIsOpen(false);
+                sideStoreActions.close();
             }
         }
     );
@@ -987,6 +1037,7 @@ export function SidePanelContent() {
                 <SidePanelList>
                     {(item, isActive) => (
                         <SidePanelListItem
+                            focusOnActivation={!preserveFocus}
                             isActive={isActive}
                             item={item}
                             key={item.id}
@@ -999,11 +1050,11 @@ export function SidePanelContent() {
 }
 
 export function SidePanelTrigger() {
-    const { isOpen, setIsOpen } = useSideStore();
+    const { isOpen } = useSideStore();
     const triggerTitle = useSidePanelTriggerTitle(isOpen);
 
     const handleClick = useStableCallback(() => {
-        setIsOpen((prev) => !prev);
+        sideStoreActions.toggle();
     });
 
     return (
@@ -1097,13 +1148,24 @@ function SidePanelList({ children }: SidePanelListProps) {
 }
 
 interface SidePanelItemProps {
+    focusOnActivation: boolean;
     isActive: boolean;
     item: SidePanelEntry;
 }
 
-function SidePanelListItem({ isActive, item }: SidePanelItemProps) {
+function SidePanelListItem({
+    focusOnActivation,
+    isActive,
+    item,
+}: SidePanelItemProps) {
     if (item.type === "note") {
-        return <SidePanelNotePanel isActive={isActive} item={item} />;
+        return (
+            <SidePanelNotePanel
+                focusOnActivation={focusOnActivation}
+                isActive={isActive}
+                item={item}
+            />
+        );
     }
 
     return (
@@ -1118,11 +1180,16 @@ function SidePanelListItem({ isActive, item }: SidePanelItemProps) {
 }
 
 interface SidePanelNotePanelProps {
+    focusOnActivation: boolean;
     isActive: boolean;
     item: SidePanelNoteEntry;
 }
 
-function SidePanelNotePanel({ isActive, item }: SidePanelNotePanelProps) {
+function SidePanelNotePanel({
+    focusOnActivation,
+    isActive,
+    item,
+}: SidePanelNotePanelProps) {
     const {
         closeNoteTab,
         onClosePreview,
@@ -1184,6 +1251,7 @@ function SidePanelNotePanel({ isActive, item }: SidePanelNotePanelProps) {
             {hasBeenActivated && !isRestoring && (
                 <LazyEditor
                     closeNoteTab={closeNoteTab}
+                    focusOnActivation={focusOnActivation}
                     isActive={isActive}
                     note={hydratedNote ?? item.note}
                     onClosePreview={onClosePreview}

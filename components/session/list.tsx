@@ -54,6 +54,7 @@ import type {
 import {
     openSideNote,
     openSidePanel,
+    prepareSidePanelArtifactOpen,
     SidePanel,
     SidePanelContent,
     SidePanelTrigger,
@@ -290,6 +291,7 @@ import {
     OVERVIEW_URL_MAX_LENGTH,
 } from "@/lib/session/summaries/schema";
 import { createThreadFromAssistant } from "@/lib/session/threads/actions";
+import { getThreadNavigationRevision } from "@/lib/session/threads/navigation";
 import type {
     AgentViewPage,
     AgentViewQuery,
@@ -4048,6 +4050,7 @@ export function ItemsList({
     const [isComposerOpen, setIsComposerOpen] = React.useState(false);
     const composerAttachmentsRef = React.useRef<ComposerAttachment[]>([]);
     const assistantRequestVersionRef = React.useRef(0);
+    const assistantAutoOpenVersionRef = React.useRef(0);
     const deletedIdsByPendingRead = useRefWithInit(
         () => new Set<Set<string>>()
     ).current;
@@ -4110,6 +4113,7 @@ export function ItemsList({
     });
 
     const clearLibraryPalette = useStableCallback(() => {
+        assistantAutoOpenVersionRef.current += 1;
         setQuery("");
         clearComposerFilters();
         clearComposerAttachments();
@@ -4290,6 +4294,59 @@ export function ItemsList({
         }
     );
 
+    const reconcileAssistantArtifacts = useStableCallback(
+        async (result: AssistantResult, deletedIds: Set<string>) => {
+            const createdIds = new Set(result.createdArtifactIds);
+            const createdItems = new Map<string, ArtifactWithCollections>();
+            for (const itemIds of chunk(
+                result.changedArtifactIds,
+                ARTIFACT_READ_BATCH_SIZE
+            )) {
+                const itemsBeforeRead = keyBy(
+                    itemsRef.current,
+                    (item) => item.id
+                );
+                try {
+                    const refreshed = await getArtifactsByIds({
+                        includeCollectionItemStats: true,
+                        itemIds,
+                    });
+                    if (refreshed.status !== ACTION_STATUS.SUCCESS) {
+                        log.error("Failed to reconcile assistant writes", {
+                            status: refreshed.status,
+                            message: refreshed.message,
+                        });
+                        continue;
+                    }
+                    for (const item of refreshed.items) {
+                        if (createdIds.has(item.id)) {
+                            createdItems.set(item.id, item);
+                        }
+                    }
+                    syncCollectionItemStats(refreshed.collectionItemStats);
+                    setItems((current) =>
+                        reconcileArtifactRead(
+                            current,
+                            refreshed.items,
+                            itemsBeforeRead,
+                            deletedIds
+                        )
+                    );
+                } catch (error) {
+                    log.error("Failed to reconcile assistant writes", error);
+                }
+            }
+            const artifacts: ArtifactWithCollections[] = [];
+            for (const itemId of createdIds) {
+                const item = createdItems.get(itemId);
+                if (item && !deletedIds.has(itemId)) {
+                    artifacts.push(item);
+                }
+            }
+            return artifacts;
+        }
+    );
+
     const handleAssistantSubmit = useStableCallback(
         async (rawPrompt: string) => {
             const prompt = rawPrompt.trim();
@@ -4299,56 +4356,32 @@ export function ItemsList({
 
             const requestVersion = assistantRequestVersionRef.current + 1;
             assistantRequestVersionRef.current = requestVersion;
+            const navigationRevision = getThreadNavigationRevision();
+            const autoOpenVersion = assistantAutoOpenVersionRef.current;
+            const openCreatedArtifacts = prepareSidePanelArtifactOpen();
             setAssistantResponse({ prompt, status: "loading" });
             setPaletteSection("ai-response");
             setQuery("");
 
+            const deletedIds = new Set(deletingItemIds);
+            deletedIdsByPendingRead.add(deletedIds);
             try {
                 const result = await runAssistant(
                     buildAssistantRequest(prompt)
                 );
-                for (const itemIds of chunk(
-                    result.changedArtifactIds,
-                    ARTIFACT_READ_BATCH_SIZE
-                )) {
-                    const itemsBeforeRead = keyBy(
-                        itemsRef.current,
-                        (item) => item.id
-                    );
-                    const deletedIds = new Set(deletingItemIds);
-                    deletedIdsByPendingRead.add(deletedIds);
-                    try {
-                        const refreshed = await getArtifactsByIds({
-                            includeCollectionItemStats: true,
-                            itemIds,
-                        });
-                        if (refreshed.status !== ACTION_STATUS.SUCCESS) {
-                            log.error("Failed to reconcile assistant writes", {
-                                status: refreshed.status,
-                                message: refreshed.message,
-                            });
-                            continue;
-                        }
-                        syncCollectionItemStats(refreshed.collectionItemStats);
-                        setItems((current) =>
-                            reconcileArtifactRead(
-                                current,
-                                refreshed.items,
-                                itemsBeforeRead,
-                                deletedIds
-                            )
-                        );
-                    } catch (error) {
-                        log.error(
-                            "Failed to reconcile assistant writes",
-                            error
-                        );
-                    } finally {
-                        deletedIdsByPendingRead.delete(deletedIds);
-                    }
-                }
+                const artifacts = await reconcileAssistantArtifacts(
+                    result,
+                    deletedIds
+                );
                 if (assistantRequestVersionRef.current !== requestVersion) {
                     return;
+                }
+                if (
+                    artifacts.length > 0 &&
+                    assistantAutoOpenVersionRef.current === autoOpenVersion &&
+                    getThreadNavigationRevision() === navigationRevision
+                ) {
+                    openCreatedArtifacts(artifacts);
                 }
                 handleAssistantResult(prompt, result);
             } catch (error) {
@@ -4362,6 +4395,8 @@ export function ItemsList({
                     status: "error",
                 });
                 setPaletteSection("ai-response");
+            } finally {
+                deletedIdsByPendingRead.delete(deletedIds);
             }
         }
     );
@@ -4375,6 +4410,7 @@ export function ItemsList({
     });
 
     const returnToSearchSection = useStableCallback(() => {
+        assistantAutoOpenVersionRef.current += 1;
         setPaletteSection("search");
         setQuery("");
     });
