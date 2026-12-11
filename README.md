@@ -93,7 +93,7 @@ See the [environment variables reference](.env.example) for the full list.
 | **Framework**                | [Next.js](https://nextjs.org/) (App Router)                                                                                                           |
 | **UI**                       | [React](https://react.dev/), [Base UI](https://base-ui.com/), [Tailwind CSS](https://tailwindcss.com/)                                                |
 | **Rich Text**                | [Lexical](https://lexical.dev/), [Words](https://diffs.com/words)                                                                                     |
-| **Database**                 | PostgreSQL with [Prisma](https://www.prisma.io/), Redis                                                                                               |
+| **Database**                 | PostgreSQL with [Prisma](https://www.prisma.io/) and [Neon](https://neon.com), Redis                                                                  |
 | **Auth**                     | [Better Auth](https://better-auth.com/)                                                                                                               |
 | **Validation**               | [Zod](https://zod.dev/), [@t3-oss/env-nextjs](https://env.t3.gg/)                                                                                     |
 | **AI/LLM**                   | [AI SDK](https://sdk.vercel.ai/), [AI Gateway](https://vercel.com/ai-gateway), [Gemini](https://ai.google.dev/), [OpenRouter](https://openrouter.ai/) |

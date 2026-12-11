@@ -1,6 +1,10 @@
-[README.md](README.md) for the product overview.
+# AGENTS.md
 
 This file is the entry point for AI agents working in this repo.
+
+[README.md](README.md) for the product overview.
+
+## Rules
 
 Cache has a zero technical debt policy. Do it right the first time: the design that lands in the codebase should be the correct one, with no intentional debt in that surface. A problem solved in design costs less than one solved in implementation, which costs less than one solved in production. "Right the first time" describes the landed output, not the exploration that produced it — see simplicity below.
 
