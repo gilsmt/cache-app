@@ -25,7 +25,6 @@ interface NormalizedFile extends File {
 export const normalizeFile = async (file_: File) => {
     let file = file_ as NormalizedFile;
 
-    // Skip files that have already passed through normalization.
     if (file[normalizedFileSymbol]) {
         return file;
     }
@@ -72,9 +71,6 @@ const BYTES = {
     webp: /^82 73 70 70 \d+ \d+ \d+ \d+ 87 69 66 80/u,
 };
 
-/**
- * Attempts to detect if a buffer is a valid image by checking its leading bytes
- */
 const getActualMimeTypeFromImage = async (file: Blob | File) => {
     const leadingBytes = [
         ...new Uint8Array(await blobToArrayBuffer(file.slice(0, 15))),

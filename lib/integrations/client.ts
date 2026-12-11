@@ -40,13 +40,7 @@ function extractRedirectUrl(payload: unknown): string | null {
     return redirectUrl;
 }
 
-/**
- * Executes the behavior for opening an integration (either the app itself or its install page).
- *
- * When `behavior.autoSync` is set and the extension is installed, a `postMessage`
- * is sent so the extension can start syncing that source. The URL is always opened
- * via `openExternal` so the user gets immediate visible feedback.
- */
+// The extension opens its own tab for auto-sync. Opening one here too would duplicate it.
 export function executeOpenBehavior(
     behavior: ExtensionOpenBehavior,
     extensionInstalled: boolean
@@ -146,9 +140,6 @@ function formatSyncSuccessMessage(
     return parts.join(" ");
 }
 
-/**
- * Executes a sync behavior that triggers a specific API route.
- */
 export async function executeRouteSyncBehavior(
     behavior: RouteSyncBehavior,
     m: TranslateMessage
@@ -187,9 +178,6 @@ export async function executeRouteSyncBehavior(
     return formatSyncSuccessMessage(behavior, importedCount, payloadRecord, m);
 }
 
-/**
- * Executes a sync behavior, dispatching on its kind.
- */
 export async function executeSyncBehavior(
     behavior: GooglePhotosPickerSyncBehavior | RouteSyncBehavior,
     m: TranslateMessage

@@ -96,9 +96,6 @@ export function parseTaggedErrorMessage(e: unknown): {
     };
 }
 
-/**
- * Extracts a human-readable error message from a variety of error payloads.
- */
 export function getErrorMessage(
     value: unknown,
     fallback = "An unexpected error occurred"

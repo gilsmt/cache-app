@@ -16,7 +16,7 @@ const options: Prisma.PrismaClientOptions = {
 
 const baseClient = globalForPrisma.baseClient || new PrismaClient(options);
 
-export const prisma = baseClient; /** .extends() goes here */
+export const prisma = baseClient;
 
 if (process.env.NODE_ENV !== "production") {
     globalForPrisma.baseClient = baseClient;

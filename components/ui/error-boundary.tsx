@@ -23,9 +23,9 @@ export function ErrorFallbackComponent(
 ) {
     const isOffline = useOffline();
 
-    // decide between soft reset vs hard reload
     const isAbortError =
         error instanceof DOMException && error.name === "AbortError";
+
     const isChunkLoadOrHydration =
         error instanceof Error &&
         CHUNK_OR_HYDRATION_ERROR_RE.test(`${error.name} ${error.message}`);
