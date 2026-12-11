@@ -141,12 +141,12 @@ const ITEM_DOWNLOAD_FILE_EXTENSION_BY_MIME_TYPE: Partial<
     [MIME_TYPES.webm]: "webm",
 };
 
-type ItemCardActionVariant = "menu" | "contextMenu";
+interface ItemCardActionProps {
+    surface: "menu" | "contextMenu";
+}
 
 const ITEM_CARD_ACTIONS: {
-    Component: (props: {
-        surface: ItemCardActionVariant;
-    }) => React.ReactElement;
+    Component: (props: ItemCardActionProps) => React.ReactElement;
     id: string;
     isAvailable?: (data: ItemCardDataContext) => boolean;
     separatorBefore?: boolean;
@@ -573,18 +573,6 @@ function useItemHoverReveal(allowReveal: boolean) {
     });
 
     return { handleRevealEnd, handleRevealStart, isRevealed };
-}
-
-function useItemCardLinkActions() {
-    const { item } = useItemCardDataContext();
-    const { onCopyLink, onOpenInNewTab } = useItemCardEnvironmentContext();
-
-    const HostIcon = getHostIcon(item.host);
-
-    const handleOpenInNewTab = useStableCallback(() => onOpenInNewTab(item));
-    const handleCopyLink = useStableCallback(() => onCopyLink(item));
-
-    return { handleCopyLink, handleOpenInNewTab, HostIcon };
 }
 
 function formatWaybackTimestamp(daysOffset: number): string {
@@ -1443,30 +1431,25 @@ function ItemCardDetails() {
     );
 }
 
-function ItemCardActions({ surface }: { surface: ItemCardActionVariant }) {
+function ItemCardActions({ surface }: ItemCardActionProps) {
     const data = useItemCardDataContext();
 
     const Separator = surface === "menu" ? MenuSeparator : ContextMenuSeparator;
 
-    const actions: typeof ITEM_CARD_ACTIONS = [];
-    for (const action of ITEM_CARD_ACTIONS) {
-        if (action.isAvailable?.(data) ?? true) {
-            actions.push(action);
+    return ITEM_CARD_ACTIONS.map((action) => {
+        if (action.isAvailable && !action.isAvailable(data)) {
+            return null;
         }
-    }
 
-    return (
-        <>
-            {actions.map((action) => (
-                <React.Fragment key={action.id}>
-                    {action.separatorBefore ? (
-                        <Separator className="flex-1" />
-                    ) : null}
-                    <action.Component surface={surface} />
-                </React.Fragment>
-            ))}
-        </>
-    );
+        return (
+            <React.Fragment key={action.id}>
+                {action.separatorBefore ? (
+                    <Separator className="flex-1" />
+                ) : null}
+                <action.Component surface={surface} />
+            </React.Fragment>
+        );
+    });
 }
 
 function ItemCardCommentComposer() {
@@ -1476,7 +1459,7 @@ function ItemCardCommentComposer() {
     return isOverlayOpen ? <CommentComposer itemId={item.id} /> : null;
 }
 
-function ItemCardPopupContent({ surface }: { surface: ItemCardActionVariant }) {
+function ItemCardPopupContent({ surface }: ItemCardActionProps) {
     const Separator = surface === "menu" ? MenuSeparator : ContextMenuSeparator;
 
     return (
@@ -1492,9 +1475,7 @@ function ItemCardPopupContent({ surface }: { surface: ItemCardActionVariant }) {
 function ItemCardActionItem({
     surface,
     ...props
-}: React.ComponentProps<typeof MenuItem> & {
-    surface: ItemCardActionVariant;
-}) {
+}: React.ComponentProps<typeof MenuItem> & ItemCardActionProps) {
     return surface === "menu" ? (
         <MenuItem {...props} />
     ) : (
@@ -1528,11 +1509,7 @@ function ItemCardTitleMenu() {
     );
 }
 
-function ItemCardFavoriteAction({
-    surface,
-}: {
-    surface: ItemCardActionVariant;
-}) {
+function ItemCardFavoriteAction({ surface }: ItemCardActionProps) {
     const { isFavorite, item } = useItemCardDataContext();
     const { onItemFavoriteToggle } = useItemCardEnvironmentContext();
 
@@ -1554,7 +1531,7 @@ function ItemCardFavoriteAction({
     );
 }
 
-function ItemCardNoteAction({ surface }: { surface: ItemCardActionVariant }) {
+function ItemCardNoteAction({ surface }: ItemCardActionProps) {
     const { item } = useItemCardDataContext();
     const { onOpenNote } = useItemCardEnvironmentContext();
 
@@ -1568,11 +1545,7 @@ function ItemCardNoteAction({ surface }: { surface: ItemCardActionVariant }) {
     );
 }
 
-function ItemCardQuickLookAction({
-    surface,
-}: {
-    surface: ItemCardActionVariant;
-}) {
+function ItemCardQuickLookAction({ surface }: ItemCardActionProps) {
     const { displayTitle, item } = useItemCardDataContext();
 
     const handleOpen = useStableCallback(() => {
@@ -1596,7 +1569,7 @@ function ItemCardQuickLookAction({
     );
 }
 
-function ItemCardZoomAction({ surface }: { surface: ItemCardActionVariant }) {
+function ItemCardZoomAction({ surface }: ItemCardActionProps) {
     const { onZoomIn } = useItemCardZoomContext();
 
     return (
@@ -1607,12 +1580,12 @@ function ItemCardZoomAction({ surface }: { surface: ItemCardActionVariant }) {
     );
 }
 
-function ItemCardOpenLinkAction({
-    surface,
-}: {
-    surface: ItemCardActionVariant;
-}) {
-    const { HostIcon, handleOpenInNewTab } = useItemCardLinkActions();
+function ItemCardOpenLinkAction({ surface }: ItemCardActionProps) {
+    const { item } = useItemCardDataContext();
+    const { onOpenInNewTab } = useItemCardEnvironmentContext();
+
+    const HostIcon = getHostIcon(item.host);
+    const handleOpenInNewTab = useStableCallback(() => onOpenInNewTab(item));
 
     return (
         <ItemCardActionItem
@@ -1631,12 +1604,11 @@ function ItemCardOpenLinkAction({
     );
 }
 
-function ItemCardCopyLinkAction({
-    surface,
-}: {
-    surface: ItemCardActionVariant;
-}) {
-    const { handleCopyLink } = useItemCardLinkActions();
+function ItemCardCopyLinkAction({ surface }: ItemCardActionProps) {
+    const { item } = useItemCardDataContext();
+    const { onCopyLink } = useItemCardEnvironmentContext();
+
+    const handleCopyLink = useStableCallback(() => onCopyLink(item));
 
     return (
         <ItemCardActionItem onClick={handleCopyLink} surface={surface}>
@@ -1646,11 +1618,7 @@ function ItemCardCopyLinkAction({
     );
 }
 
-function ItemCardDownloadAction({
-    surface,
-}: {
-    surface: ItemCardActionVariant;
-}) {
+function ItemCardDownloadAction({ surface }: ItemCardActionProps) {
     const { isDownloading, onDownload } = useItemCardDownloadContext();
 
     return (
@@ -1665,11 +1633,7 @@ function ItemCardDownloadAction({
     );
 }
 
-function ItemCardFindSimilarAction({
-    surface,
-}: {
-    surface: ItemCardActionVariant;
-}) {
+function ItemCardFindSimilarAction({ surface }: ItemCardActionProps) {
     const { item } = useItemCardDataContext();
     const { onFindSimilar } = useItemCardEnvironmentContext();
 
@@ -1685,10 +1649,12 @@ function ItemCardFindSimilarAction({
 
 const WAYBACK_BASE_URL = "https://web.archive.org/web";
 
-const ITEM_WAYBACK_SNAPSHOT_OFFSETS: {
+interface ItemCardWaybackSnapshot {
     daysOffset: number | null;
     label: string;
-}[] = [
+}
+
+const ITEM_WAYBACK_SNAPSHOT_OFFSETS: ItemCardWaybackSnapshot[] = [
     { daysOffset: -30, label: "1 month ago" },
     { daysOffset: -90, label: "3 months ago" },
     { daysOffset: -180, label: "6 months ago" },
@@ -1696,11 +1662,7 @@ const ITEM_WAYBACK_SNAPSHOT_OFFSETS: {
     { daysOffset: null, label: "View all snapshots" },
 ];
 
-function ItemCardWaybackAction({
-    surface,
-}: {
-    surface: ItemCardActionVariant;
-}) {
+function ItemCardWaybackAction({ surface }: ItemCardActionProps) {
     const triggerContent = (
         <>
             <History className="text-muted-foreground size-4.5" />
@@ -1748,11 +1710,7 @@ function ItemCardWaybackSnapshotItem({
     daysOffset,
     label,
     surface,
-}: {
-    daysOffset: number | null;
-    label: string;
-    surface: ItemCardActionVariant;
-}) {
+}: ItemCardWaybackSnapshot & ItemCardActionProps) {
     const { item } = useItemCardDataContext();
 
     const handleSnapshot = useStableCallback(() => {
@@ -1773,7 +1731,7 @@ function ItemCardWaybackSnapshotItem({
     );
 }
 
-function ItemCardDeleteAction({ surface }: { surface: ItemCardActionVariant }) {
+function ItemCardDeleteAction({ surface }: ItemCardActionProps) {
     const { isDeletePending, item } = useItemCardDataContext();
     const { onDelete } = useItemCardEnvironmentContext();
 
