@@ -189,7 +189,6 @@ import { Textarea } from "@/components/ui/textarea";
 import type {
     ArtifactNoteMutationResult,
     CheckArtifactLinkReachabilityResult,
-    SaveArtifactLinkResult,
     ToggleArtifactFavoriteResult,
     TrashArtifactResult,
     TrashArtifactsResult,
@@ -2372,23 +2371,6 @@ async function saveLibraryNoteDraft({
             message: activeNoteId
                 ? "We couldn't save this note right now."
                 : "We couldn't create this note right now.",
-            status: "ERROR",
-        };
-    }
-}
-
-async function createLibraryBookmarkFromPastedUrl({
-    url,
-}: {
-    url: string;
-}): Promise<SaveArtifactLinkResult> {
-    try {
-        return await saveArtifactLink({
-            url,
-        });
-    } catch {
-        return {
-            message: "We couldn't save this URL right now.",
             status: "ERROR",
         };
     }
@@ -4989,13 +4971,11 @@ export function ItemsList({
     );
 
     const handlePasteUrlIntoLibrary = useStableCallback(async (url: string) => {
-        const result = await createLibraryBookmarkFromPastedUrl({ url });
-
-        if (result.status !== ACTION_STATUS.SUCCESS) {
-            return;
+        const result = await saveArtifactLink({ url });
+        if (result.status === ACTION_STATUS.SUCCESS) {
+            setItems((current) => mergeById(current, [result.item]));
         }
-
-        setItems((current) => mergeById(current, [result.item]));
+        return result;
     });
 
     React.useEffect(

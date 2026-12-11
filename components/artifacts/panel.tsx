@@ -49,7 +49,10 @@ import {
     ScrollBar,
 } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
-import type { ArtifactNoteMutationResult } from "@/lib/artifacts/actions";
+import type {
+    ArtifactNoteMutationResult,
+    SaveArtifactLinkResult,
+} from "@/lib/artifacts/actions";
 import { getArtifactsByIds } from "@/lib/artifacts/actions";
 import { getArtifactNoteTitle } from "@/lib/artifacts/display";
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
@@ -106,6 +109,10 @@ export interface EditorSaveContext {
     expectedUpdatedAt: string | null;
 }
 
+export type EditorSavePastedUrlHandler = (
+    url: string
+) => Promise<SaveArtifactLinkResult>;
+
 export type EditorSaveHandler = (
     draft: EditorDraft,
     noteId: string | null,
@@ -126,7 +133,7 @@ interface SidePanelContext {
     closeNoteTab: (id: string) => void;
     onClosePreview: () => void;
     onSaveNote: EditorSaveHandler;
-    onUrlPaste: (url: string) => Promise<void> | void;
+    onUrlPaste: EditorSavePastedUrlHandler;
     registerNoteClose: (
         id: string,
         close: () => void | Promise<void>
@@ -831,7 +838,7 @@ export function prepareSidePanelArtifactOpen() {
 
 interface SidePanelProps extends React.PropsWithChildren {
     onSaveNote: EditorSaveHandler;
-    onUrlPaste: (url: string) => Promise<void> | void;
+    onUrlPaste: EditorSavePastedUrlHandler;
 }
 
 export function SidePanel({

@@ -93,6 +93,7 @@ import { TextMorph } from "torph/react";
 import type {
     EditorDraft,
     EditorSaveHandler,
+    EditorSavePastedUrlHandler,
     SidePanelNote,
 } from "@/components/artifacts/panel";
 import type { AutosaveStatus } from "@/components/hooks/use-autosave";
@@ -120,6 +121,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { getArtifactNoteTitle } from "@/lib/artifacts/display";
 import { buildArtifactNoteMarkdownExport } from "@/lib/artifacts/export";
+import { ACTION_STATUS } from "@/lib/common/constants";
 import { getOwnerDocument } from "@/lib/common/dom";
 import { saveFile } from "@/lib/common/file";
 import { isComposingEvent } from "@/lib/common/keyboard";
@@ -185,7 +187,7 @@ interface EditorSavedDraft extends EditorDraft {
 interface EditorActionsContext {
     contentEditableRef: React.RefObject<HTMLDivElement | null>;
     onDraftChange: (draft: EditorDraftSnapshot) => void;
-    onUrlPaste: (url: string) => Promise<void> | void;
+    onUrlPaste: (url: string) => Promise<void>;
     shouldCreateBookmarkFromUrlPaste: () => boolean;
 }
 
@@ -483,7 +485,7 @@ interface EditorProps {
     note: SidePanelNote | null;
     onClosePreview: () => void;
     onSaveNote: EditorSaveHandler;
-    onUrlPaste: (url: string) => Promise<void> | void;
+    onUrlPaste: EditorSavePastedUrlHandler;
     registerNoteClose: (
         id: string,
         close: () => void | Promise<void>
@@ -500,8 +502,8 @@ export function NoteEditor(props: EditorProps) {
                         <EditorFormatControls />
                         <EditorExportControls />
                     </div>
-                    <EditorContent />
                     <EditorSaveError />
+                    <EditorContent />
                     <EditorFooter />
                 </div>
             </ScrollArea>
@@ -521,6 +523,7 @@ function Editor({
     registerNoteClose,
     tabId,
 }: EditorProps) {
+    const gt = useGT();
     const noteId = note?.id ?? null;
     const [draft, setDraft] = useState(() => editorDraftFromItem(note));
     const [savedContent, setSavedContent] = useState(draft.contentMarkdown);
@@ -619,17 +622,29 @@ function Editor({
         }
     );
 
-    const handleUrlPaste = useStableCallback(async (url: string) => {
-        await onUrlPaste(url);
-        closeNoteTab(tabId);
-    });
-
     const shouldCreateBookmarkFromUrlPaste = useStableCallback(
         () =>
             savedDraftRef.current.noteId === null &&
             pendingCreationDraftRef.current === null &&
             latestDraftRef.current.contentMarkdown.trim().length === 0
     );
+
+    const handleUrlPaste = useStableCallback(async (url: string) => {
+        setSaveError(null);
+        try {
+            const result = await onUrlPaste(url);
+            if (result.status !== ACTION_STATUS.SUCCESS) {
+                setSaveError(result.message);
+                return;
+            }
+            if (shouldCreateBookmarkFromUrlPaste()) {
+                closeNoteTab(tabId);
+            }
+        } catch (error) {
+            log.error("Failed to save pasted URL in Library", error);
+            setSaveError(gt("We couldn't save this URL right now."));
+        }
+    });
 
     function setPendingCreationDraft(nextDraft: EditorDraftSnapshot | null) {
         pendingCreationDraftRef.current = nextDraft;
@@ -1471,8 +1486,7 @@ function EditorUrlPasteHandler() {
         }
 
         event.preventDefault();
-        const pasteResult = onUrlPaste(parsedUrl.href);
-        pasteResult?.catch((error: unknown) => {
+        onUrlPaste(parsedUrl.href).catch((error: unknown) => {
             log.error("Unexpected editor URL paste failure", error);
         });
         return true;
@@ -1497,7 +1511,7 @@ function EditorSaveError() {
         return null;
     }
     return (
-        <p className="text-destructive mt-3 text-sm" role="alert">
+        <p className="text-destructive mb-3 text-sm" role="alert">
             {saveError}
         </p>
     );
