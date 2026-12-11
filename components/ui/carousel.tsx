@@ -205,7 +205,7 @@ interface CarouselAutoPlayProps {
 }
 
 function CarouselAutoplay({ autoPlayMs }: CarouselAutoPlayProps) {
-    const { containerRef: carouselRef, id } = useCarouselContext();
+    const { containerRef, id } = useCarouselContext();
     const { activeIndex, count } = useBlossomNavigation(id);
     const prefersReducedMotion = useReducedMotion();
     const nextSlideIndex =
@@ -218,9 +218,12 @@ function CarouselAutoplay({ autoPlayMs }: CarouselAutoPlayProps) {
             return;
         }
         return runAfter(autoPlayMs, () => {
-            scrollToSlide(carouselRef.current?.element ?? null, nextSlideIndex);
+            scrollToSlide(
+                containerRef.current?.element ?? null,
+                nextSlideIndex
+            );
         });
-    }, [autoPlayMs, carouselRef, nextSlideIndex]);
+    }, [autoPlayMs, containerRef, nextSlideIndex]);
 
     return null;
 }

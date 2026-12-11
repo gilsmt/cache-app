@@ -1213,7 +1213,7 @@ function SidePanelNotePanel({
         isMissing,
         error: loadError,
         needsRestore,
-        retry: retryLoadNote,
+        retry,
     } = useSidePanelNote(item, isActive);
 
     const handleSaveNote = useStableCallback(
@@ -1247,11 +1247,7 @@ function SidePanelNotePanel({
                 <div className="flex items-center gap-2 p-4 text-sm">
                     <T>Note unavailable</T>
                     {!!loadError && (
-                        <Button
-                            onClick={retryLoadNote}
-                            size="xs"
-                            variant="outline"
-                        >
+                        <Button onClick={retry} size="xs" variant="outline">
                             <T>Retry</T>
                         </Button>
                     )}

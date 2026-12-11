@@ -845,7 +845,7 @@ export function MasonryRoot<T>(
         gap,
         getItemKey,
         itemHeight = DEFAULT_ITEM_HEIGHT,
-        maxColumnCount: maxColumnCountProp,
+        maxColumnCount,
         overscan: overscanProp = DEFAULT_OVERSCAN,
         container = null,
         fallback = null,
@@ -884,16 +884,10 @@ export function MasonryRoot<T>(
                 columnWidth,
                 containerWidth: width,
                 horizontalGap,
-                maxColumnCount: maxColumnCountProp,
+                maxColumnCount,
                 verticalGap,
             }),
-        [
-            columnCount,
-            columnWidth,
-            horizontalGap,
-            maxColumnCountProp,
-            verticalGap,
-        ]
+        [columnCount, columnWidth, horizontalGap, maxColumnCount, verticalGap]
     );
     const { windowHeight, containerWidth } = dimensions;
     const currentOptions = React.useMemo(

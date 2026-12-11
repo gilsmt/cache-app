@@ -198,7 +198,7 @@ function findActiveSidebarMenuLink(
 
 export function SidebarProvider({
     defaultOpen = true,
-    open: isOpenProp,
+    open,
     onOpenChange,
     children,
 }: {
@@ -209,16 +209,16 @@ export function SidebarProvider({
 }) {
     const gt = useGT();
     const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
-    const isOpen = isOpenProp ?? uncontrolledOpen;
-    const hasAppliedCookieDefaultRef = React.useRef(isOpenProp !== undefined);
+    const isOpen = open ?? uncontrolledOpen;
+    const hasAppliedCookieDefaultRef = React.useRef(open !== undefined);
 
     useIsoLayoutEffect(() => {
-        if (hasAppliedCookieDefaultRef.current || isOpenProp !== undefined) {
+        if (hasAppliedCookieDefaultRef.current || open !== undefined) {
             return;
         }
         hasAppliedCookieDefaultRef.current = true;
         setUncontrolledOpen(readSidebarCookieOpen());
-    }, [isOpenProp]);
+    }, [open]);
 
     const setIsOpen = useStableCallback(
         (nextValue: boolean | ((prev: boolean) => boolean)) => {
@@ -226,7 +226,7 @@ export function SidebarProvider({
                 typeof nextValue === "function" ? nextValue(isOpen) : nextValue;
             onOpenChange?.(nextOpen);
 
-            if (isOpenProp === undefined) {
+            if (open === undefined) {
                 setUncontrolledOpen(nextOpen);
             }
 

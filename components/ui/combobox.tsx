@@ -140,7 +140,7 @@ export function ComboboxPopup({
     className,
     align = "start",
     alignOffset,
-    anchor: anchorProp,
+    anchor,
     positionMethod,
     side = "bottom",
     sideOffset = 4,
@@ -154,7 +154,7 @@ export function ComboboxPopup({
             <ComboboxPrimitive.Positioner
                 align={align}
                 alignOffset={alignOffset}
-                anchor={anchorProp ?? chipsRef}
+                anchor={anchor ?? chipsRef}
                 className="z-50 outline-none select-none"
                 data-slot="combobox-positioner"
                 positionMethod={positionMethod}
