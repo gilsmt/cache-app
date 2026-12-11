@@ -1211,7 +1211,7 @@ function SidePanelNotePanel({
         hasBeenActivated,
         hydratedNote,
         isMissing,
-        error: loadError,
+        error,
         needsRestore,
         retry,
     } = useSidePanelNote(item, isActive);
@@ -1234,7 +1234,7 @@ function SidePanelNotePanel({
     );
 
     const isRestoring = hasBeenActivated && needsRestore;
-    const isUnavailable = loadError !== undefined || isMissing;
+    const isUnavailable = error !== undefined || isMissing;
 
     return (
         <Tabs.Panel
@@ -1246,7 +1246,7 @@ function SidePanelNotePanel({
             {isRestoring && isUnavailable ? (
                 <div className="flex items-center gap-2 p-4 text-sm">
                     <T>Note unavailable</T>
-                    {!!loadError && (
+                    {!!error && (
                         <Button onClick={retry} size="xs" variant="outline">
                             <T>Retry</T>
                         </Button>

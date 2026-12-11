@@ -1166,11 +1166,7 @@ export function MasonryRoot<T>(
     );
 
     const scrollTop = dimensions.scrollY - dimensions.containerOffset;
-    const { start: rangeStart, end: rangeEnd } = parseRange(
-        scrollTop,
-        windowHeight,
-        overscan
-    );
+    const { start, end } = parseRange(scrollTop, windowHeight, overscan);
     const positionedChildren: React.ReactElement[] = [];
 
     const push = (index: number, left: number, top: number) => {
@@ -1193,7 +1189,7 @@ export function MasonryRoot<T>(
     };
 
     if (dimensions !== INITIAL_DIMENSIONS || !Number.isFinite(overscan)) {
-        positioner.range(rangeStart, rangeEnd, push);
+        positioner.range(start, end, push);
     }
 
     const defaultProps: MasonryItemSlotProps = {

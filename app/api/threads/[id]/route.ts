@@ -973,7 +973,6 @@ function getThreadModelContext(
     system: string;
     tools: ToolSet;
 } {
-    const system = THREAD_SYSTEM_PROMPT;
     const { operationSummaries, tools } = buildThreadAgentTools({
         runId: thread.automationRunId,
         requestId,
@@ -981,7 +980,12 @@ function getThreadModelContext(
     });
 
     if (!thread.automationRunId) {
-        return { messages: [], operationSummaries, system, tools };
+        return {
+            messages: [],
+            operationSummaries,
+            system: THREAD_SYSTEM_PROMPT,
+            tools,
+        };
     }
 
     const run = thread.run;
@@ -1009,7 +1013,7 @@ function getThreadModelContext(
             },
         ],
         operationSummaries,
-        system,
+        system: THREAD_SYSTEM_PROMPT,
         tools,
     };
 }

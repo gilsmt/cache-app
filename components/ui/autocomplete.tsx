@@ -103,7 +103,7 @@ export function AutocompleteInput({
             autoCapitalize="sentences"
             autoCorrect="on"
             className={cn(
-                "squircle bg-background has-focus-visible:border-border min-h-11 p-1.5 shadow-xs ring-0 outline-none before:hidden has-focus-visible:ring-0 has-focus-visible:ring-offset-0 group-has-[[data-slot=autocomplete-end-addon]]/input:*:data-[slot=input]:pe-[calc(--spacing(8.5)-1px)] group-has-[[data-slot=autocomplete-start-addon]]/input:*:data-[slot=input]:ps-[calc(--spacing(8.5)-1px)] sm:group-has-[[data-slot=autocomplete-end-addon]]/input:*:data-[slot=input]:pe-[calc(--spacing(9)-1px)] sm:group-has-[[data-slot=autocomplete-start-addon]]/input:*:data-[slot=input]:ps-[calc(--spacing(9)-1px)]",
+                "squircle bg-background has-focus-visible:border-border min-h-11 p-1.5 shadow-xs ring-0 outline-none before:hidden has-focus-visible:ring-0 has-focus-visible:ring-offset-0 group-has-[[data-slot=autocomplete-end-addon]]/input:[&>[data-slot=input]]:pe-[calc(--spacing(8.5)-1px)] group-has-[[data-slot=autocomplete-start-addon]]/input:[&>[data-slot=input]]:ps-[calc(--spacing(8.5)-1px)] sm:group-has-[[data-slot=autocomplete-end-addon]]/input:[&>[data-slot=input]]:pe-[calc(--spacing(9)-1px)] sm:group-has-[[data-slot=autocomplete-start-addon]]/input:[&>[data-slot=input]]:ps-[calc(--spacing(9)-1px)]",
                 className
             )}
             data-slot="autocomplete-input"

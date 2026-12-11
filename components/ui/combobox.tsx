@@ -71,15 +71,15 @@ export function ComboboxInput({
                 {...props}
                 className={cn(
                     startAddon &&
-                        "*:data-[slot=combobox-input]:ps-[calc(--spacing(8.5)-1px)] data-[size=sm]:*:data-[slot=combobox-input]:ps-[calc(--spacing(7.5)-1px)] sm:*:data-[slot=combobox-input]:ps-[calc(--spacing(8)-1px)] sm:data-[size=sm]:*:data-[slot=combobox-input]:ps-[calc(--spacing(7)-1px)]",
+                        "[&>[data-slot=combobox-input]]:ps-[calc(--spacing(8.5)-1px)] data-[size=sm]:[&>[data-slot=combobox-input]]:ps-[calc(--spacing(7.5)-1px)] sm:[&>[data-slot=combobox-input]]:ps-[calc(--spacing(8)-1px)] sm:data-[size=sm]:[&>[data-slot=combobox-input]]:ps-[calc(--spacing(7)-1px)]",
                     endAddon &&
-                        "*:data-[slot=combobox-input]:pe-[calc(--spacing(8.5)-1px)] data-[size=sm]:*:data-[slot=combobox-input]:pe-[calc(--spacing(7.5)-1px)] sm:*:data-[slot=combobox-input]:pe-[calc(--spacing(8)-1px)] sm:data-[size=sm]:*:data-[slot=combobox-input]:pe-[calc(--spacing(7)-1px)]",
+                        "[&>[data-slot=combobox-input]]:pe-[calc(--spacing(8.5)-1px)] data-[size=sm]:[&>[data-slot=combobox-input]]:pe-[calc(--spacing(7.5)-1px)] sm:[&>[data-slot=combobox-input]]:pe-[calc(--spacing(8)-1px)] sm:data-[size=sm]:[&>[data-slot=combobox-input]]:pe-[calc(--spacing(7)-1px)]",
                     endAddon &&
                         shouldShowClear &&
-                        "*:data-[slot=combobox-input]:pe-[calc(--spacing(14.5)-1px)] data-[size=sm]:*:data-[slot=combobox-input]:pe-[calc(--spacing(13.5)-1px)] sm:*:data-[slot=combobox-input]:pe-[calc(--spacing(13.5)-1px)] sm:data-[size=sm]:*:data-[slot=combobox-input]:pe-[calc(--spacing(12.5)-1px)]",
+                        "[&>[data-slot=combobox-input]]:pe-[calc(--spacing(14.5)-1px)] data-[size=sm]:[&>[data-slot=combobox-input]]:pe-[calc(--spacing(13.5)-1px)] sm:[&>[data-slot=combobox-input]]:pe-[calc(--spacing(13.5)-1px)] sm:data-[size=sm]:[&>[data-slot=combobox-input]]:pe-[calc(--spacing(12.5)-1px)]",
                     size === "sm"
-                        ? "has-[+[data-slot=combobox-trigger],+[data-slot=combobox-clear]]:*:data-[slot=combobox-input]:pe-6.5"
-                        : "has-[+[data-slot=combobox-trigger],+[data-slot=combobox-clear]]:*:data-[slot=combobox-input]:pe-7",
+                        ? "has-[+[data-slot=combobox-trigger],+[data-slot=combobox-clear]]:[&>[data-slot=combobox-input]]:pe-6.5"
+                        : "has-[+[data-slot=combobox-trigger],+[data-slot=combobox-clear]]:[&>[data-slot=combobox-input]]:pe-7",
                     "border-none! ring-0!",
                     className
                 )}

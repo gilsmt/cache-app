@@ -910,32 +910,31 @@ function useItemActions(args: {
     });
 
     const handleConfirmDelete = useStableCallback(async () => {
-        const targetItem = pendingDeleteItem;
-        if (!targetItem || deletingItemIds.has(targetItem.id)) {
+        if (!pendingDeleteItem || deletingItemIds.has(pendingDeleteItem.id)) {
             return;
         }
 
-        deletingItemIds.add(targetItem.id);
-        args.onDeleteStarted([targetItem.id]);
+        deletingItemIds.add(pendingDeleteItem.id);
+        args.onDeleteStarted([pendingDeleteItem.id]);
         setDeleteErrorMessage(null);
         setPendingDeleteItem(null);
         args.setItems((current) =>
-            current.filter((item) => item.id !== targetItem.id)
+            current.filter((item) => item.id !== pendingDeleteItem.id)
         );
 
         let result: TrashArtifactResult;
         try {
-            result = await trashArtifact(targetItem.id);
+            result = await trashArtifact(pendingDeleteItem.id);
         } catch (error) {
             log.error("Failed to delete library item", error, {
-                itemId: targetItem.id,
+                itemId: pendingDeleteItem.id,
             });
             result = {
                 message: "We couldn't delete this saved item right now.",
                 status: ACTION_STATUS.ERROR,
             };
         } finally {
-            deletingItemIds.delete(targetItem.id);
+            deletingItemIds.delete(pendingDeleteItem.id);
         }
 
         if (result.status === ACTION_STATUS.DELETED) {
@@ -949,9 +948,9 @@ function useItemActions(args: {
             return;
         }
 
-        args.setItems((current) => mergeById(current, [targetItem]));
+        args.setItems((current) => mergeById(current, [pendingDeleteItem]));
         setDeleteErrorMessage(result.message);
-        setPendingDeleteItem(targetItem);
+        setPendingDeleteItem(pendingDeleteItem);
     });
 
     return {
@@ -1292,9 +1291,9 @@ function useCollectionMutations({
                 collectionUpdateRequestTokenByItemId.set(itemId, requestToken);
             }
             const optimisticItemCollections = previousItemCollections.map(
-                ({ collections: itemCollections, itemId }) => {
+                ({ collections, itemId }) => {
                     const optimisticCollections = sortCollections([
-                        ...itemCollections.filter(
+                        ...collections.filter(
                             (collection) =>
                                 !(
                                     previousSharedCollectionIdSet.has(
@@ -1741,8 +1740,7 @@ function useDuplicateRemoval({
     });
 
     const onConfirm = useStableCallback(() => {
-        const itemIds = pendingItemIds;
-        if (itemIds.length === 0) {
+        if (pendingItemIds.length === 0) {
             setIsOpen(false);
             return;
         }
@@ -1757,10 +1755,10 @@ function useDuplicateRemoval({
 
             for (
                 let offset = 0;
-                offset < itemIds.length;
+                offset < pendingItemIds.length;
                 offset += BATCH_UPDATE_MAX_ITEMS
             ) {
-                const batchIds = itemIds.slice(
+                const batchIds = pendingItemIds.slice(
                     offset,
                     offset + BATCH_UPDATE_MAX_ITEMS
                 );
@@ -1803,13 +1801,16 @@ function useDuplicateRemoval({
             setIsOpen(false);
             setPendingItemIds([]);
 
-            if (failedCount === 0 && deletedIds.length === itemIds.length) {
+            if (
+                failedCount === 0 &&
+                deletedIds.length === pendingItemIds.length
+            ) {
                 setDuplicatesFilterEnabled(false);
             } else if (failedCount > 0) {
                 log.error("Remove duplicates finished with failures", {
                     deletedCount: deletedIds.length,
                     failedCount,
-                    requestedCount: itemIds.length,
+                    requestedCount: pendingItemIds.length,
                 });
             }
         });
@@ -2778,18 +2779,16 @@ function removeLastPaletteStackEntry(entries: ComposerStackEntry[]): boolean {
 
 function isSearchHotkey(event: KeyboardEvent): boolean {
     const key = event.key.toLowerCase();
-    const hasMeta = event.metaKey;
-    const hasCtrl = event.ctrlKey;
-    const hasAlt = event.altKey;
+    const { metaKey, ctrlKey, altKey } = event;
     const eventHotkeys = new Set<string>();
-    if (!(hasAlt || hasMeta || hasCtrl)) {
+    if (!(altKey || metaKey || ctrlKey)) {
         eventHotkeys.add(key);
     }
-    if (!hasAlt && hasMeta) {
+    if (!altKey && metaKey) {
         eventHotkeys.add(`cmd+${key}`);
         eventHotkeys.add(`Meta+${key}`);
     }
-    if (!hasAlt && hasCtrl) {
+    if (!altKey && ctrlKey) {
         eventHotkeys.add(`ctrl+${key}`);
     }
     return COMPOSER_OPEN_HOTKEYS.some((hotkey) => eventHotkeys.has(hotkey));
@@ -3990,7 +3989,7 @@ export function ItemsList({
         collections,
         mergeCollectionSummaries,
         onClearCollectionFilters,
-        onSelectCollection: onRemoveCollectionFilter,
+        onSelectCollection,
         requestCreate,
         selectedCollectionIds,
         syncCollectionCreated,
@@ -4275,7 +4274,7 @@ export function ItemsList({
             if (patch.selectedCollectionIds !== undefined) {
                 onClearCollectionFilters();
                 for (const collectionId of patch.selectedCollectionIds) {
-                    onRemoveCollectionFilter(collectionId);
+                    onSelectCollection(collectionId);
                 }
             }
         }
@@ -4488,7 +4487,7 @@ export function ItemsList({
         onAssistantSubmit: handleAssistantSubmit,
         onClearCollectionFilters,
         onClearSearchHistory: clearSearchHistory,
-        onToggleCollectionSelection: onRemoveCollectionFilter,
+        onToggleCollectionSelection: onSelectCollection,
         openPaletteSection,
         paletteSection,
         query,
@@ -4523,14 +4522,7 @@ export function ItemsList({
         duplicatesFilterEnabled,
         filteredItems,
     });
-    const {
-        count: pendingRemoveDuplicateCount,
-        isOpen: isRemoveDuplicatesDialogOpen,
-        isRemoving: isRemovingDuplicates,
-        onConfirm: handleConfirmRemoveDuplicates,
-        onOpenChange: handleRemoveDuplicatesDialogOpenChange,
-        onRequestRemoval: handleRemoveDuplicates,
-    } = useDuplicateRemoval({
+    const duplicateRemoval = useDuplicateRemoval({
         mergeCollectionSummaries,
         markDeletedItems,
         removableItemIds: removableDuplicateIds,
@@ -4656,7 +4648,7 @@ export function ItemsList({
         items: filteredItems,
         onClearCollectionFilters,
         onCreateCollection: requestCreate,
-        onToggleCollectionSelection: onRemoveCollectionFilter,
+        onToggleCollectionSelection: onSelectCollection,
         searchTerms,
         selectedCollectionIds,
         setCollectionMembershipFilter,
@@ -4808,7 +4800,7 @@ export function ItemsList({
         groupBy,
         lastVisitedFilterEnabled,
         onDismissAgentView: handleDismissAgentView,
-        onRemoveCollectionFilter,
+        onRemoveCollectionFilter: onSelectCollection,
         onRemoveComposerAttachment: removeComposerAttachment,
         searchTerms,
         selectedCollectionIds,
@@ -5223,7 +5215,7 @@ export function ItemsList({
                                                 }
                                                 onCreateNote={handleCreateNote}
                                                 onRemoveDuplicates={
-                                                    handleRemoveDuplicates
+                                                    duplicateRemoval.onRequestRemoval
                                                 }
                                                 removableDuplicateCount={
                                                     removableDuplicateIds.length
@@ -5424,13 +5416,11 @@ export function ItemsList({
                             pendingDeleteItem={pendingDeleteItem}
                         />
                         <RemoveDuplicatesDialog
-                            count={pendingRemoveDuplicateCount}
-                            isRemoving={isRemovingDuplicates}
-                            onConfirm={handleConfirmRemoveDuplicates}
-                            onOpenChange={
-                                handleRemoveDuplicatesDialogOpenChange
-                            }
-                            open={isRemoveDuplicatesDialogOpen}
+                            count={duplicateRemoval.count}
+                            isRemoving={duplicateRemoval.isRemoving}
+                            onConfirm={duplicateRemoval.onConfirm}
+                            onOpenChange={duplicateRemoval.onOpenChange}
+                            open={duplicateRemoval.isOpen}
                         />
                         <CreateFromResultsCollectionDialog
                             initialName={getAgentViewCollectionDialogName(
