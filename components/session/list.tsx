@@ -3903,7 +3903,10 @@ function formatLibraryResultsSummary(
     const showsAllVisibleItems = filteredItemCount === visibleItemCount;
     const visible = numbers.format(visibleItemCount);
     const filtered = numbers.format(filteredItemCount);
-    let summary = gt("{filtered} of {visible} items", { filtered, visible });
+    let summary =
+        visibleItemCount === 1
+            ? gt("{filtered} of 1 item", { filtered })
+            : gt("{filtered} of {visible} items", { filtered, visible });
     if (showsAllVisibleItems) {
         summary =
             visibleItemCount === 1
