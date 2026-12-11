@@ -1,11 +1,18 @@
 import type { BetterAuthPlugin } from "@better-auth/core";
 import { stripe } from "@better-auth/stripe";
-import { createAuthMiddleware } from "better-auth/api";
+import {
+    createAuthMiddleware,
+    sensitiveSessionMiddleware,
+} from "better-auth/api";
 import * as z from "zod";
 import { serverEnv } from "@/env/server";
 import { getStripeClient, getStripeWebhookSecret } from "@/lib/billing/client";
 import { getPlanPriceIds } from "@/lib/billing/prices";
-import { canStartCheckout, closeUserBilling } from "@/lib/billing/service";
+import {
+    canStartCheckout,
+    closeUserBilling,
+    hasPastDueSubscription,
+} from "@/lib/billing/service";
 
 const CHECKOUT_ACCOUNT_ERROR_MESSAGE = "Your account is no longer available.";
 
@@ -62,13 +69,46 @@ export function stripePlugin() {
             ],
         },
     });
+    const { upgradeSubscription, createBillingPortal } = plugin.endpoints;
+    const isUpgradeRequest = (ctx: { path?: string }) =>
+        ctx.path === upgradeSubscription.path;
+
+    // Better Auth inserts an incomplete subscription before getCheckoutSessionParams
+    // runs. Recover the existing subscription instead of opening a second one.
+    const recoverPastDueSubscription = createAuthMiddleware(
+        { use: [sensitiveSessionMiddleware] },
+        async (ctx) => {
+            if (!(await hasPastDueSubscription(ctx.context.session.user.id))) {
+                return;
+            }
+            const input = upgradeSubscription.options.body.safeParse(ctx.body);
+            if (!input.success) {
+                return;
+            }
+            return createBillingPortal({
+                body: {
+                    ...input.data,
+                    returnUrl: input.data.returnUrl ?? input.data.cancelUrl,
+                },
+                context: ctx.context,
+                headers: ctx.headers,
+                request: ctx.request,
+            });
+        }
+    );
+
     return {
         ...plugin,
         hooks: {
+            before: [
+                {
+                    matcher: isUpgradeRequest,
+                    handler: recoverPastDueSubscription,
+                },
+            ],
             after: [
                 {
-                    matcher: (ctx: { path?: string }) =>
-                        ctx.path === "/subscription/upgrade",
+                    matcher: isUpgradeRequest,
                     handler: createAuthMiddleware(async (ctx) => {
                         const result = CheckoutSessionSchema.safeParse(
                             ctx.context.returned

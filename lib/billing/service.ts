@@ -72,6 +72,14 @@ export async function canStartCheckout(userId: string): Promise<boolean> {
     return !!user;
 }
 
+export async function hasPastDueSubscription(userId: string): Promise<boolean> {
+    const subscription = await prisma.subscription.findFirst({
+        select: { id: true },
+        where: { referenceId: userId, status: "past_due" },
+    });
+    return !!subscription;
+}
+
 export async function closeUserBilling(userId: string): Promise<void> {
     const [user, records] = await Promise.all([
         prisma.user.findUnique({
