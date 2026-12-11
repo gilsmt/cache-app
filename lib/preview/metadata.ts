@@ -35,21 +35,31 @@ export interface PreviewMetadata {
     videos: PreviewVideoMeta[];
 }
 
+interface ParsedPreviewMetadata {
+    hasExplicitImage: boolean;
+    hasPageMetadata: boolean;
+    metadata: PreviewMetadata;
+}
+
+function emptyPreviewMetadata(): PreviewMetadata {
+    return {
+        description: null,
+        favicons: [],
+        imageHeight: undefined,
+        images: [],
+        imageWidth: undefined,
+        title: null,
+        videos: [],
+    };
+}
+
 export function extractPreviewMetadata(
     html: string,
     baseUrl: string
 ): PreviewMetadata {
     const base = tryParseUrl(baseUrl);
     if (!base) {
-        return {
-            description: null,
-            favicons: [],
-            imageHeight: undefined,
-            images: [],
-            imageWidth: undefined,
-            title: null,
-            videos: [],
-        };
+        return emptyPreviewMetadata();
     }
 
     // Fast path for the common case: og:image is in <head> and not in <body>.
@@ -59,14 +69,14 @@ export function extractPreviewMetadata(
         if (headEnd) {
             const headEndIndex = headEnd.index + headEnd[0].length;
             if (headEndIndex === html.length) {
-                return extractPreviewMetadataWithParser(html, base);
+                return parsePreviewMetadata(html, base).metadata;
             }
             const head = html.slice(0, headEndIndex);
             if (
                 OPEN_GRAPH_IMAGE_PATTERN.test(head) &&
                 !OPEN_GRAPH_IMAGE_PATTERN.test(html.slice(headEndIndex))
             ) {
-                const metadata = extractPreviewMetadataWithParser(head, base);
+                const { metadata } = parsePreviewMetadata(head, base);
                 // The marker can appear in unrelated text or an empty meta;
                 // keep scanning when the head has no usable image.
                 if (metadata.images.length > 0) {
@@ -76,7 +86,7 @@ export function extractPreviewMetadata(
         }
     }
 
-    return extractPreviewMetadataWithParser(html, base);
+    return parsePreviewMetadata(html, base).metadata;
 }
 
 export function extractPreviewMetadataFromBytes(
@@ -133,15 +143,13 @@ export function extractPreviewMetadataFromBytes(
                 sampledSuffix
             )
         ) {
-            const metadata = extractPreviewMetadataWithParser(head, base);
+            const { metadata } = parsePreviewMetadata(head, base);
             if (metadata.images.length > 0) {
                 return metadata;
             }
         }
-        return extractPreviewMetadataWithParser(
-            decodePreviewBody(body.chunks),
-            base
-        );
+        return parsePreviewMetadata(decodePreviewBody(body.chunks), base)
+            .metadata;
     }
 
     // The sample had no complete head end. Preserve the existing extractor's
@@ -297,10 +305,19 @@ function accumulateVideoMetadata(
     }
 }
 
-function extractPreviewMetadataWithParser(
+/** Parses all supplied HTML, without guessing where the head ends. */
+export function parsePreviewMetadata(
     html: string | Iterable<string>,
-    base: URL
-): PreviewMetadata {
+    base: URL | null
+): ParsedPreviewMetadata {
+    if (!base) {
+        return {
+            hasExplicitImage: false,
+            hasPageMetadata: false,
+            metadata: emptyPreviewMetadata(),
+        };
+    }
+
     const propertyOgImages: string[] = [];
     const nameOgImages: string[] = [];
     let hasPropertyOgImageTag = false;
@@ -543,6 +560,13 @@ function extractPreviewMetadataWithParser(
         ...faviconShortcutIconUrls,
         ...faviconAppleTouchIconUrls,
     ];
+    const hasPageMetadata =
+        title !== null ||
+        description !== null ||
+        images.length > 0 ||
+        faviconUrls.length > 0 ||
+        videos.some((video) => !!(video.url || video.secureUrl));
+
     if (faviconUrls.length === 0) {
         const fallback = resolveUrl("/favicon.ico", base);
         if (fallback) {
@@ -561,13 +585,17 @@ function extractPreviewMetadataWithParser(
         : undefined;
 
     return {
-        description,
-        favicons: faviconUrls,
-        imageHeight,
-        images,
-        imageWidth,
-        title,
-        videos,
+        hasExplicitImage: imagesFromOpenGraph || !!imageSrcLinkUrl,
+        hasPageMetadata,
+        metadata: {
+            description,
+            favicons: faviconUrls,
+            imageHeight,
+            images,
+            imageWidth,
+            title,
+            videos,
+        },
     };
 }
 

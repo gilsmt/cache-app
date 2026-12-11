@@ -4,9 +4,9 @@ import { Parser } from "htmlparser2";
 import { MIME_TYPES, USER_AGENT } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { fetchPublicRedirect } from "@/lib/common/security/fetch";
-import { isHttpUrl, parseStandaloneUrl } from "@/lib/common/url";
+import { isHttpUrl, parseStandaloneUrl, tryParseUrl } from "@/lib/common/url";
 import type { PreviewMetadata } from "./metadata";
-import { extractPreviewMetadata } from "./metadata";
+import { parsePreviewMetadata } from "./metadata";
 
 const log = createLogger("artifact:preview");
 
@@ -24,9 +24,10 @@ export interface LinkPreviewResult extends PreviewMetadata {
  * Fetches a URL and extracts its OpenGraph metadata using the same SSRF-safe
  * redirect walk the preview route uses. The body is read only through
  * `</head>`/`<body>` (most metadata lives in the head); the download resumes
- * only when the head produced no preview image, so the body's img fallbacks
- * still work. Returns null when the request is blocked, redirected too far,
- * non-2xx, non-HTML, or fails mid-read — it never throws.
+ * only when the head has no usable image hint, so body fallbacks still work.
+ * A later read failure can keep metadata from the completed head. Returns
+ * null when the request is blocked, rejected, or fails before usable
+ * metadata is available — it never throws.
  */
 export async function fetchLinkPreview(
     url: string,
@@ -122,27 +123,28 @@ async function readPreviewMetadata(
     response: Response,
     baseUrl: string
 ): Promise<PreviewMetadata> {
+    const base = tryParseUrl(baseUrl);
     const reader = response.body?.getReader();
     if (!reader) {
-        return extractPreviewMetadata("", baseUrl);
+        return parsePreviewMetadata("", base).metadata;
     }
 
-    let headEnded = false;
-    function stopAtHeadEnd() {
-        headEnded = true;
+    let headEndIndex: number | undefined;
+    function stopAtHeadEnd(index: number) {
+        headEndIndex = index;
         parser.pause();
     }
 
     const parser = new Parser(
         {
-            onclosetag(name) {
-                if (name === "head") {
-                    stopAtHeadEnd();
+            onclosetag(name, isImplied) {
+                if (name === "head" && !isImplied) {
+                    stopAtHeadEnd(parser.endIndex + 1);
                 }
             },
             onopentag(name) {
                 if (name === "body") {
-                    stopAtHeadEnd();
+                    stopAtHeadEnd(parser.startIndex);
                 }
             },
         },
@@ -152,42 +154,58 @@ async function readPreviewMetadata(
     const decoder = new TextDecoder();
     let bytesRead = 0;
     let html = "";
-    let metadata: PreviewMetadata | undefined;
+    let head: ReturnType<typeof parsePreviewMetadata> | undefined;
     try {
         while (bytesRead < HEAD_SCAN_MAX_BYTES) {
-            const { done, value } = await reader.read();
-            if (!done) {
-                bytesRead += value.byteLength;
-                if (bytesRead > HEAD_SCAN_MAX_BYTES) {
-                    break;
+            let read: Awaited<ReturnType<typeof reader.read>>;
+            try {
+                read = await reader.read();
+            } catch (error) {
+                if (!head?.hasPageMetadata) {
+                    throw error;
                 }
+                log.debug("Using head metadata after body read failed", {
+                    bytesRead,
+                });
+                return head.metadata;
             }
 
-            const chunk = decoder.decode(value, { stream: !done });
-            if (chunk) {
-                html += chunk;
-                metadata = undefined;
-            }
-            if (done) {
+            if (read.done) {
+                html += decoder.decode();
                 break;
             }
-            if (headEnded) {
+
+            const remainingBytes = HEAD_SCAN_MAX_BYTES - bytesRead;
+            const bytes =
+                read.value.byteLength <= remainingBytes
+                    ? read.value
+                    : read.value.subarray(0, remainingBytes);
+            bytesRead += bytes.byteLength;
+            const chunk = decoder.decode(bytes, { stream: true });
+            if (!chunk) {
                 continue;
             }
 
-            // Pause only the boundary detector. Metadata still sees the entire
-            // chunk, including any body image delivered alongside </head>.
+            html += chunk;
+            if (head) {
+                continue;
+            }
+
             parser.write(chunk);
-            if (headEnded) {
-                metadata = extractPreviewMetadata(html, baseUrl);
-                if (metadata.images.length > 0) {
-                    return metadata;
+            if (headEndIndex !== undefined) {
+                head = parsePreviewMetadata(html.slice(0, headEndIndex), base);
+                if (
+                    head.hasExplicitImage &&
+                    head.metadata.images.some(isHttpUrl)
+                ) {
+                    return head.metadata;
                 }
             }
         }
 
-        // At EOF or the byte limit, reuse the head if no text followed it.
-        return metadata ?? extractPreviewMetadata(html, baseUrl);
+        return head && headEndIndex === html.length
+            ? head.metadata
+            : parsePreviewMetadata(html, base).metadata;
     } finally {
         await discardReader(reader);
     }
