@@ -2,7 +2,6 @@ import type { ArtifactHost } from "@/lib/artifacts/host";
 import { getHostLabel } from "@/lib/artifacts/host";
 import { getChartColorsFromKeys } from "@/lib/common/color";
 import { parseDate, toLocalDateKey } from "@/lib/common/date";
-import { collectDuplicateArtifactLinkIds } from "./duplicates";
 
 const RECENT_ITEM_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -30,19 +29,22 @@ interface SummaryItem {
     createdAt: Date | string;
     favoritedAt: Date | string | null;
     id: string;
-    kind: "link" | "document";
-    url: string | null;
 }
 
 export function buildArtifactSummary(
-    items: readonly SummaryItem[]
+    items: readonly SummaryItem[],
+    duplicateItemIds: ReadonlySet<string>
 ): ArtifactSummary {
     const addedCountsByDate = new Map<string, number>();
     const nowMs = Date.now();
     let addedInLast30DaysCount = 0;
     let favoriteCount = 0;
+    let duplicateCount = 0;
 
     for (const item of items) {
+        if (duplicateItemIds.has(item.id)) {
+            duplicateCount += 1;
+        }
         if (item.favoritedAt !== null) {
             favoriteCount += 1;
         }
@@ -69,7 +71,7 @@ export function buildArtifactSummary(
             date,
         })),
         addedInLast30DaysCount,
-        duplicateCount: collectDuplicateArtifactLinkIds(items).size,
+        duplicateCount,
         favoriteCount,
         itemCount: items.length,
     };

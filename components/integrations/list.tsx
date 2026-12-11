@@ -195,13 +195,10 @@ function useIntegrationActions({
             setLoadingRoles((prev) => new Set(prev).add(action.role));
 
             try {
-                const result = await executeIntegrationAction({
-                    action,
-                    gt,
-                    integration,
-                    isExtensionInstalled,
-                    m,
-                });
+                const result = await executeIntegrationAction(
+                    { action, integration, isExtensionInstalled, m },
+                    gt
+                );
 
                 if (result.refresh) {
                     router.refresh();
@@ -311,14 +308,16 @@ function resolvePrimaryAction(
     );
 }
 
-async function executeIntegrationAction(args: {
-    action: IntegrationAction;
-    gt: ReturnType<typeof useGT>;
-    integration: Integration;
-    isExtensionInstalled: boolean;
-    m: TranslateMessage;
-}): Promise<IntegrationActionResult> {
-    const { action, gt, integration, isExtensionInstalled, m } = args;
+async function executeIntegrationAction(
+    args: {
+        action: IntegrationAction;
+        integration: Integration;
+        isExtensionInstalled: boolean;
+        m: TranslateMessage;
+    },
+    gt: ReturnType<typeof useGT>
+): Promise<IntegrationActionResult> {
+    const { action, integration, isExtensionInstalled, m } = args;
     const behavior: IntegrationBehavior = action.behavior;
 
     switch (behavior.kind) {

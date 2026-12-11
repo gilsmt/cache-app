@@ -55,7 +55,7 @@ const ACTIVITY_COLOR_SCALE = [
 const ACTIVITY_WINDOW_DAY_COUNT = 365;
 
 interface ActivityWindow {
-    activity: HeatGraph.DataPoint[];
+    activity: ArtifactSummary["addedActivity"][number][];
     end: Date;
     start: Date;
     totalCount: number;
@@ -88,10 +88,14 @@ function formatShareValue(value: number, total: number): React.ReactNode {
     );
 }
 
-function formatAddedCount(count: number, gt: ReturnType<typeof useGT>): string {
+function formatAddedCount(
+    count: number,
+    gt: ReturnType<typeof useGT>,
+    numbers: Intl.NumberFormat
+): string {
     return count === 1
         ? gt("1 item added")
-        : gt("{count} items added", { count });
+        : gt("{count} items added", { count: numbers.format(count) });
 }
 
 function getActivityWindow(
@@ -107,7 +111,7 @@ function getActivityWindow(
     const startKey = toLocalDateKey(start);
     const endKey = toLocalDateKey(end);
     const yearStartKey = toLocalDateKey(new Date(end.getFullYear(), 0, 1));
-    const windowedActivity: HeatGraph.DataPoint[] = [];
+    const windowedActivity: ArtifactSummary["addedActivity"][number][] = [];
     let totalCount = 0;
     let yearCount = 0;
 
@@ -123,6 +127,8 @@ function getActivityWindow(
             totalCount += point.count;
         }
     }
+
+    windowedActivity.sort((a, b) => b.date.localeCompare(a.date));
 
     return {
         activity: windowedActivity,
@@ -152,9 +158,19 @@ export function SummaryTrigger({
     openOnHover = true,
     ...props
 }: SummaryTriggerProps) {
-    let label = `Showing ${resultsSummary}`;
+    const gt = useGT();
+    const locale = useLocale();
+    const count = new Intl.NumberFormat(locale).format(sectionCount);
+
+    let label = gt("Showing {results}", { results: resultsSummary });
     if (showSectionCount) {
-        label += `, ${sectionCount} group${sectionCount === 1 ? "" : "s"}`;
+        label =
+            sectionCount === 1
+                ? gt("Showing {results}, 1 group", { results: resultsSummary })
+                : gt("Showing {results}, {count} groups", {
+                      count,
+                      results: resultsSummary,
+                  });
     }
 
     return (
@@ -178,8 +194,11 @@ export function SummaryPopup({
     positionMethod = "fixed",
     ...props
 }: React.ComponentProps<typeof PopoverPopup>) {
+    const gt = useGT();
+
     return (
         <PopoverPopup
+            aria-label={gt("Library summary")}
             {...props}
             align={align}
             className={cn("min-w-72", className)}
@@ -191,8 +210,10 @@ export function SummaryPopup({
 
 interface SummaryDataListProps extends React.ComponentProps<typeof DataList> {
     activeHosts: readonly ArtifactHost[];
+    hasLibraryItems: boolean;
     hostBreakdown: HostBreakdown;
     isDuplicatesFilterActive: boolean;
+    linkCheckStatus?: string;
     onToggleDuplicates: () => void;
     onToggleHost: (host: ArtifactHost) => void;
     summary: ArtifactSummary;
@@ -202,6 +223,8 @@ export function SummaryDataList({
     activeHosts,
     children,
     className,
+    hasLibraryItems,
+    linkCheckStatus,
     hostBreakdown,
     isDuplicatesFilterActive,
     onToggleDuplicates,
@@ -285,13 +308,35 @@ export function SummaryDataList({
                                 ))}
                             </DataListGroup>
                         </>
-                    ) : (
+                    ) : null}
+                    {!hasHostSegments && linkCheckStatus ? (
+                        <p
+                            className="text-muted-foreground col-span-full text-xs"
+                            role="status"
+                        >
+                            {linkCheckStatus}
+                        </p>
+                    ) : null}
+                    {hasHostSegments || linkCheckStatus ? null : (
                         <SummaryEmpty
                             description={
-                                <T>Saved items show up here grouped by host.</T>
+                                hasLibraryItems ? (
+                                    <T>Try adjusting the current filters.</T>
+                                ) : (
+                                    <T>
+                                        Saved items show up here grouped by
+                                        host.
+                                    </T>
+                                )
                             }
                             icon={ChartPie}
-                            title={<T>No saved items yet</T>}
+                            title={
+                                hasLibraryItems ? (
+                                    <T>No matching items</T>
+                                ) : (
+                                    <T>No saved items yet</T>
+                                )
+                            }
                         />
                     )}
                 </DataListSectionContent>
@@ -461,17 +506,12 @@ interface SummaryActivityProps {
     activity: ArtifactSummary["addedActivity"];
 }
 
-function SummaryActivity({ activity }: SummaryActivityProps) {
+function SummaryActivity({ activity: activityProp }: SummaryActivityProps) {
     const gt = useGT();
     const locale = useLocale();
 
-    const {
-        activity: windowedActivity,
-        end,
-        start,
-        totalCount,
-        yearCount,
-    } = getActivityWindow(activity);
+    const { activity, end, start, totalCount, yearCount } =
+        getActivityWindow(activityProp);
 
     if (totalCount <= 0) {
         return (
@@ -486,6 +526,7 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
         );
     }
 
+    const numbers = new Intl.NumberFormat(locale);
     const dateFormatter = new Intl.DateTimeFormat(locale, {
         day: "numeric",
         month: "short",
@@ -501,12 +542,12 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
                         ? gt("Daily activity over the past year, 1 item added")
                         : gt(
                               "Daily activity over the past year, {count} items added",
-                              { count: totalCount }
+                              { count: numbers.format(totalCount) }
                           )
                 }
                 className="grid gap-2"
                 colorScale={ACTIVITY_COLOR_SCALE}
-                data={windowedActivity}
+                data={activity}
                 end={end}
                 role="img"
                 start={start}
@@ -542,7 +583,7 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
                 <HeatGraph.Tooltip className="bg-popover text-popover-foreground z-50 rounded-md border px-2 py-1 text-xs shadow-md">
                     {({ cell }) => (
                         <>
-                            {formatAddedCount(cell.count, gt)}{" "}
+                            {formatAddedCount(cell.count, gt, numbers)}{" "}
                             {dateFormatter.format(cell.date)}
                         </>
                     )}
@@ -569,6 +610,26 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
                     </span>
                 </div>
             </div>
+            <details className="text-muted-foreground text-xs">
+                <summary className="focus-visible:ring-ring cursor-pointer rounded-sm py-1 focus-visible:ring-2">
+                    <T>Activity by date</T>
+                </summary>
+                <ul className="text-foreground mt-1 grid gap-1">
+                    {activity.map(({ count, date }) => (
+                        <li
+                            className="flex flex-wrap justify-between gap-x-2"
+                            key={date}
+                        >
+                            <time dateTime={date}>
+                                {dateFormatter.format(
+                                    new Date(`${date}T00:00:00`)
+                                )}
+                            </time>
+                            <span>{formatAddedCount(count, gt, numbers)}</span>
+                        </li>
+                    ))}
+                </ul>
+            </details>
         </div>
     );
 }

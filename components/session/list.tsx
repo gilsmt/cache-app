@@ -11,7 +11,7 @@ import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { Markdown } from "@pierre/words/react";
 import { cn } from "cn";
-import { T, useGT, Var } from "gt-next";
+import { T, useGT, useLocale, Var } from "gt-next";
 import { useLocalizeHref } from "gt-next/link";
 import {
     ArrowDownWideNarrow,
@@ -3882,27 +3882,53 @@ function buildComposerStackEntries({
     return entries;
 }
 
-function formatLibraryResultsSummary({
-    filteredItemCount,
-    isPreviewOnly,
-    linkProbe,
-    totalItemCount,
-    visibleItemCount,
-}: {
-    filteredItemCount: number;
-    isPreviewOnly: boolean;
-    linkProbe: UnreachableProbeProgress | undefined;
-    totalItemCount: number;
-    visibleItemCount: number;
-}): string {
+function formatLibraryResultsSummary(
+    gt: ReturnType<typeof useGT>,
+    {
+        filteredItemCount,
+        hiddenItemCount,
+        linkProbe,
+        numbers,
+        totalItemCount,
+        visibleItemCount,
+    }: {
+        filteredItemCount: number;
+        hiddenItemCount: number;
+        linkProbe: UnreachableProbeProgress | undefined;
+        numbers: Intl.NumberFormat;
+        totalItemCount: number;
+        visibleItemCount: number;
+    }
+): string {
     const showsAllVisibleItems = filteredItemCount === visibleItemCount;
-    let summary = showsAllVisibleItems
-        ? itemCountLabel(totalItemCount)
-        : `${filteredItemCount} of ${totalItemCount} items`;
-    if (isPreviewOnly) {
-        summary = showsAllVisibleItems
-            ? `${itemCountLabel(visibleItemCount)} of ${totalItemCount}`
-            : `${filteredItemCount} result${filteredItemCount === 1 ? "" : "s"} from ${visibleItemCount} visible`;
+    const visible = numbers.format(visibleItemCount);
+    const filtered = numbers.format(filteredItemCount);
+    let summary = gt("{filtered} of {visible} items", { filtered, visible });
+    if (showsAllVisibleItems) {
+        summary =
+            visibleItemCount === 1
+                ? gt("1 item")
+                : gt("{visible} items", { visible });
+    }
+
+    if (hiddenItemCount > 0 && !showsAllVisibleItems) {
+        summary =
+            filteredItemCount === 1
+                ? gt("1 result from {visible} visible", { visible })
+                : gt("{filtered} results from {visible} visible", {
+                      filtered,
+                      visible,
+                  });
+    } else if (
+        hiddenItemCount > 0 &&
+        visibleItemCount === totalItemCount - hiddenItemCount
+    ) {
+        // The snapshot total is only useful while its visible count still agrees.
+        const total = numbers.format(totalItemCount);
+        summary =
+            visibleItemCount === 1
+                ? gt("1 item of {total}", { total })
+                : gt("{visible} items of {total}", { total, visible });
     }
 
     if (!linkProbe || (linkProbe.total <= 0 && !linkProbe.probeFailed)) {
@@ -3910,12 +3936,18 @@ function formatLibraryResultsSummary({
     }
 
     const { checked, isActive, probeFailed, total } = linkProbe;
-    let progress = `Checked ${checked} link${checked === 1 ? "" : "s"}`;
+    let progress =
+        checked === 1
+            ? gt("Checked 1 link")
+            : gt("Checked {count} links", { count: numbers.format(checked) });
     if (isActive) {
-        progress = `Checking links ${checked}/${total}`;
+        progress = gt("Checking links {checked}/{total}", {
+            checked: numbers.format(checked),
+            total: numbers.format(total),
+        });
     }
     if (probeFailed) {
-        progress = "Couldn't check links right now";
+        progress = gt("Couldn't check links right now");
     }
 
     const remaining = total - checked;
@@ -3923,7 +3955,10 @@ function formatLibraryResultsSummary({
         const minutesLeft = Math.ceil(
             remaining / LINK_CHECK_ESTIMATED_PER_MINUTE
         );
-        return `${summary} · ${progress} · ~${minutesLeft} min left`;
+        const estimate = gt("~{minutes} min left", {
+            minutes: numbers.format(minutesLeft),
+        });
+        return `${summary} · ${progress} · ${estimate}`;
     }
     return `${summary} · ${progress}`;
 }
@@ -3940,14 +3975,16 @@ export function ItemsList({
     lockedItemCount,
     totalItemCount,
 }: ItemsListProps) {
+    const gt = useGT();
+    const locale = useLocale();
     const { items, setItems } = useItemsStateContext();
     const { hasAccess } = useSubscriptionAccess();
     const isExtensionInstalled = useIsExtensionInstalled();
     const paletteCaretTimeout = useTimeout();
 
     const {
-        collectionSummaries: collections,
-        collections: allCollections,
+        collectionSummaries,
+        collections,
         mergeCollectionSummaries,
         onClearCollectionFilters,
         onSelectCollection: onRemoveCollectionFilter,
@@ -3970,7 +4007,7 @@ export function ItemsList({
         handleUpdateItemCollections,
         handleUpdateItemsCollections,
     } = useCollectionMutations({
-        allCollections,
+        allCollections: collections,
         itemsById,
         mergeCollectionSummaries,
         setItems,
@@ -4172,7 +4209,7 @@ export function ItemsList({
                     Intl.DateTimeFormat().resolvedOptions().timeZone,
             },
             visibleContext: {
-                availableCollections: collections
+                availableCollections: collectionSummaries
                     .slice(0, ASSISTANT_CONTEXT_COLLECTION_LIMIT)
                     .map((collection) => ({
                         id: collection.id,
@@ -4436,7 +4473,7 @@ export function ItemsList({
         clearLibraryPalette,
         collectionMembershipFilter,
         collectionPreviewThumbnailUrlsById,
-        collections,
+        collections: collectionSummaries,
         columnCountMode,
         domainFilters,
         domainOptions,
@@ -4506,7 +4543,7 @@ export function ItemsList({
         sortedItems,
         effectiveGroupBy,
         sortMode,
-        collections
+        collectionSummaries
     );
 
     const hasActiveFilters = hasActiveComposerFilters({
@@ -4556,13 +4593,26 @@ export function ItemsList({
 
     const isPreviewOnly = !hasAccess && lockedItemCount > 0;
 
-    const resultsSummary = formatLibraryResultsSummary({
+    const resultsSummary = formatLibraryResultsSummary(gt, {
         filteredItemCount: filteredItems.length,
-        isPreviewOnly,
+        hiddenItemCount: lockedItemCount,
         linkProbe: unreachableFilterEnabled ? unreachableProbe : undefined,
+        numbers: new Intl.NumberFormat(locale),
         totalItemCount,
         visibleItemCount: items.length,
     });
+
+    let linkCheckStatus: string | undefined;
+    if (
+        unreachableFilterEnabled &&
+        items.length > 0 &&
+        !unreachableProbe.completed
+    ) {
+        linkCheckStatus =
+            unreachableProbe.total > 0 || unreachableProbe.probeFailed
+                ? resultsSummary
+                : gt("Checking links…");
+    }
 
     const resolvedAgentViewItems = resolveAgentViewDisplayItems(
         items,
@@ -4593,7 +4643,7 @@ export function ItemsList({
     const suggestions = buildComposerSuggestions({
         clearLibraryPalette,
         collectionMembershipFilter,
-        collections,
+        collections: collectionSummaries,
         domainFilters,
         effectiveGroupBy,
         groupBy,
@@ -4747,7 +4797,7 @@ export function ItemsList({
     const stackEntries = buildComposerStackEntries({
         agentViewTitle: agentView?.title ?? null,
         collectionMembershipFilter,
-        collections,
+        collections: collectionSummaries,
         columnCountMode,
         composerAttachments,
         domainFilters,
@@ -5021,7 +5071,7 @@ export function ItemsList({
     const itemsListContextValue: ItemsListContext = {
         clearLibraryPalette,
         collapsedSectionKeys,
-        collections,
+        collections: collectionSummaries,
         columnCount: resolvedColumnCount,
         enableSectionCollapse,
         hoveredItemIdRef,
@@ -5201,11 +5251,17 @@ export function ItemsList({
                                                             activeHosts={
                                                                 hostFilters
                                                             }
+                                                            hasLibraryItems={
+                                                                items.length > 0
+                                                            }
                                                             hostBreakdown={
                                                                 hostBreakdown
                                                             }
                                                             isDuplicatesFilterActive={
                                                                 duplicatesFilterEnabled
+                                                            }
+                                                            linkCheckStatus={
+                                                                linkCheckStatus
                                                             }
                                                             onToggleDuplicates={
                                                                 handleToggleDuplicatesFilter
@@ -5214,7 +5270,8 @@ export function ItemsList({
                                                                 handleToggleHostFilter
                                                             }
                                                             summary={buildArtifactSummary(
-                                                                filteredItems
+                                                                filteredItems,
+                                                                duplicateItemIds
                                                             )}
                                                         >
                                                             {canClear ? (
