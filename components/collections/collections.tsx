@@ -2384,7 +2384,12 @@ export function Collections() {
                                     <CollectionsListItemValue />
                                 </CollectionsListItemTrigger>
                                 <CollectionsListItemControls>
-                                    {dayjs(collection.updatedAt).fromNow(true)}
+                                    <CollectionsListItemMeta>
+                                        {dayjs(collection.updatedAt).fromNow(
+                                            true
+                                        )}
+                                    </CollectionsListItemMeta>
+                                    <CollectionsListItemMenu />
                                 </CollectionsListItemControls>
                             </CollectionsListItem>
                         )}
@@ -2426,9 +2431,12 @@ export function Collections() {
                                     <CollectionsListItemValue />
                                 </CollectionsListItemTrigger>
                                 <CollectionsListItemControls>
-                                    {COMPACT_NUMBER_FORMATTER.format(
-                                        collection.itemCount
-                                    )}
+                                    <CollectionsListItemMeta>
+                                        {COMPACT_NUMBER_FORMATTER.format(
+                                            collection.itemCount
+                                        )}
+                                    </CollectionsListItemMeta>
+                                    <CollectionsListItemMenu />
                                 </CollectionsListItemControls>
                             </CollectionsListItem>
                         )}
@@ -3400,7 +3408,7 @@ function CollectionsListCombobox({
             >
                 <ListFilter
                     aria-hidden
-                    className="inline-block size-3 shrink-0"
+                    className="inline-block size-3.5 shrink-0"
                     focusable="false"
                 />
             </ComboboxTrigger>
@@ -4058,16 +4066,33 @@ function CollectionsListItemPriorityCombobox() {
     );
 }
 
-interface CollectionsListItemControlsProps
-    extends React.ComponentProps<"span"> {
-    children: React.ReactNode;
+function CollectionsListItemControls({ children }: React.PropsWithChildren) {
+    return (
+        <div className="absolute top-1/2 right-1 flex h-9 -translate-y-1/2 items-center justify-end gap-1 pointer-fine:right-0 pointer-fine:size-9 pointer-fine:justify-center pointer-fine:gap-0">
+            {children}
+        </div>
+    );
 }
 
-function CollectionsListItemControls({
+function CollectionsListItemMeta({
     children,
     className,
     ...props
-}: CollectionsListItemControlsProps) {
+}: React.ComponentProps<"span">) {
+    return (
+        <span
+            {...props}
+            className={cn(
+                "pointer-events-none shrink-0 text-xs text-nowrap text-(--text-muted-color) tabular-nums pointer-fine:group-focus-within:opacity-0 pointer-fine:group-hover:opacity-0 pointer-fine:focus-visible:opacity-0",
+                className
+            )}
+        >
+            {children}&nbsp;
+        </span>
+    );
+}
+
+function CollectionsListItemMenu() {
     const { favoriteCollectionIdSet, toggleFavorite } =
         useToggleCollectionFavorite();
     const { onRename, onDelete, onDuplicate, onUpdatePriority } =
@@ -4097,140 +4122,127 @@ function CollectionsListItemControls({
     );
 
     return (
-        <div className="absolute top-1/2 right-1 flex h-9 -translate-y-1/2 items-center justify-end gap-1 pointer-fine:right-0 pointer-fine:size-9 pointer-fine:justify-center pointer-fine:gap-0">
-            <span
-                {...props}
-                className={cn(
-                    "pointer-events-none shrink-0 text-xs text-nowrap text-(--text-muted-color) tabular-nums pointer-fine:group-focus-within:opacity-0 pointer-fine:group-hover:opacity-0 pointer-fine:focus-visible:opacity-0",
-                    className
-                )}
-            >
-                {children}&nbsp;
-            </span>
-            <Menu>
-                <MenuTrigger
-                    render={
-                        <Button
-                            aria-label={`Collection actions for ${collection.name}`}
-                            className="data-popup-open:bg-muted relative size-6 shrink-0 text-(--accent-color) group-focus-within:opacity-100 group-focus:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-fine:absolute pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
-                            size="icon-xs"
-                            title={`Collection actions for ${collection.name}`}
-                            variant="ghost"
-                        />
-                    }
-                >
-                    <EllipsisIcon
-                        aria-hidden
-                        className="inline-block size-4"
-                        focusable="false"
+        <Menu>
+            <MenuTrigger
+                render={
+                    <Button
+                        aria-label={`Collection actions for ${collection.name}`}
+                        className="data-popup-open:bg-muted relative size-6 shrink-0 text-(--accent-color) group-focus-within:opacity-100 group-focus:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-fine:absolute pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                        size="icon-xs"
+                        title={`Collection actions for ${collection.name}`}
+                        variant="ghost"
                     />
-                </MenuTrigger>
-                <MenuPopup align="start" side="right">
-                    <MenuGroup>
-                        <MenuGroupLabel className="flex items-center gap-1.5">
-                            Collection
-                            <Badge size="sm" variant="secondary">
-                                {isCollectionPubliclyShared(collection) ? (
-                                    <>
-                                        <Globe
-                                            aria-hidden
-                                            className="size-3"
-                                            focusable="false"
-                                        />
-                                        Public
-                                    </>
-                                ) : (
-                                    <>
-                                        <LockKeyhole
-                                            aria-hidden
-                                            className="size-3"
-                                            focusable="false"
-                                        />
-                                        Private
-                                    </>
-                                )}
-                            </Badge>
-                        </MenuGroupLabel>
-                        <MenuItem onClick={handleFavoriteToggle}>
-                            <Star
-                                aria-hidden
-                                className={cn(
-                                    "text-muted-foreground size-4",
-                                    isFavorite && "fill-current"
-                                )}
-                                focusable="false"
-                            />
-                            {isFavorite ? "Unfavorite" : "Favorite"}
-                            <MenuShortcut>
-                                <AltKbd />F
-                            </MenuShortcut>
-                        </MenuItem>
-                        <MenuItem onClick={handleRename}>
-                            <PenLine
-                                aria-hidden
-                                className="text-muted-foreground size-4"
-                                focusable="false"
-                            />
-                            Rename
-                            <MenuShortcut>
-                                <AltKbd />E
-                            </MenuShortcut>
-                        </MenuItem>
-                        <MenuItem onClick={handleMakeCopy}>
-                            <CopyPlus
-                                aria-hidden
-                                className="text-muted-foreground size-4"
-                                focusable="false"
-                            />
-                            Make a copy
-                        </MenuItem>
-                        <MenuItem
-                            disabled={isArchivePending}
-                            onClick={handleArchiveToggle}
-                        >
-                            {isArchived ? (
-                                <ArchiveX
-                                    aria-hidden
-                                    className="text-muted-foreground size-4"
-                                    focusable="false"
-                                />
+                }
+            >
+                <EllipsisIcon
+                    aria-hidden
+                    className="inline-block size-4"
+                    focusable="false"
+                />
+            </MenuTrigger>
+            <MenuPopup align="start" side="right">
+                <MenuGroup>
+                    <MenuGroupLabel className="flex items-center gap-1.5">
+                        Collection
+                        <Badge size="sm" variant="secondary">
+                            {isCollectionPubliclyShared(collection) ? (
+                                <>
+                                    <Globe
+                                        aria-hidden
+                                        className="size-3"
+                                        focusable="false"
+                                    />
+                                    Public
+                                </>
                             ) : (
-                                <ArchiveIcon
-                                    aria-hidden
-                                    className="text-muted-foreground size-4"
-                                    focusable="false"
-                                />
+                                <>
+                                    <LockKeyhole
+                                        aria-hidden
+                                        className="size-3"
+                                        focusable="false"
+                                    />
+                                    Private
+                                </>
                             )}
-                            {isArchived ? "Unarchive" : "Archive"}
-                            <MenuShortcut>
-                                <ShiftKbd />
-                                <CmdKbd />A
-                            </MenuShortcut>
-                        </MenuItem>
-                    </MenuGroup>
-                    <MenuSeparator />
-                    <MenuGroup>
-                        <CollectionsListItemShareSubmenu />
-                        <CollectionsListItemExportSubmenu />
-                    </MenuGroup>
-                    <MenuSeparator />
-                    <MenuGroup>
-                        <MenuItem onClick={handleDelete}>
-                            Delete
-                            <MenuShortcut>⌫</MenuShortcut>
-                        </MenuItem>
-                    </MenuGroup>
-                    <MenuItem disabled>
-                        <div className="text-muted-foreground -mt-0.5 space-y-1 text-[10px] leading-none *:text-nowrap">
-                            <div>Last updated {updatedAt.fromNow()}</div>
-                            <div>
-                                {updatedAt.format("MMM DD, YYYY, h:mm A")}
-                            </div>
-                        </div>
+                        </Badge>
+                    </MenuGroupLabel>
+                    <MenuItem onClick={handleFavoriteToggle}>
+                        <Star
+                            aria-hidden
+                            className={cn(
+                                "text-muted-foreground size-4",
+                                isFavorite && "fill-current"
+                            )}
+                            focusable="false"
+                        />
+                        {isFavorite ? "Unfavorite" : "Favorite"}
+                        <MenuShortcut>
+                            <AltKbd />F
+                        </MenuShortcut>
                     </MenuItem>
-                </MenuPopup>
-            </Menu>
-        </div>
+                    <MenuItem onClick={handleRename}>
+                        <PenLine
+                            aria-hidden
+                            className="text-muted-foreground size-4"
+                            focusable="false"
+                        />
+                        Rename
+                        <MenuShortcut>
+                            <AltKbd />E
+                        </MenuShortcut>
+                    </MenuItem>
+                    <MenuItem onClick={handleMakeCopy}>
+                        <CopyPlus
+                            aria-hidden
+                            className="text-muted-foreground size-4"
+                            focusable="false"
+                        />
+                        Make a copy
+                    </MenuItem>
+                    <MenuItem
+                        disabled={isArchivePending}
+                        onClick={handleArchiveToggle}
+                    >
+                        {isArchived ? (
+                            <ArchiveX
+                                aria-hidden
+                                className="text-muted-foreground size-4"
+                                focusable="false"
+                            />
+                        ) : (
+                            <ArchiveIcon
+                                aria-hidden
+                                className="text-muted-foreground size-4"
+                                focusable="false"
+                            />
+                        )}
+                        {isArchived ? "Unarchive" : "Archive"}
+                        <MenuShortcut>
+                            <ShiftKbd />
+                            <CmdKbd />A
+                        </MenuShortcut>
+                    </MenuItem>
+                </MenuGroup>
+                <MenuSeparator />
+                <MenuGroup>
+                    <CollectionsListItemShareSubmenu />
+                    <CollectionsListItemExportSubmenu />
+                </MenuGroup>
+                <MenuSeparator />
+                <MenuGroup>
+                    <MenuItem onClick={handleDelete}>
+                        Delete
+                        <MenuShortcut>⌫</MenuShortcut>
+                    </MenuItem>
+                </MenuGroup>
+                <MenuItem disabled>
+                    <div className="text-muted-foreground -mt-0.5 space-y-1 text-[10px] leading-none *:text-nowrap">
+                        <div>Last updated {updatedAt.fromNow()}</div>
+                        <div>{updatedAt.format("MMM DD, YYYY, h:mm A")}</div>
+                    </div>
+                </MenuItem>
+            </MenuPopup>
+        </Menu>
     );
 }
 
@@ -4775,10 +4787,6 @@ export function ItemCollectionsCombobox({
     const { showError } = useCollectionStatus();
     const [, startTransition] = React.useTransition();
 
-    const [isOpenInternal, setIsOpenInternal] = React.useState(false);
-    const isOpen = open ?? isOpenInternal;
-    const setIsOpen = onOpenChange ?? setIsOpenInternal;
-
     const sortedCollections = sortCollections(collections);
     const sharedCollections = getSharedCollections(items);
     const selectedCollectionIds = sharedCollections.map(
@@ -4862,9 +4870,9 @@ export function ItemCollectionsCombobox({
             autoHighlight
             items={sortedCollections}
             multiple
-            onOpenChange={setIsOpen}
+            onOpenChange={onOpenChange}
             onValueChange={handleValueChange}
-            open={isOpen}
+            open={open}
             value={selectedCollectionIds}
         >
             <ComboboxTrigger
