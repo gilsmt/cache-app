@@ -2980,7 +2980,7 @@ function CollectionsListFavoritesItem({
                     </span>
                 </PreviewCardTrigger>
                 <PreviewCardPopup
-                    className="p-0"
+                    className={isNote ? "p-3" : "p-0"}
                     positionMethod="fixed"
                     side="right"
                 >

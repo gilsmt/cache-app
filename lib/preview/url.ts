@@ -1,8 +1,9 @@
 import { FALLBACK_URL } from "@/lib/common/constants";
-import { toValidUrl } from "@/lib/common/url";
+import { toValidUrl, tryParseUrl } from "@/lib/common/url";
 import { isCobaltHost } from "@/lib/integrations/cobalt/utils";
 
 const PREVIEW_ENDPOINT = "/api/preview";
+const GOOGLE_PHOTOS_CDN_HOST = "lh3.googleusercontent.com";
 
 export type PreviewDelivery = "proxy" | "redirect";
 
@@ -40,6 +41,20 @@ export function getVideoPreviewUrl(url: string | null): string | null {
     return buildPreviewUrl(targetUrl, { type: "video" });
 }
 
+export function isGooglePhotosHost(url: URL): boolean {
+    return url.hostname === GOOGLE_PHOTOS_CDN_HOST;
+}
+
 export function getPreviewMetadataUrl(src: string): string | null {
-    return src.startsWith(`${PREVIEW_ENDPOINT}?`) ? `${src}&metadata=1` : null;
+    const prefix = `${PREVIEW_ENDPOINT}?`;
+    if (!src.startsWith(prefix)) {
+        return null;
+    }
+    const target = new URLSearchParams(src.slice(prefix.length)).get("url");
+    const targetUrl = target === null ? null : tryParseUrl(target);
+    // OAuth-backed Google Photos images cannot supply preview metadata.
+    if (targetUrl && isGooglePhotosHost(targetUrl)) {
+        return null;
+    }
+    return `${src}&metadata=1`;
 }

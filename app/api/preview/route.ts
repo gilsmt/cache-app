@@ -29,6 +29,7 @@ import type {
     PreviewMetadataBody,
 } from "@/lib/preview/metadata";
 import type { PreviewDelivery, PreviewType } from "@/lib/preview/url";
+import { isGooglePhotosHost } from "@/lib/preview/url";
 
 const log = createLogger("api:library:preview");
 
@@ -117,7 +118,6 @@ const HTTP_SINGLE_RANGE_HEADER_PATTERN = /^bytes=(\d*)-(\d*)$/u;
 const XHTML_CONTENT_TYPE_PATTERN = /^application\/xhtml\+xml/iu;
 const ABORTED_RESPONSE = new Response(null, { status: 499 });
 const INSTAGRAM_HOST = "instagram.com";
-const GOOGLE_PHOTOS_CDN_HOST = "lh3.googleusercontent.com";
 
 const PreviewRedirectLoopError = TaggedError.create(
     "PreviewRedirectLoop",
@@ -1430,10 +1430,6 @@ function getUserAgent(url: string): string {
         return GOOGLEBOT_USER_AGENT;
     }
     return USER_AGENT;
-}
-
-function isGooglePhotosHost(url: URL): boolean {
-    return url.hostname === GOOGLE_PHOTOS_CDN_HOST;
 }
 
 /**
