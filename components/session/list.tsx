@@ -65,6 +65,13 @@ import {
 } from "@/components/billing/paywall";
 import { useSubscriptionAccess } from "@/components/billing/subscription";
 import { SuccessfulUpgradeDialog } from "@/components/billing/success";
+import {
+    ItemCollectionsCombobox,
+    reconcileCollectionTags,
+    replaceMultipleItemCollections,
+    sortCollections,
+    useCollectionsContext,
+} from "@/components/collections/collections";
 import { useOverview } from "@/components/hooks/queries/use-overview";
 import type {
     CollectionMembershipFilter,
@@ -77,13 +84,6 @@ import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useIsExtensionInstalled } from "@/components/hooks/use-extension-installed";
 import { useHistory } from "@/components/hooks/use-history";
 import { useLastVisited } from "@/components/hooks/use-last-visited";
-import {
-    ItemCollectionsCombobox,
-    reconcileCollectionTags,
-    replaceMultipleItemCollections,
-    sortCollections,
-    useCollectionsContext,
-} from "@/components/session/collections";
 import type { ComposerAttachment } from "@/components/session/composer";
 import {
     Composer,

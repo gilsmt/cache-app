@@ -2735,7 +2735,7 @@ interface CollectionsListSummaryTriggerProps
 function CollectionsListSummaryTrigger({
     children,
     description,
-    isCollectionsListOpen: isOpen,
+    isCollectionsListOpen,
     labels,
     placeholder,
     priorityCounts,
@@ -2774,7 +2774,7 @@ function CollectionsListSummaryTrigger({
                     </span>
                 </PreviewCardTitle>
                 <Separator className="flex-1" />
-                {isOpen && items.length > 0 ? (
+                {isCollectionsListOpen && items.length > 0 ? (
                     <DataList>
                         <DataListGroup className="pb-0">
                             {items.map(
@@ -2915,7 +2915,7 @@ interface CollectionsListFavoritesItemProps {
 function CollectionsListFavoritesItem({
     item,
 }: CollectionsListFavoritesItemProps) {
-    const { onOpenFavoriteItem, onItemFavoriteToggle: onToggleItemFavorite } =
+    const { onOpenFavoriteItem, onItemFavoriteToggle } =
         useItemsActionsContext();
     const { showError } = useCollectionStatus();
 
@@ -2940,7 +2940,7 @@ function CollectionsListFavoritesItem({
     });
 
     const handleRemoveFavorite = useStableCallback(async () => {
-        const result = await onToggleItemFavorite(item);
+        const result = await onItemFavoriteToggle(item);
         if (result.status === ACTION_STATUS.UPDATED) {
             return;
         }
@@ -4632,6 +4632,120 @@ function CollectionsListItemExportSubmenu() {
     );
 }
 
+interface CollectionShareDialogProps {
+    collection: LibraryCollectionSummary;
+    collections: LibraryCollectionSummary[];
+    onOpenChange: (open: boolean) => void;
+    onSelectShareCollection: (collection: LibraryCollectionSummary) => void;
+    open: boolean;
+}
+
+export function CollectionShareDialog({
+    collection,
+    collections,
+    onOpenChange,
+    onSelectShareCollection,
+    open,
+}: CollectionShareDialogProps) {
+    const { isCollectionActionPending } = useCollectionsPendingActionsContext();
+    const { syncCollectionShare } = useCollectionsContext();
+    const { copyToClipboard } = useCopyToClipboard();
+    const { runCollectionAction } = useCollectionActionRunner();
+    const [shareErrorMessage, setShareErrorMessage] = React.useState<
+        string | null
+    >(null);
+
+    const isShareActionPending = isCollectionActionPending(
+        "share",
+        collection.id
+    );
+
+    const handleOpenChange = useStableCallback((nextOpen: boolean) => {
+        if (nextOpen || isShareActionPending) {
+            return;
+        }
+        setShareErrorMessage(null);
+        onOpenChange(false);
+    });
+
+    const handleConfirmShare = useStableCallback(() => {
+        runCollectionAction({
+            action: "share",
+            collection,
+            run: async () => {
+                setShareErrorMessage(null);
+
+                const result = await shareCollectionPubliclySafely({
+                    collectionId: collection.id,
+                });
+
+                if (result.status !== ACTION_STATUS.SHARED) {
+                    setShareErrorMessage(result.message);
+                    return;
+                }
+
+                syncCollectionShare(result.collection);
+                onOpenChange(false);
+
+                await copyToClipboard(result.shareUrl);
+            },
+        });
+    });
+
+    const handleSelectShareCollection = useStableCallback(
+        (entry: LibraryCollectionSummary) => {
+            setShareErrorMessage(null);
+            onSelectShareCollection(entry);
+        }
+    );
+
+    return (
+        <Dialog onOpenChange={handleOpenChange} open={open}>
+            <DialogPopup>
+                <DialogHeader>
+                    <div className="flex items-center gap-1.5">
+                        <LibraryBig className="text-muted-foreground size-4" />
+                        <DialogTitle>Share collection?</DialogTitle>
+                    </div>
+                    <DialogDescription>
+                        Create a public, read-only link for {collection.name}.
+                    </DialogDescription>
+                </DialogHeader>
+                {collections.length > 1 ? (
+                    <DialogPanel className="grid gap-1">
+                        {collections.map((entry) => (
+                            <CollectionShareDialogItem
+                                collection={entry}
+                                isSelected={entry.id === collection.id}
+                                key={entry.id}
+                                onSelect={handleSelectShareCollection}
+                            />
+                        ))}
+                    </DialogPanel>
+                ) : null}
+                <ErrorMessage className="px-1 leading-tight italic">
+                    {shareErrorMessage}
+                </ErrorMessage>
+                <DialogFooter>
+                    <DialogClose
+                        disabled={isShareActionPending}
+                        render={<Button size="sm" variant="ghost" />}
+                    >
+                        Cancel
+                    </DialogClose>
+                    <Button
+                        isLoading={isShareActionPending}
+                        onClick={handleConfirmShare}
+                        size="sm"
+                    >
+                        Share and copy link
+                    </Button>
+                </DialogFooter>
+            </DialogPopup>
+        </Dialog>
+    );
+}
+
 interface ItemCollectionsComboboxProps
     extends React.ComponentProps<typeof ComboboxTrigger> {
     items: ArtifactWithCollections[];
@@ -4648,7 +4762,7 @@ interface ItemCollectionsComboboxProps
 export function ItemCollectionsCombobox({
     items,
     onUpdateItemsCollections,
-    open: openProp,
+    open,
     onOpenChange,
     children,
     render,
@@ -4661,7 +4775,7 @@ export function ItemCollectionsCombobox({
     const [, startTransition] = React.useTransition();
 
     const [isOpenInternal, setIsOpenInternal] = React.useState(false);
-    const isOpen = openProp ?? isOpenInternal;
+    const isOpen = open ?? isOpenInternal;
     const setIsOpen = onOpenChange ?? setIsOpenInternal;
 
     const sortedCollections = sortCollections(collections);
@@ -4797,6 +4911,32 @@ export function ItemCollectionsCombobox({
                 </ComboboxList>
             </ComboboxPopup>
         </Combobox>
+    );
+}
+
+interface CollectionShareDialogItemProps {
+    collection: LibraryCollectionSummary;
+    isSelected: boolean;
+    onSelect: (collection: LibraryCollectionSummary) => void;
+}
+
+function CollectionShareDialogItem({
+    collection,
+    isSelected,
+    onSelect,
+}: CollectionShareDialogItemProps) {
+    const handleClick = useStableCallback(() => onSelect(collection));
+
+    return (
+        <Button
+            className={cn("w-full justify-start", isSelected && "bg-accent")}
+            onClick={handleClick}
+            size="sm"
+            variant="ghost"
+        >
+            <LibraryBig className="size-4" />
+            <span className="min-w-0 truncate">{collection.name}</span>
+        </Button>
     );
 }
 

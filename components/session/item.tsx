@@ -29,10 +29,10 @@ import * as React from "react";
 import { Controlled as ControlledZoom } from "react-medium-image-zoom";
 import useSWR from "swr";
 import { openSidePanel } from "@/components/artifacts/panel";
+import { ItemCollectionsCombobox } from "@/components/collections/collections";
 import { CommentComposer } from "@/components/comments/composer";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useIsLastVisited } from "@/components/hooks/use-last-visited";
-import { ItemCollectionsCombobox } from "@/components/session/collections";
 import { AvatarGroup } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {

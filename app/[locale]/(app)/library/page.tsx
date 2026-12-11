@@ -4,11 +4,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { buildPageMetadata } from "@/app/metadata";
-import { Integrations } from "@/components/integrations/list";
 import {
     Collections,
     CollectionsProvider,
-} from "@/components/session/collections";
+} from "@/components/collections/collections";
+import { Integrations } from "@/components/integrations/list";
 import { DimensionCacheProvider } from "@/components/session/dimension-cache";
 import { ItemsStateProvider } from "@/components/session/items";
 import { ItemsList } from "@/components/session/list";

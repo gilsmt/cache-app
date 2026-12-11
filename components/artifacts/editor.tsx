@@ -96,10 +96,10 @@ import type {
     EditorSavePastedUrlHandler,
     SidePanelNote,
 } from "@/components/artifacts/panel";
+import { ItemCollectionsCombobox } from "@/components/collections/collections";
 import type { AutosaveStatus } from "@/components/hooks/use-autosave";
 import { useAutosave } from "@/components/hooks/use-autosave";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
-import { ItemCollectionsCombobox } from "@/components/session/collections";
 import { useItemsStateContext } from "@/components/session/items";
 import { Button } from "@/components/ui/button";
 import {

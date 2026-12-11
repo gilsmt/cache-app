@@ -3,22 +3,19 @@
 import { Checkbox } from "@base-ui/react/checkbox";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
-import { cn } from "cn";
 import { T, useGT } from "gt-next";
-import { Check, LibraryBig } from "lucide-react";
+import { Check } from "lucide-react";
 import * as React from "react";
 import { createStore } from "stan-js";
 import { storage } from "stan-js/storage";
+import {
+    CollectionShareDialog,
+    useCollectionAccessGate,
+    useCollectionsContext,
+    useSmartCollectionsToggle,
+} from "@/components/collections/collections";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { openIntegrationsList } from "@/components/integrations/list";
-import {
-    shareCollectionPubliclySafely,
-    useCollectionAccessGate,
-    useCollectionActionRunner,
-    useCollectionsContext,
-    useCollectionsPendingActionsContext,
-    useSmartCollectionsToggle,
-} from "@/components/session/collections";
 import { useItemsStateContext } from "@/components/session/items";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,7 +28,6 @@ import {
     DialogPopup,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { ErrorMessage } from "@/components/ui/error-message";
 import {
     Menu,
     MenuGroup,
@@ -45,7 +41,7 @@ import { useSidebarContext } from "@/components/ui/sidebar";
 import { buildPublicCollectionShareUrl } from "@/lib/collections/share/url";
 import type { LibraryCollectionSummary } from "@/lib/collections/utils";
 import { addUnique } from "@/lib/common/array";
-import { ACTION_STATUS, ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
+import { ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
 
 const OPTIONS = [
     {
@@ -304,7 +300,7 @@ export function OnboardingMenu({
             )}
             {collectionToShare &&
             (isShareDialogOpen || !isOnboardingCompleted) ? (
-                <ShareCollectionDialog
+                <CollectionShareDialog
                     collection={collectionToShare}
                     collections={collections}
                     onOpenChange={setIsShareDialogOpen}
@@ -405,120 +401,6 @@ export function OnboardingMenuItem({
             )}
             <span className="min-w-0 flex-1 truncate">{children}</span>
         </MenuItem>
-    );
-}
-
-interface ShareCollectionDialogProps {
-    collection: LibraryCollectionSummary;
-    collections: LibraryCollectionSummary[];
-    onOpenChange: (open: boolean) => void;
-    onSelectShareCollection: (collection: LibraryCollectionSummary) => void;
-    open: boolean;
-}
-
-function ShareCollectionDialog({
-    collection,
-    collections,
-    onOpenChange,
-    onSelectShareCollection,
-    open,
-}: ShareCollectionDialogProps) {
-    const { isCollectionActionPending } = useCollectionsPendingActionsContext();
-    const { syncCollectionShare } = useCollectionsContext();
-    const { copyToClipboard } = useCopyToClipboard();
-    const { runCollectionAction } = useCollectionActionRunner();
-    const [shareErrorMessage, setShareErrorMessage] = React.useState<
-        string | null
-    >(null);
-
-    const isShareActionPending = isCollectionActionPending(
-        "share",
-        collection.id
-    );
-
-    const handleOpenChange = useStableCallback((nextOpen: boolean) => {
-        if (nextOpen || isShareActionPending) {
-            return;
-        }
-        setShareErrorMessage(null);
-        onOpenChange(false);
-    });
-
-    const handleConfirmShare = useStableCallback(() => {
-        runCollectionAction({
-            action: "share",
-            collection,
-            run: async () => {
-                setShareErrorMessage(null);
-
-                const result = await shareCollectionPubliclySafely({
-                    collectionId: collection.id,
-                });
-
-                if (result.status !== ACTION_STATUS.SHARED) {
-                    setShareErrorMessage(result.message);
-                    return;
-                }
-
-                syncCollectionShare(result.collection);
-                onOpenChange(false);
-
-                await copyToClipboard(result.shareUrl);
-            },
-        });
-    });
-
-    const handleSelectShareCollection = useStableCallback(
-        (entry: LibraryCollectionSummary) => {
-            setShareErrorMessage(null);
-            onSelectShareCollection(entry);
-        }
-    );
-
-    return (
-        <Dialog onOpenChange={handleOpenChange} open={open}>
-            <DialogPopup>
-                <DialogHeader>
-                    <div className="flex items-center gap-1.5">
-                        <LibraryBig className="text-muted-foreground size-4" />
-                        <DialogTitle>Share collection?</DialogTitle>
-                    </div>
-                    <DialogDescription>
-                        Create a public, read-only link for {collection.name}.
-                    </DialogDescription>
-                </DialogHeader>
-                {collections.length > 1 ? (
-                    <DialogPanel className="grid gap-1">
-                        {collections.map((entry) => (
-                            <ShareCollectionItem
-                                collection={entry}
-                                isSelected={entry.id === collection.id}
-                                key={entry.id}
-                                onSelect={handleSelectShareCollection}
-                            />
-                        ))}
-                    </DialogPanel>
-                ) : null}
-                <ErrorMessage className="px-1 leading-tight italic">
-                    {shareErrorMessage}
-                </ErrorMessage>
-                <DialogFooter>
-                    <DialogClose
-                        disabled={isShareActionPending}
-                        render={<Button size="sm" variant="ghost" />}
-                    >
-                        Cancel
-                    </DialogClose>
-                    <Button
-                        isLoading={isShareActionPending}
-                        onClick={handleConfirmShare}
-                        size="sm"
-                    >
-                        Share and copy link
-                    </Button>
-                </DialogFooter>
-            </DialogPopup>
-        </Dialog>
     );
 }
 
@@ -648,32 +530,6 @@ function PainPointSurveyDialog({
                 )}
             </DialogPopup>
         </Dialog>
-    );
-}
-
-interface ShareCollectionItemProps {
-    collection: LibraryCollectionSummary;
-    isSelected: boolean;
-    onSelect: (collection: LibraryCollectionSummary) => void;
-}
-
-function ShareCollectionItem({
-    collection,
-    isSelected,
-    onSelect,
-}: ShareCollectionItemProps) {
-    const handleClick = useStableCallback(() => onSelect(collection));
-
-    return (
-        <Button
-            className={cn("w-full justify-start", isSelected && "bg-accent")}
-            onClick={handleClick}
-            size="sm"
-            variant="ghost"
-        >
-            <LibraryBig className="size-4" />
-            <span className="min-w-0 truncate">{collection.name}</span>
-        </Button>
     );
 }
 
