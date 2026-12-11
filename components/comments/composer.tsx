@@ -123,6 +123,7 @@ function useCommentComposerState(itemId: string) {
         onSave: save,
         savedContent: savedComment?.contentText ?? "",
     });
+
     const isSaving = status === "saving";
 
     return {
@@ -168,7 +169,7 @@ interface CommentComposerRootProps {
 }
 
 function CommentComposerRoot({ children, itemId }: CommentComposerRootProps) {
-    const state = useCommentComposerState(itemId);
+    const state: CommentComposerContext = useCommentComposerState(itemId);
 
     if (state.isUnavailable) {
         return (
@@ -303,6 +304,7 @@ function CommentComposerActions() {
     if (!isEditing) {
         return null;
     }
+
     return (
         <div className="flex gap-1">
             <Button

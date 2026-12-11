@@ -145,6 +145,7 @@ function CommentsListItem({ children, comment }: CommentsListItemProps) {
 
 function CommentsListItemIcon() {
     const { item } = useCommentsListItemContext();
+
     const HostIcon = getHostIcon(item.host) ?? MessageSquare;
 
     return (
@@ -164,6 +165,7 @@ function CommentsListItemContent({ children }: CommentsListItemContentProps) {
 
 function CommentsListItemDetails() {
     const { item } = useCommentsListItemContext();
+
     const displayUrl = getArtifactDisplayUrl(item);
     const title =
         item.kind === ITEM_KIND_DOCUMENT
