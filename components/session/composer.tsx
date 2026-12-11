@@ -84,19 +84,26 @@ interface DraftAttachment extends FileUIPart {
     sizeBytes: number;
 }
 
+interface ComposerSubmissionSnapshot {
+    attachments: DraftAttachment[];
+    input: string;
+    revision: number;
+}
+
 interface ComposerContext {
     addAttachments: (files: FileList) => Promise<void>;
     allowAttachments: boolean;
     attachmentError: string | null;
     attachments: DraftAttachment[];
-    beforeSubmitRef: React.RefObject<(() => void) | null>;
+    captureSubmission: () => ((draft: string) => boolean) | null;
     input: string;
     isBusy: boolean;
     isPreparingFiles: boolean;
+    onSubmitRequestRef: React.RefObject<(() => boolean) | null>;
     removeAttachment: (id: string) => void;
     setInput: (value: string) => void;
     stop: () => void;
-    submit: (value?: string) => boolean;
+    submit: () => boolean;
 }
 
 const ComposerContext = React.createContext<ComposerContext | null>(null);
@@ -213,11 +220,15 @@ export function Composer({
     );
     const [isPreparingFiles, setIsPreparingFiles] = React.useState(false);
     const isPreparingFilesRef = React.useRef(false);
-    const beforeSubmitRef = React.useRef<(() => void) | null>(null);
+    const submissionRevisionRef = React.useRef(0);
+    const onSubmitRequestRef = React.useRef<(() => boolean) | null>(null);
 
     const input = value ?? internalValue;
 
     const setInput = useStableCallback((next: string) => {
+        if (next !== input) {
+            submissionRevisionRef.current += 1;
+        }
         onValueChange?.(next);
         if (value === undefined) {
             setInternalValue(next);
@@ -244,6 +255,7 @@ export function Composer({
             setAttachmentError(selectionError);
             return;
         }
+        submissionRevisionRef.current += 1;
         isPreparingFilesRef.current = true;
         setIsPreparingFiles(true);
         try {
@@ -263,35 +275,66 @@ export function Composer({
     });
 
     const removeAttachment = useStableCallback((id: string) => {
+        submissionRevisionRef.current += 1;
         setAttachments((current) =>
             current.filter((attachment) => attachment.id !== id)
         );
         setAttachmentError(null);
     });
 
-    const submit = useStableCallback((draft = input) => {
-        const text = draft.trim();
-        if (
-            (!text && attachments.length === 0) ||
-            isBusy ||
-            isPreparingFilesRef.current
-        ) {
+    const isSubmissionBlocked = useStableCallback(
+        () => isBusy || isPreparingFiles || isPreparingFilesRef.current
+    );
+
+    const submitDraft = useStableCallback(
+        (draft: string, snapshot?: ComposerSubmissionSnapshot) => {
+            if (
+                isSubmissionBlocked() ||
+                (snapshot &&
+                    (snapshot.revision !== submissionRevisionRef.current ||
+                        snapshot.input !== input ||
+                        snapshot.attachments !== attachments))
+            ) {
+                return false;
+            }
+            const text = draft.trim();
+            if (!text && attachments.length === 0) {
+                return false;
+            }
+            submissionRevisionRef.current += 1;
+            onSubmit(
+                text,
+                attachments.map((attachment) => ({
+                    filename: attachment.filename,
+                    mediaType: attachment.mediaType,
+                    type: attachment.type,
+                    url: attachment.url,
+                }))
+            );
+            setInput("");
+            setAttachments([]);
+            setAttachmentError(null);
+            return true;
+        }
+    );
+
+    const captureSubmission = useStableCallback(() => {
+        if (isSubmissionBlocked()) {
+            return null;
+        }
+        const snapshot: ComposerSubmissionSnapshot = {
+            attachments,
+            input,
+            revision: submissionRevisionRef.current,
+        };
+        return (draft: string) => submitDraft(draft, snapshot);
+    });
+
+    const submit = useStableCallback(() => {
+        if (isSubmissionBlocked() || onSubmitRequestRef.current?.()) {
             return false;
         }
-        beforeSubmitRef.current?.();
-        onSubmit(
-            text,
-            attachments.map((attachment) => ({
-                filename: attachment.filename,
-                mediaType: attachment.mediaType,
-                type: attachment.type,
-                url: attachment.url,
-            }))
-        );
-        setInput("");
-        setAttachments([]);
-        setAttachmentError(null);
-        return true;
+        return submitDraft(input);
     });
 
     const handleSubmit = useStableCallback(
@@ -306,10 +349,11 @@ export function Composer({
         allowAttachments,
         attachmentError,
         attachments,
-        beforeSubmitRef,
+        captureSubmission,
         input,
         isBusy,
         isPreparingFiles,
+        onSubmitRequestRef,
         removeAttachment,
         setInput,
         stop: onStop,
@@ -444,7 +488,13 @@ export function ComposerInput({
     );
 }
 
-export function ComposerSubmitButton() {
+interface ComposerSubmitButtonProps {
+    acceptsDictation?: boolean;
+}
+
+export function ComposerSubmitButton({
+    acceptsDictation = false,
+}: ComposerSubmitButtonProps) {
     const gt = useGT();
     const { attachments, input, isBusy, isPreparingFiles, stop } =
         useComposerContext();
@@ -464,7 +514,9 @@ export function ComposerSubmitButton() {
             aria-label={gt("Send message")}
             className="rounded-full"
             disabled={
-                isPreparingFiles || (!input.trim() && attachments.length === 0)
+                isPreparingFiles ||
+                (!(acceptsDictation || input.trim()) &&
+                    attachments.length === 0)
             }
             size="icon-sm"
             type="submit"

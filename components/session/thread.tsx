@@ -3,6 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import type { BaseUIEvent } from "@base-ui/react";
 import { useAnimationFrame } from "@base-ui/utils/useAnimationFrame";
+import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { Markdown } from "@pierre/words/react";
 import type { FileUIPart, UIMessage } from "ai";
@@ -55,7 +56,7 @@ import { ErrorMessage } from "@/components/ui/error-message";
 import { Textarea } from "@/components/ui/textarea";
 import { ToBottomButton } from "@/components/ui/to-bottom-button";
 import { getErrorMessage } from "@/lib/common/error";
-import { isSubmitKey } from "@/lib/common/keyboard";
+import { isComposingEvent, isSubmitKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { isHttpUrl, normalizePathname, normalizeURL } from "@/lib/common/url";
 import { AI_INPUT_MAX_LENGTH } from "@/lib/session/ai/constants";
@@ -74,7 +75,9 @@ import {
 const MESSAGE_RECENCY_MS = 60_000;
 const DICTATION_HOLD_MS = 550;
 const DICTATION_FINALIZE_TIMEOUT_MS = 8000;
-const WHITESPACE_AT_END_PATTERN = /\s$/u;
+const WORD_JOIN_START_PATTERN = /^[\s,.;:!?%)\]}]/u;
+const WORD_JOIN_END_PATTERN = /[\s¿¡([{]$/u;
+const UNPAIRED_HIGH_SURROGATE_PATTERN = /[\uD800-\uDBFF]$/u;
 
 const THREAD_TOOL_ICONS: Record<string, LucideIcon> = {
     getAutomationPayloadSummary: Search,
@@ -101,10 +104,17 @@ interface DictationRecognition {
     stop: () => void;
 }
 
+interface DictationDraft {
+    end: number;
+    start: number;
+    text: string;
+}
+
 interface DictationSession {
+    draft: DictationDraft;
     ended: boolean;
     recognition: DictationRecognition;
-    send: boolean;
+    send: ((draft: string) => boolean) | null;
     timeout?: number;
     transcript: string;
 }
@@ -117,16 +127,18 @@ interface DictationPress {
 
 const log = createLogger("Threads");
 
-function useThreadDictation() {
+function useThreadDictation(
+    inputRef: React.RefObject<HTMLTextAreaElement | null>
+) {
     const gt = useGT();
     const locale = useLocale();
     const {
-        beforeSubmitRef,
+        captureSubmission,
         input,
         isBusy,
         isPreparingFiles,
+        onSubmitRequestRef,
         setInput,
-        submit,
     } = useComposerContext();
     const [phase, setPhase] = React.useState<
         "idle" | "listening" | "finishing"
@@ -135,28 +147,31 @@ function useThreadDictation() {
     const sessionRef = React.useRef<DictationSession | null>(null);
     const pressRef = React.useRef<DictationPress | null>(null);
     const permissionRef = React.useRef<object | null>(null);
+    const pendingCaretRef = React.useRef<{
+        caret: number;
+        text: string;
+    } | null>(null);
+
+    useIsoLayoutEffect(() => {
+        const pending = pendingCaretRef.current;
+        pendingCaretRef.current = null;
+        if (pending?.text === input) {
+            inputRef.current?.setSelectionRange(pending.caret, pending.caret);
+        }
+    }, [input, inputRef]);
 
     const cancel = useStableCallback(() => {
         const session = sessionRef.current;
         sessionRef.current = null;
         pressRef.current = null;
 
-        if (session) {
-            disposeDictation(session);
-            setPhase("idle");
+        if (!session) {
+            return false;
         }
+        disposeDictation(session);
+        setPhase("idle");
+        return true;
     });
-
-    React.useEffect(() => {
-        beforeSubmitRef.current = cancel;
-        return () => {
-            if (beforeSubmitRef.current === cancel) {
-                beforeSubmitRef.current = null;
-            }
-            permissionRef.current = null;
-            cancel();
-        };
-    }, [beforeSubmitRef, cancel]);
 
     const finish = useStableCallback(
         (session: DictationSession, allowSend = true) => {
@@ -170,24 +185,48 @@ function useThreadDictation() {
             setPhase("idle");
 
             if (!session.transcript) {
-                return;
-            }
-            const prefix =
-                input && !WHITESPACE_AT_END_PATTERN.test(input)
-                    ? `${input} `
-                    : input;
-            const text = `${prefix}${session.transcript}`;
-            if (text.length > AI_INPUT_MAX_LENGTH) {
-                setError(
-                    gt("The message is too long to add all of the dictation.")
-                );
-                if (prefix.length < AI_INPUT_MAX_LENGTH) {
-                    setInput(text.slice(0, AI_INPUT_MAX_LENGTH));
+                if (allowSend && session.send) {
+                    setError(
+                        gt("No speech was detected. Your draft was kept.")
+                    );
                 }
                 return;
             }
-            if (!(allowSend && session.send && submit(text))) {
-                setInput(text);
+
+            const textarea = inputRef.current;
+            const draft = textarea?.value ?? input;
+            const insertion = insertDictation(
+                session.draft,
+                draft,
+                textarea?.selectionEnd ?? draft.length,
+                session.transcript
+            );
+
+            if (insertion.truncated) {
+                setError(
+                    gt("The message is too long to add all of the dictation.")
+                );
+            } else if (
+                allowSend &&
+                draft === input &&
+                session.send?.(insertion.text)
+            ) {
+                return;
+            }
+
+            if (insertion.caret !== null) {
+                if (insertion.text === draft && draft === input) {
+                    textarea?.setSelectionRange(
+                        insertion.caret,
+                        insertion.caret
+                    );
+                } else {
+                    pendingCaretRef.current = {
+                        caret: insertion.caret,
+                        text: insertion.text,
+                    };
+                    setInput(insertion.text);
+                }
             }
         }
     );
@@ -206,10 +245,16 @@ function useThreadDictation() {
         }
 
         const recognition = new Recognition();
+        const textarea = inputRef.current;
         const session: DictationSession = {
+            draft: {
+                end: textarea?.selectionEnd ?? input.length,
+                start: textarea?.selectionStart ?? input.length,
+                text: input,
+            },
             ended: false,
             recognition,
-            send: false,
+            send: null,
             transcript: "",
         };
         recognition.lang = locale;
@@ -230,10 +275,15 @@ function useThreadDictation() {
             }
         };
         recognition.onerror = ({ error: reason }) => {
+            if (sessionRef.current !== session) {
+                return;
+            }
             if (reason === "not-allowed" || reason === "service-not-allowed") {
                 setError(
                     gt("Allow microphone access in your browser to dictate.")
                 );
+            } else if (reason === "no-speech" && session.send) {
+                setError(gt("No speech was detected. Your draft was kept."));
             } else if (reason !== "aborted" && reason !== "no-speech") {
                 setError(gt("Dictation stopped unexpectedly. Try again."));
             }
@@ -252,30 +302,95 @@ function useThreadDictation() {
         }
     };
 
-    const stop = (session: DictationSession, send: boolean) => {
-        session.send = send;
-        if (session.ended) {
-            finish(session);
+    const stop = useStableCallback(
+        (session: DictationSession, send: boolean) => {
+            if (send) {
+                const draft = inputRef.current?.value ?? input;
+                session.send = draft === input ? captureSubmission() : null;
+            }
+            if (session.ended) {
+                finish(session);
+                return;
+            }
+            if (session.timeout !== undefined) {
+                return;
+            }
+
+            setPhase("finishing");
+            session.timeout = window.setTimeout(() => {
+                setError(gt("Dictation took too long to finish. Try again."));
+                finish(session, false);
+            }, DICTATION_FINALIZE_TIMEOUT_MS);
+            try {
+                session.recognition.stop();
+            } catch {
+                setError(gt("Dictation stopped unexpectedly. Try again."));
+                finish(session, false);
+            }
+        }
+    );
+
+    useIsoLayoutEffect(() => {
+        const session = sessionRef.current;
+        if (isBusy && session) {
+            pressRef.current = null;
+            session.send = null;
+            stop(session, false);
+        }
+    }, [isBusy, stop]);
+
+    const requestSend = useStableCallback(() => {
+        const session = sessionRef.current;
+        if (!session) {
+            return false;
+        }
+        pressRef.current = null;
+        stop(session, true);
+        return true;
+    });
+
+    React.useEffect(() => {
+        onSubmitRequestRef.current = requestSend;
+        return () => {
+            if (onSubmitRequestRef.current === requestSend) {
+                onSubmitRequestRef.current = null;
+            }
+            permissionRef.current = null;
+            pendingCaretRef.current = null;
+            cancel();
+        };
+    }, [cancel, onSubmitRequestRef, requestSend]);
+
+    React.useEffect(() => {
+        const form = inputRef.current?.form;
+        if (phase === "idle" || !form) {
             return;
         }
+        const { ownerDocument } = form;
+        const handleEscape = (event: KeyboardEvent) => {
+            if (
+                event.key !== "Escape" ||
+                event.defaultPrevented ||
+                isComposingEvent(event) ||
+                !(event.target instanceof Node) ||
+                !form.contains(event.target) ||
+                !sessionRef.current
+            ) {
+                return;
+            }
+            event.preventDefault();
+            cancel();
+        };
 
-        setPhase("finishing");
-        session.timeout = window.setTimeout(() => {
-            setError(gt("Dictation took too long to finish. Try again."));
-            finish(session, false);
-        }, DICTATION_FINALIZE_TIMEOUT_MS);
-        try {
-            session.recognition.stop();
-        } catch {
-            setError(gt("Dictation stopped unexpectedly. Try again."));
-            finish(session, false);
-        }
-    };
+        ownerDocument.addEventListener("keydown", handleEscape);
+
+        return () => ownerDocument.removeEventListener("keydown", handleEscape);
+    }, [cancel, inputRef, phase]);
 
     const press = (id: number | string) => {
         if (
             isBusy ||
-            isPreparingFiles ||
+            (isPreparingFiles && !sessionRef.current) ||
             permissionRef.current ||
             pressRef.current ||
             phase === "finishing"
@@ -322,7 +437,7 @@ function useThreadDictation() {
     const toggle = () => {
         if (
             isBusy ||
-            isPreparingFiles ||
+            (isPreparingFiles && !sessionRef.current) ||
             permissionRef.current ||
             pressRef.current ||
             phase === "finishing"
@@ -367,7 +482,56 @@ function useThreadDictation() {
         }
     };
 
-    return { error, phase, press, release, requestPermission, toggle };
+    return { cancel, error, phase, press, release, requestPermission, toggle };
+}
+
+function insertDictation(
+    draft: DictationDraft,
+    input: string,
+    currentCaret: number,
+    transcript: string
+) {
+    const unchanged = input === draft.text;
+    const start = unchanged ? draft.start : currentCaret;
+    const end = unchanged ? draft.end : start;
+    const left = input.slice(0, start);
+    const right = input.slice(end);
+    const before =
+        left &&
+        !WORD_JOIN_END_PATTERN.test(left) &&
+        !WORD_JOIN_START_PATTERN.test(transcript)
+            ? " "
+            : "";
+    const after =
+        right &&
+        !WORD_JOIN_END_PATTERN.test(transcript) &&
+        !WORD_JOIN_START_PATTERN.test(right)
+            ? " "
+            : "";
+    const available =
+        AI_INPUT_MAX_LENGTH -
+        left.length -
+        right.length -
+        before.length -
+        after.length;
+
+    if (available < 1) {
+        return { caret: null, text: input, truncated: true };
+    }
+
+    const spoken = transcript
+        .slice(0, available)
+        .replace(UNPAIRED_HIGH_SURROGATE_PATTERN, "")
+        .trimEnd();
+    if (!spoken) {
+        return { caret: null, text: input, truncated: true };
+    }
+
+    return {
+        caret: left.length + before.length + spoken.length,
+        text: `${left}${before}${spoken}${after}${right}`,
+        truncated: spoken.length < transcript.length,
+    };
 }
 
 function disposeDictation(session: DictationSession) {
@@ -1000,17 +1164,30 @@ function ThreadToolRow({ name, state }: ThreadToolRowProps) {
 function ThreadComposerInput() {
     const gt = useGT();
     const { submit } = useComposerContext();
+    const inputRef = React.useRef<HTMLTextAreaElement>(null);
+    const dictation = useThreadDictation(inputRef);
 
     const handleKeyDown = useStableCallback(
         (event: BaseUIEvent<React.KeyboardEvent<HTMLInputElement>>) => {
             if (event.defaultPrevented) {
                 return;
             }
+            if (
+                event.key === "Escape" &&
+                !isComposingEvent(event) &&
+                dictation.cancel()
+            ) {
+                event.preventBaseUIHandler();
+                event.preventDefault();
+                return;
+            }
             if (!isSubmitKey(event)) {
                 return;
             }
             event.preventDefault();
-            submit();
+            if (!event.repeat) {
+                submit();
+            }
         }
     );
 
@@ -1025,6 +1202,7 @@ function ThreadComposerInput() {
                     enterKeyHint="send"
                     isUnstyled
                     placeholder={gt("Ask Cache")}
+                    ref={inputRef}
                     size="sm"
                     style={{ minHeight: "2rem" }}
                     textareaClassName="max-h-[min(30vh,600px)] overflow-y-auto overscroll-y-contain md:max-h-[min(40vh,600px)] pointer-coarse:max-h-[calc(4lh+0.75rem)] md:pointer-coarse:max-h-[calc(4lh+0.75rem)]"
@@ -1035,19 +1213,27 @@ function ThreadComposerInput() {
             <div className="flex items-center justify-between ps-2.5">
                 <ComposerAttachButton />
                 <div className="flex items-center gap-1 px-2.5 pt-1">
-                    <ThreadComposerDictateButton />
-                    <ComposerSubmitButton />
+                    <ThreadComposerDictateButton dictation={dictation} />
+                    <ComposerSubmitButton
+                        acceptsDictation={dictation.phase !== "idle"}
+                    />
                 </div>
             </div>
         </ComposerInput>
     );
 }
 
-function ThreadComposerDictateButton() {
+interface ThreadComposerDictateButtonProps {
+    dictation: ReturnType<typeof useThreadDictation>;
+}
+
+function ThreadComposerDictateButton({
+    dictation,
+}: ThreadComposerDictateButtonProps) {
     const gt = useGT();
     const { isBusy, isPreparingFiles } = useComposerContext();
     const { error, phase, press, release, requestPermission, toggle } =
-        useThreadDictation();
+        dictation;
     const isListening = phase === "listening";
     const isFinishing = phase === "finishing";
     const permissionAskedRef = React.useRef(false);
@@ -1093,7 +1279,10 @@ function ThreadComposerDictateButton() {
 
     const handleKeyDown = useStableCallback(
         (event: React.KeyboardEvent<HTMLButtonElement>) => {
-            if (event.key !== "Enter" && event.key !== " ") {
+            if (
+                isComposingEvent(event) ||
+                (event.key !== "Enter" && event.key !== " ")
+            ) {
                 return;
             }
             event.preventDefault();
@@ -1157,7 +1346,7 @@ function ThreadComposerDictateButton() {
                 aria-label={isListening ? gt("Stop dictation") : title}
                 aria-pressed={isListening}
                 className="touch-none rounded-full [-webkit-touch-callout:none]"
-                disabled={isBusy || isPreparingFiles}
+                disabled={isBusy || (isPreparingFiles && phase === "idle")}
                 onBlur={handleBlur}
                 onClick={handleClick}
                 onContextMenu={handleContextMenu}
