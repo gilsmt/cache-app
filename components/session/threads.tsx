@@ -558,6 +558,8 @@ function ThreadsListSearch() {
     const inputRef = React.useRef<HTMLInputElement>(null);
     const buttonRef = React.useRef<HTMLButtonElement>(null);
 
+    const searchLabel = gt("Search chats");
+
     const openSearch = useStableCallback(() => {
         flushSync(() => {
             setIsOpen(true);
@@ -591,7 +593,7 @@ function ThreadsListSearch() {
     );
 
     useHotkeys("mod+f", openSearch, {
-        description: "Search threads",
+        description: searchLabel,
         preventDefault: true,
     });
 
@@ -599,7 +601,7 @@ function ThreadsListSearch() {
         return (
             <div className="relative min-w-0 flex-1">
                 <Input
-                    aria-label={gt("Search chats")}
+                    aria-label={searchLabel}
                     className="[&_input]:pe-7"
                     onChange={handleChange}
                     onKeyDown={handleKeyDown}
@@ -616,15 +618,11 @@ function ThreadsListSearch() {
 
     return (
         <Button
-            aria-label={gt("Search chats")}
+            aria-label={searchLabel}
             onClick={openSearch}
             ref={buttonRef}
             size="icon-xs"
-            title={
-                controlKey
-                    ? `${gt("Search chats")} (${controlKey}F)`
-                    : gt("Search chats")
-            }
+            title={controlKey ? `${searchLabel} (${controlKey}F)` : searchLabel}
             variant="ghost"
         >
             <Search aria-hidden className="size-3.5" focusable="false" />

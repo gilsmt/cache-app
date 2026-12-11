@@ -1,7 +1,10 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import type { BaseUIEvent } from "@base-ui/react";
+import type {
+    AutocompleteRootChangeEventDetails,
+    BaseUIEvent,
+} from "@base-ui/react";
 import { useAnimationFrame } from "@base-ui/utils/useAnimationFrame";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
@@ -105,14 +108,17 @@ interface DictationRecognition {
 }
 
 interface DictationDraft {
+    edited: boolean;
     end: number;
     start: number;
     text: string;
 }
 
 interface DictationSession {
+    awaitingComposition?: boolean;
     draft: DictationDraft;
     ended: boolean;
+    navigationRevision: number;
     recognition: DictationRecognition;
     send: ((draft: string) => boolean) | null;
     timeout?: number;
@@ -147,6 +153,8 @@ function useThreadDictation(
     const sessionRef = React.useRef<DictationSession | null>(null);
     const pressRef = React.useRef<DictationPress | null>(null);
     const permissionRef = React.useRef<object | null>(null);
+    const compositionRef = React.useRef<"idle" | "active" | "settling">("idle");
+    const compositionTimerRef = React.useRef<number | undefined>(undefined);
     const pendingCaretRef = React.useRef<{
         caret: number;
         text: string;
@@ -176,6 +184,24 @@ function useThreadDictation(
     const finish = useStableCallback(
         (session: DictationSession, allowSend = true) => {
             if (sessionRef.current !== session) {
+                return;
+            }
+
+            if (session.navigationRevision !== getThreadNavigationRevision()) {
+                cancel();
+                return;
+            }
+
+            if (session.transcript && compositionRef.current !== "idle") {
+                if (!session.awaitingComposition) {
+                    session.awaitingComposition = true;
+                    session.draft.edited = true;
+                    session.send = null;
+                    pressRef.current = null;
+                    disposeDictation(session);
+                    session.ended = true;
+                    setPhase("finishing");
+                }
                 return;
             }
 
@@ -248,11 +274,13 @@ function useThreadDictation(
         const textarea = inputRef.current;
         const session: DictationSession = {
             draft: {
+                edited: false,
                 end: textarea?.selectionEnd ?? input.length,
                 start: textarea?.selectionStart ?? input.length,
                 text: input,
             },
             ended: false,
+            navigationRevision: getThreadNavigationRevision(),
             recognition,
             send: null,
             transcript: "",
@@ -304,9 +332,15 @@ function useThreadDictation(
 
     const stop = useStableCallback(
         (session: DictationSession, send: boolean) => {
+            if (session.awaitingComposition) {
+                return;
+            }
             if (send) {
                 const draft = inputRef.current?.value ?? input;
-                session.send = draft === input ? captureSubmission() : null;
+                session.send =
+                    compositionRef.current === "idle" && draft === input
+                        ? captureSubmission()
+                        : null;
             }
             if (session.ended) {
                 finish(session);
@@ -349,12 +383,14 @@ function useThreadDictation(
         return true;
     });
 
-    React.useEffect(() => {
+    useIsoLayoutEffect(() => {
         onSubmitRequestRef.current = requestSend;
         return () => {
             if (onSubmitRequestRef.current === requestSend) {
                 onSubmitRequestRef.current = null;
             }
+            window.clearTimeout(compositionTimerRef.current);
+            compositionRef.current = "idle";
             permissionRef.current = null;
             pendingCaretRef.current = null;
             cancel();
@@ -386,6 +422,36 @@ function useThreadDictation(
 
         return () => ownerDocument.removeEventListener("keydown", handleEscape);
     }, [cancel, inputRef, phase]);
+
+    const handleCompositionStart = useStableCallback(() => {
+        window.clearTimeout(compositionTimerRef.current);
+        compositionRef.current = "active";
+        const session = sessionRef.current;
+        if (session) {
+            session.send = null;
+        }
+    });
+
+    const handleCompositionEnd = useStableCallback(() => {
+        compositionRef.current = "settling";
+        window.clearTimeout(compositionTimerRef.current);
+        compositionTimerRef.current = window.setTimeout(() => {
+            compositionRef.current = "idle";
+            const session = sessionRef.current;
+            if (session?.awaitingComposition) {
+                finish(session, false);
+            }
+        }, 0);
+    });
+
+    const handleDraftChange = useStableCallback(
+        (next: string, details: AutocompleteRootChangeEventDetails) => {
+            const session = sessionRef.current;
+            if (session && !details.isCanceled && next !== input) {
+                session.draft.edited = true;
+            }
+        }
+    );
 
     const press = (id: number | string) => {
         if (
@@ -482,7 +548,18 @@ function useThreadDictation(
         }
     };
 
-    return { cancel, error, phase, press, release, requestPermission, toggle };
+    return {
+        cancel,
+        error,
+        handleCompositionEnd,
+        handleCompositionStart,
+        handleDraftChange,
+        phase,
+        press,
+        release,
+        requestPermission,
+        toggle,
+    };
 }
 
 function insertDictation(
@@ -491,7 +568,7 @@ function insertDictation(
     currentCaret: number,
     transcript: string
 ) {
-    const unchanged = input === draft.text;
+    const unchanged = !draft.edited && input === draft.text;
     const start = unchanged ? draft.start : currentCaret;
     const end = unchanged ? draft.end : start;
     const left = input.slice(0, start);
@@ -502,27 +579,27 @@ function insertDictation(
         !WORD_JOIN_START_PATTERN.test(transcript)
             ? " "
             : "";
-    const after =
+    const available =
+        AI_INPUT_MAX_LENGTH - left.length - right.length - before.length;
+    const clip = (limit: number) =>
+        transcript
+            .slice(0, Math.max(0, limit))
+            .replace(UNPAIRED_HIGH_SURROGATE_PATTERN, "")
+            .trimEnd();
+    const getAfterSpace = (text: string) =>
         right &&
-        !WORD_JOIN_END_PATTERN.test(transcript) &&
+        !WORD_JOIN_END_PATTERN.test(text) &&
         !WORD_JOIN_START_PATTERN.test(right)
             ? " "
             : "";
-    const available =
-        AI_INPUT_MAX_LENGTH -
-        left.length -
-        right.length -
-        before.length -
-        after.length;
 
-    if (available < 1) {
-        return { caret: null, text: input, truncated: true };
+    let spoken = clip(available);
+    let after = getAfterSpace(spoken);
+
+    if (spoken.length + after.length > available) {
+        spoken = clip(available - after.length);
+        after = getAfterSpace(spoken);
     }
-
-    const spoken = transcript
-        .slice(0, available)
-        .replace(UNPAIRED_HIGH_SURROGATE_PATTERN, "")
-        .trimEnd();
     if (!spoken) {
         return { caret: null, text: input, truncated: true };
     }
@@ -1194,6 +1271,7 @@ function ThreadComposerInput() {
     return (
         <ComposerInput
             onKeyDown={handleKeyDown}
+            onValueChange={dictation.handleDraftChange}
             openOnInputClick={false}
             render={
                 <Textarea
@@ -1201,6 +1279,8 @@ function ThreadComposerInput() {
                     className="block w-full text-base sm:text-sm"
                     enterKeyHint="send"
                     isUnstyled
+                    onCompositionEnd={dictation.handleCompositionEnd}
+                    onCompositionStart={dictation.handleCompositionStart}
                     placeholder={gt("Ask Cache")}
                     ref={inputRef}
                     size="sm"

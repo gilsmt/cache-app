@@ -113,6 +113,9 @@ export function useAutosave({
 
     useIsoLayoutEffect(() => {
         isMountedRef.current = true;
+        // Activity restores state, but hiding the route cancels status timers.
+        setSaveStatus(activeSaveRef.current ? "saving" : "idle");
+
         return () => {
             isMountedRef.current = false;
         };
