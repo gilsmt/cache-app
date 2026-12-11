@@ -342,7 +342,7 @@ function useLiveAutomationRunRefresh({
     nextScheduledRunInMs,
     threads,
 }: ThreadsProps) {
-    const router = useRouter();
+    const { refresh } = useRouter();
     const pendingIds: string[] = [];
     const runningIds: string[] = [];
 
@@ -366,7 +366,7 @@ function useLiveAutomationRunRefresh({
         {
             onSuccess(hasChanged) {
                 if (hasChanged && document.visibilityState === "visible") {
-                    router.refresh();
+                    refresh();
                 }
             },
             refreshInterval: 10_000,
@@ -378,10 +378,8 @@ function useLiveAutomationRunRefresh({
             return;
         }
 
-        return scheduleAutomationRunRefresh(nextScheduledRunInMs, () =>
-            router.refresh()
-        );
-    }, [nextScheduledRunInMs, router]);
+        return scheduleAutomationRunRefresh(nextScheduledRunInMs, refresh);
+    }, [nextScheduledRunInMs, refresh]);
 }
 
 interface ThreadsProps {

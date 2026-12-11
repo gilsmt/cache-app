@@ -462,31 +462,33 @@ function isActiveThreadToolState(state: string): boolean {
 export function NewThread() {
     const draft = useNewThreadDraft();
     const localizeHref = useLocalizeHref();
-    const router = useRouter();
-    const handleCreated = React.useCallback(
-        (id: string) => {
-            if (
-                normalizePathname(window.location.pathname) !==
-                    normalizePathname(localizeHref("/c/new")) ||
-                !draft?.isCurrent(draft.generation)
-            ) {
-                return;
-            }
-            router.replace(localizeHref(`/c/${id}`));
-            router.refresh();
-        },
-        [draft, localizeHref, router]
-    );
+    const { refresh, replace } = useRouter();
     if (!draft) {
         throw new Error(
             "NewThread must be used within NewThreadDraftProvider."
         );
     }
 
+    const { generation, isCurrent } = draft;
+    const handleCreated = React.useCallback(
+        (id: string) => {
+            if (
+                normalizePathname(window.location.pathname) !==
+                    normalizePathname(localizeHref("/c/new")) ||
+                !isCurrent(generation)
+            ) {
+                return;
+            }
+            replace(localizeHref(`/c/${id}`));
+            refresh();
+        },
+        [generation, isCurrent, localizeHref, refresh, replace]
+    );
+
     return (
         <Thread
             initialMessages={[]}
-            key={draft.generation}
+            key={generation}
             onCreated={handleCreated}
             sources={[]}
             threadId={THREAD_NEW_ROUTE_ID}

@@ -17,7 +17,7 @@ import { useDesktopApp } from "@/lib/desktop/use-desktop-platform";
 const log = createLogger("auth:session");
 
 export function SessionDesktopRedirect() {
-    const router = useRouter();
+    const { replace } = useRouter();
     const localizeHref = useLocalizeHref();
     const { isDesktopApp } = useDesktopApp();
     const signInHref = localizeHref("/signin");
@@ -27,8 +27,8 @@ export function SessionDesktopRedirect() {
             return;
         }
 
-        router.replace(signInHref);
-    }, [isDesktopApp, router, signInHref]);
+        replace(signInHref);
+    }, [isDesktopApp, replace, signInHref]);
 
     return null;
 }

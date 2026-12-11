@@ -6,33 +6,32 @@ import { useEffect } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth/client";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { useDesktopApp } from "@/lib/desktop/use-desktop-platform";
+import { isDesktopApp } from "@/lib/desktop/platform";
 
 const log = createLogger("signout-page-client");
 
 export function SignoutPageClient() {
-    const router = useRouter();
-    const { isDesktopApp } = useDesktopApp();
+    const { push, refresh } = useRouter();
 
     useEffect(() => {
         const handleSignOut = async () => {
-            const returnUrl = isDesktopApp ? "/signin" : "/";
+            const returnUrl = isDesktopApp() ? "/signin" : "/";
             try {
                 const result = await authClient.signOut();
                 if (result.data?.success) {
-                    router.push(returnUrl);
-                    router.refresh();
+                    push(returnUrl);
+                    refresh();
                 } else {
-                    router.push("/library");
+                    push("/library");
                 }
             } catch (error) {
                 log.error("signOut failed", error);
-                router.push(returnUrl);
+                push(returnUrl);
             }
         };
 
         handleSignOut();
-    }, [router, isDesktopApp]);
+    }, [push, refresh]);
 
     return (
         <div className="bg-muted flex h-dvh w-full flex-col items-center justify-center">
