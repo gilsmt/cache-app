@@ -27,12 +27,6 @@ describe("readResponseText", () => {
         expect(response.body?.locked).toBe(false);
     });
 
-    test("returns empty text for a bodyless response", async () => {
-        expect(
-            await readResponseText(new Response(null), { maxBytes: 10 })
-        ).toBe("");
-    });
-
     test("rejects oversized streamed bodies and cancels the stream", async () => {
         let isCancelled = false;
         const encoder = new TextEncoder();

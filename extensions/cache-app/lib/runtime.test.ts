@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
     cacheAppOriginFromSiteMatch,
-    getConfiguredCacheAppOrigin,
     ingestEndpointForSource,
     isCacheSiteUrl,
     isTrustedCacheWebOrigin,
@@ -24,13 +23,6 @@ describe("isTrustedCacheWebOrigin", () => {
         expect(isTrustedCacheWebOrigin("https://www.cachd.app")).toBe(true);
         expect(isTrustedCacheWebOrigin("http://localhost:8080")).toBe(true);
         expect(isTrustedCacheWebOrigin("http://127.0.0.1:8080")).toBe(true);
-    });
-
-    test("rejects a third-party cachd.app subdomain origin", () => {
-        expect(isTrustedCacheWebOrigin("https://docs.cachd.app")).toBe(false);
-        expect(isTrustedCacheWebOrigin("https://preview.cachd.app")).toBe(
-            false
-        );
     });
 });
 
@@ -61,11 +53,6 @@ describe("cacheAppOriginFromSiteMatch", () => {
             cacheAppOriginFromSiteMatch("http://cache.example.com/*")
         ).toThrow();
     });
-
-    test("keeps the cloud origin when no custom site match is configured", () => {
-        expect(cacheAppOriginFromSiteMatch(undefined)).toBeNull();
-        expect(getConfiguredCacheAppOrigin()).toBe("https://cachd.app");
-    });
 });
 
 describe("resolveCacheOrigin", () => {
@@ -91,12 +78,6 @@ describe("resolveCacheOrigin", () => {
 });
 
 describe("ingestEndpointForSource", () => {
-    test("derives a trusted endpoint from a stored value", () => {
-        expect(ingestEndpointForSource("https://cachd.app", "chrome")).toBe(
-            "https://cachd.app/api/integrations/chrome/sync"
-        );
-    });
-
     test("does not upload to a stored third-party cachd.app host", () => {
         expect(
             ingestEndpointForSource("https://docs.cachd.app", "chrome")

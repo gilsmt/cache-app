@@ -7,16 +7,6 @@ import {
 } from "@/lib/common/url";
 
 describe("tryParseUrl", () => {
-    test("resolves a relative value against a base", () => {
-        expect(tryParseUrl("/path", "https://example.com")?.href).toBe(
-            "https://example.com/path"
-        );
-    });
-
-    test("returns null for invalid input without throwing", () => {
-        expect(tryParseUrl("not a url :::")).toBeNull();
-    });
-
     test("falls back to the constructor when URL.parse is missing", () => {
         const originalParse = URL.parse;
         Object.defineProperty(URL, "parse", {

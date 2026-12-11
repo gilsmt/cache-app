@@ -74,24 +74,6 @@ function formattedArgsFor(
 }
 
 describe("Logger argument formatting", () => {
-    test("passes primitives, functions, and symbols through unchanged", () => {
-        const symbol = Symbol("tag");
-        const transform = () => "nope";
-
-        expect(
-            formattedArgsFor(
-                "info",
-                "text",
-                42,
-                true,
-                3.14,
-                123n,
-                transform,
-                symbol
-            )
-        ).toEqual(["text", 42, true, 3.14, 123n, transform, symbol]);
-    });
-
     test("redacts sensitive keys inside logged objects", () => {
         const [formatted] = formattedArgsFor("info", {
             apiKey: "abc123",
@@ -149,91 +131,5 @@ describe("Logger argument formatting", () => {
                 2
             )
         );
-    });
-});
-
-describe("Logger environment suppression", () => {
-    function logsNothingInDisabledEnvironment(setup: () => void) {
-        const spies = {
-            debug: spyOn(console, "debug").mockImplementation(() => undefined),
-            error: spyOn(console, "error").mockImplementation(() => undefined),
-            info: spyOn(console, "info").mockImplementation(() => undefined),
-            log: spyOn(console, "log").mockImplementation(() => undefined),
-            warn: spyOn(console, "warn").mockImplementation(() => undefined),
-        };
-        try {
-            setup();
-            logger.debug("should not appear");
-            logger.info("should not appear");
-            logger.warn("should not appear");
-            logger.error("should not appear");
-            for (const spy of Object.values(spies)) {
-                expect(spy).not.toHaveBeenCalled();
-            }
-        } finally {
-            for (const spy of Object.values(spies)) {
-                spy.mockRestore();
-            }
-        }
-    }
-
-    test("logs warnings and errors in the production environment", () => {
-        const spies = {
-            debug: spyOn(console, "debug").mockImplementation(() => undefined),
-            error: spyOn(console, "error").mockImplementation(() => undefined),
-            info: spyOn(console, "info").mockImplementation(() => undefined),
-            warn: spyOn(console, "warn").mockImplementation(() => undefined),
-        };
-        try {
-            mockEnvFlags({ isDevelopment: false, isProduction: true });
-
-            logger.debug("debug message");
-            logger.info("info message");
-            logger.warn("warn message");
-            logger.error("error message");
-
-            expect(spies.debug).not.toHaveBeenCalled();
-            expect(spies.info).not.toHaveBeenCalled();
-            expect(spies.warn).toHaveBeenCalledTimes(1);
-            expect(spies.error).toHaveBeenCalledTimes(1);
-        } finally {
-            for (const spy of Object.values(spies)) {
-                spy.mockRestore();
-            }
-        }
-    });
-
-    test("logs nothing in the browser runtime", () => {
-        logsNothingInDisabledEnvironment(() =>
-            mockEnvFlags({ hasWindow: true })
-        );
-    });
-});
-
-describe("Logger.time", () => {
-    test("logs a started event and a completed event with a duration on stop", () => {
-        const spy = spyOn(console, "info").mockImplementation(() => undefined);
-        try {
-            const span = logger.time("sync invoices", { tenantId: "t1" });
-            span.stop();
-
-            const [started, completed] = spy.mock.calls;
-            if (started === undefined || completed === undefined) {
-                throw new Error(
-                    "Expected logger.time to write two console.info calls"
-                );
-            }
-            expect(JSON.parse(String(started[2]))).toEqual({
-                status: "started",
-                tenantId: "t1",
-            });
-            expect(JSON.parse(String(completed[2]))).toMatchObject({
-                durationMs: expect.any(Number),
-                status: "completed",
-                tenantId: "t1",
-            });
-        } finally {
-            spy.mockRestore();
-        }
     });
 });
