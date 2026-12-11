@@ -1560,11 +1560,11 @@ function useInternalCollectionsState({
     );
     const selectedCollectionIdSet = new Set(validSelectedCollectionIds);
 
-    const clearCollectionFilters = useStableCallback(() => {
+    const onClearCollectionFilters = useStableCallback(() => {
         setSelectedCollectionIds([]);
     });
 
-    const toggleCollectionSelection = useStableCallback((id: string) => {
+    const onSelectCollection = useStableCallback((id: string) => {
         setSelectedCollectionIds((current) =>
             toggleValue(
                 current.filter((activeId) => validCollectionIds.has(activeId)),
@@ -1655,8 +1655,8 @@ function useInternalCollectionsState({
         collectionSummaries,
         collections,
         mergeCollectionSummaries: mergeCollectionSummariesState,
-        onClearCollectionFilters: clearCollectionFilters,
-        onSelectCollection: toggleCollectionSelection,
+        onClearCollectionFilters,
+        onSelectCollection,
         replaceCollections,
         selectedCollectionIdSet,
         selectedCollectionIds: validSelectedCollectionIds,
@@ -1680,20 +1680,31 @@ function sortCollectionSummaries<T extends SortableCollectionSummary>(
     if (normalizedQuery.length === 0) {
         return collections.toSorted(compareNames);
     }
-    const decorated = collections.map((collection) => {
-        const normalizedName = collection.name.trim().toLowerCase();
-        return {
-            collection,
-            score: getTextMatchScore(normalizedName, normalizedQuery),
-        };
-    });
-    decorated.sort((a, b) => {
-        if (b.score !== a.score) {
-            return b.score - a.score;
+
+    const ranked = rankCollectionsByText(collections, normalizedQuery, "all");
+    return ranked.map(({ collection }) => collection);
+}
+
+function rankCollectionsByText<T extends SortableCollectionSummary>(
+    collections: readonly T[],
+    normalizedQuery: string,
+    scope: "all" | "matches"
+) {
+    const ranked: { collection: T; score: number }[] = [];
+
+    for (const collection of collections) {
+        const score = getTextMatchScore(
+            collection.name.trim().toLowerCase(),
+            normalizedQuery
+        );
+        if (scope === "all" || score > 0) {
+            ranked.push({ collection, score });
         }
-        return NAME_COLLATOR.compare(a.collection.name, b.collection.name);
-    });
-    return decorated.map((item) => item.collection);
+    }
+
+    return ranked.sort(
+        (a, b) => b.score - a.score || compareNames(a.collection, b.collection)
+    );
 }
 
 function getVisibleCollections(
@@ -1970,19 +1981,12 @@ function getComboboxCollectionsSortingGroups(
         option.label.toLowerCase().includes(normalizedQuery)
     );
 
-    const hasActiveTextMatch =
-        currentValue.sortField === "text-match" &&
-        currentValue.sortQuery.length > 0;
-
-    const queryMatchesActiveTextMatch =
-        hasActiveTextMatch &&
-        currentValue.sortQuery.toLowerCase().includes(normalizedQuery);
-
     let textMatchItem: ComboboxValue | null = null;
 
     if (
-        hasActiveTextMatch &&
-        (normalizedQuery.length === 0 || queryMatchesActiveTextMatch)
+        currentValue.sortField === "text-match" &&
+        currentValue.sortQuery.length > 0 &&
+        currentValue.sortQuery.toLowerCase().includes(normalizedQuery)
     ) {
         textMatchItem = toComboboxValue(
             {
@@ -2035,28 +2039,16 @@ function getComboboxCollectionsSortingGroups(
         });
     }
 
-    const matchingCollections =
-        normalizedQuery.length === 0
-            ? []
-            : collections
-                  .map((collection) => ({
-                      collection,
-                      score: getTextMatchScore(
-                          collection.name.trim().toLowerCase(),
-                          normalizedQuery
-                      ),
-                  }))
-                  .filter(({ score }) => score > 0)
-                  .toSorted((left, right) => {
-                      if (right.score !== left.score) {
-                          return right.score - left.score;
-                      }
-                      return NAME_COLLATOR.compare(
-                          left.collection.name,
-                          right.collection.name
-                      );
-                  })
-                  .slice(0, MAX_MATCHING_COLLECTIONS);
+    if (normalizedQuery.length === 0) {
+        return groups;
+    }
+
+    const ranked = rankCollectionsByText(
+        collections,
+        normalizedQuery,
+        "matches"
+    );
+    const matchingCollections = ranked.slice(0, MAX_MATCHING_COLLECTIONS);
 
     if (matchingCollections.length > 0) {
         groups.push({
@@ -2153,8 +2145,9 @@ function areCollectionTagListsEqual(
     next: readonly LibraryCollectionTag[]
 ): boolean {
     return (
-        current.length === next.length &&
-        current.every((collection, index) => collection === next[index])
+        current === next ||
+        (current.length === next.length &&
+            current.every((collection, index) => collection === next[index]))
     );
 }
 
@@ -2185,14 +2178,21 @@ function getCollectionActionKey(
 function getSharedCollections(
     items: ArtifactWithCollections[]
 ): LibraryCollectionTag[] {
-    const [firstItem, ...remainingItems] = items;
+    const remainingItems = items.values();
+    const firstItem = remainingItems.next().value;
     if (!firstItem) {
         return [];
     }
-    const sharedCollections = new Map(
-        firstItem.collections.map((collection) => [collection.id, collection])
+
+    const sharedCollections = keyBy(
+        firstItem.collections,
+        (collection) => collection.id
     );
     for (const item of remainingItems) {
+        if (sharedCollections.size === 0) {
+            return [];
+        }
+
         const itemCollectionIds = new Set(
             item.collections.map((collection) => collection.id)
         );
@@ -3724,8 +3724,9 @@ function CollectionsListItem({
 }: CollectionsListItemProps) {
     const { selectedCollectionIdSet } = useCollectionsContext();
     const { hoveredCollectionTargetRef } = useCollectionsListHoverContext();
-    const { claim: claimHoverHotkey, release: releaseHoverHotkeyClaim } =
-        useHoverHotkeyRegionClaim(HOVER_HOTKEY_REGIONS.collections);
+    const { claim, release } = useHoverHotkeyRegionClaim(
+        HOVER_HOTKEY_REGIONS.collections
+    );
 
     const isSelected = selectedCollectionIdSet.has(collection.id);
     const style = getCollectionItemStyle(collection.name, isSelected);
@@ -3734,7 +3735,7 @@ function CollectionsListItem({
     const handlePointerLeaveProp = useStableCallback(onPointerLeaveProp);
 
     const releaseHoverClaim = useStableCallback(() => {
-        releaseHoverHotkeyClaim();
+        release();
         const hoveredTarget = hoveredCollectionTargetRef.current;
         if (
             hoveredTarget?.collectionId === collection.id &&
@@ -3750,7 +3751,7 @@ function CollectionsListItem({
                 collectionId: collection.id,
                 source,
             };
-            claimHoverHotkey();
+            claim();
             handlePointerEnterProp?.(event);
         }
     );
@@ -5490,15 +5491,14 @@ function CollectionsCreateFromSuggestionDialog() {
     }, [isOpen]);
 
     const handleSubmit = useStableCallback(() => {
-        const suggestion = pendingSuggestion;
-        if (!suggestion) {
+        if (!pendingSuggestion) {
             return;
         }
 
         runSubmission(async () => {
             const result = await createCollectionAndSync({
-                description: suggestion.description,
-                name: suggestion.name,
+                description: pendingSuggestion.description,
+                name: pendingSuggestion.name,
                 syncCreated,
             });
 
@@ -5600,12 +5600,11 @@ function CollectionsRenameDialog() {
     );
 
     const handleSubmit = useStableCallback(() => {
-        const target = pendingRename;
-        if (!target) {
+        if (!pendingRename) {
             return;
         }
 
-        const previousName = target.name;
+        const previousName = pendingRename.name;
         const nextName = normalizeWhitespace(nameDraft);
 
         if (nextName.length === 0) {
@@ -5618,10 +5617,10 @@ function CollectionsRenameDialog() {
             return;
         }
 
-        syncName(target.id, nextName);
+        syncName(pendingRename.id, nextName);
         runSubmission(async () => {
             const result = await renameCollectionSafely({
-                collectionId: target.id,
+                collectionId: pendingRename.id,
                 name: nextName,
             });
 
@@ -5632,7 +5631,7 @@ function CollectionsRenameDialog() {
                 return;
             }
 
-            syncName(target.id, previousName);
+            syncName(pendingRename.id, previousName);
             setErrorMessage(result.message);
         });
     });
@@ -5734,14 +5733,13 @@ function CollectionsDeleteDialog() {
     }, [isOpen]);
 
     const handleSubmit = useStableCallback(() => {
-        const target = pendingDelete;
-        if (!target) {
+        if (!pendingDelete) {
             return;
         }
 
         runSubmission(async () => {
             const result = await deleteCollectionSafely({
-                collectionId: target.id,
+                collectionId: pendingDelete.id,
             });
 
             if (result.status !== ACTION_STATUS.DELETED) {
