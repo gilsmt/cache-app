@@ -8,6 +8,7 @@ const HEAD_END_RE = /<\/head\s*>/iu;
 
 const PREVIEW_HEAD_MIN_CHARACTERS = 1024;
 const MAX_PREVIEW_HEAD_SAMPLE_BYTES = 16 * 1024;
+const COLON_BYTE = 0x3a;
 const OPEN_GRAPH_IMAGE_PATTERN = /og:image/iu;
 const OPEN_GRAPH_IMAGE_MARKER_OVERLAP = "og:image".length - 1;
 
@@ -57,6 +58,9 @@ export function extractPreviewMetadata(
         const headEnd = HEAD_END_RE.exec(html);
         if (headEnd) {
             const headEndIndex = headEnd.index + headEnd[0].length;
+            if (headEndIndex === html.length) {
+                return extractPreviewMetadataWithParser(html, base);
+            }
             const head = html.slice(0, headEndIndex);
             if (
                 OPEN_GRAPH_IMAGE_PATTERN.test(head) &&
@@ -79,66 +83,71 @@ export function extractPreviewMetadataFromBytes(
     body: PreviewMetadataBody,
     pageUrl: string
 ): PreviewMetadata {
+    if (body.byteLength <= MAX_PREVIEW_HEAD_SAMPLE_BYTES) {
+        // The entire page fits in the sample. Decode it once, even when
+        // the parser needs to fall back to body images.
+        const bytes =
+            body.chunks.length === 1
+                ? body.chunks[0]
+                : Buffer.concat(body.chunks, body.byteLength);
+        return extractPreviewMetadata(new TextDecoder().decode(bytes), pageUrl);
+    }
+
     const base = tryParseUrl(pageUrl);
     if (!base) {
         return extractPreviewMetadata("", pageUrl);
     }
 
-    let headDetermined = body.byteLength <= PREVIEW_HEAD_MIN_CHARACTERS;
-    if (!headDetermined) {
-        const decoder = new TextDecoder();
-        let sample = "";
-        let remaining = MAX_PREVIEW_HEAD_SAMPLE_BYTES;
-        let chunkIndex = 0;
-        let offset = 0;
-        for (const chunk of body.chunks) {
-            offset = Math.min(remaining, chunk.byteLength);
-            sample += decoder.decode(chunk.subarray(0, offset), {
-                stream: true,
-            });
-            remaining -= offset;
-            if (remaining === 0) {
-                break;
-            }
-            chunkIndex += 1;
-            offset = 0;
+    const decoder = new TextDecoder();
+    let sample = "";
+    let remaining = MAX_PREVIEW_HEAD_SAMPLE_BYTES;
+    let chunkIndex = 0;
+    let offset = 0;
+    for (const chunk of body.chunks) {
+        offset = Math.min(remaining, chunk.byteLength);
+        sample += decoder.decode(chunk.subarray(0, offset), {
+            stream: true,
+        });
+        remaining -= offset;
+        if (remaining === 0) {
+            break;
         }
-        const headEnd =
-            sample.length > PREVIEW_HEAD_MIN_CHARACTERS
-                ? HEAD_END_RE.exec(sample)
-                : null;
-        if (headEnd) {
-            headDetermined = true;
-            const headEndIndex = headEnd.index + headEnd[0].length;
-            const head = sample.slice(0, headEndIndex);
-            const sampledSuffix = sample.slice(headEndIndex);
-            if (
-                OPEN_GRAPH_IMAGE_PATTERN.test(head) &&
-                !OPEN_GRAPH_IMAGE_PATTERN.test(sampledSuffix) &&
-                !hasOpenGraphImageMarker(
-                    body.chunks,
-                    chunkIndex,
-                    offset,
-                    sampledSuffix
-                )
-            ) {
-                const metadata = extractPreviewMetadataWithParser(head, base);
-                if (metadata.images.length > 0) {
-                    return metadata;
-                }
-            }
-        }
+        chunkIndex += 1;
+        offset = 0;
     }
-
-    const textChunks = decodePreviewBody(body.chunks);
-    if (headDetermined) {
-        return extractPreviewMetadataWithParser(textChunks, base);
+    const headEnd =
+        sample.length > PREVIEW_HEAD_MIN_CHARACTERS
+            ? HEAD_END_RE.exec(sample)
+            : null;
+    if (headEnd) {
+        const headEndIndex = headEnd.index + headEnd[0].length;
+        const head = sample.slice(0, headEndIndex);
+        const sampledSuffix = sample.slice(headEndIndex);
+        if (
+            OPEN_GRAPH_IMAGE_PATTERN.test(head) &&
+            !OPEN_GRAPH_IMAGE_PATTERN.test(sampledSuffix) &&
+            !hasOpenGraphImageMarker(
+                body.chunks,
+                chunkIndex,
+                offset,
+                sampledSuffix
+            )
+        ) {
+            const metadata = extractPreviewMetadataWithParser(head, base);
+            if (metadata.images.length > 0) {
+                return metadata;
+            }
+        }
+        return extractPreviewMetadataWithParser(
+            decodePreviewBody(body.chunks),
+            base
+        );
     }
 
     // The sample had no complete head end. Preserve the existing extractor's
     // precedence even when that boundary is unusually late.
     let html = "";
-    for (const text of textChunks) {
+    for (const text of decodePreviewBody(body.chunks)) {
         html += text;
     }
     return extractPreviewMetadata(html, pageUrl);
@@ -167,11 +176,18 @@ function hasOpenGraphImageMarker(
             break;
         }
         const start = index === chunkIndex ? offset : 0;
-        const text = Buffer.from(
+        const bytes = Buffer.from(
             chunk.buffer,
             chunk.byteOffset + start,
             chunk.byteLength - start
-        ).toString("latin1");
+        );
+        // A colon-free chunk cannot contain the marker. Only its edges
+        // matter for matches across chunk boundaries.
+        const text =
+            bytes.length > 2 * overlap && !bytes.includes(COLON_BYTE)
+                ? bytes.toString("latin1", 0, overlap) +
+                  bytes.toString("latin1", bytes.length - overlap)
+                : bytes.toString("latin1");
         if (
             OPEN_GRAPH_IMAGE_PATTERN.test(tail + text.slice(0, overlap)) ||
             OPEN_GRAPH_IMAGE_PATTERN.test(text)
@@ -186,21 +202,11 @@ function hasOpenGraphImageMarker(
     return false;
 }
 
-function resolveUrl(
-    value: string,
-    base: URL,
-    options: { decodeEntities: boolean }
-): string | null {
-    const decoded =
-        options.decodeEntities && value.includes("&")
-            ? decodeHTMLAttribute(value)
-            : value;
-
-    if (!decoded.trim()) {
+function resolveUrl(value: string | undefined, base: URL): string | null {
+    if (!value?.trim()) {
         return null;
     }
-
-    return tryParseUrl(decoded, base)?.href ?? null;
+    return tryParseUrl(value, base)?.href ?? null;
 }
 
 function decodeMetadataValue(value: string | undefined): string | undefined {
@@ -302,8 +308,7 @@ function extractPreviewMetadataWithParser(
     // Either way the first image_src link in document order wins, matching
     // cheerio's `.attr("href")` on the first match.
     let imageSrcLinkUrl: string | null = null;
-    const imgUrls: string[] = [];
-    const seenImgSrc = new Set<string>();
+    const imgSources = new Set<string>();
 
     let propertyOgTitle: string | undefined;
     let nameOgTitle: string | undefined;
@@ -348,9 +353,7 @@ function extractPreviewMetadataWithParser(
             if (!content) {
                 return;
             }
-            const resolved = resolveUrl(content, base, {
-                decodeEntities: false,
-            });
+            const resolved = resolveUrl(content, base);
             if (resolved) {
                 const images = isPropertyImage
                     ? propertyOgImages
@@ -389,36 +392,29 @@ function extractPreviewMetadataWithParser(
     };
 
     const handleLinkTag = (attrs: Record<string, string>) => {
-        const rel =
-            typeof attrs.rel === "string" ? attrs.rel.toLowerCase() : "";
-        if (rel === "image_src" && imageSrcLinkUrl === null) {
-            imageSrcLinkUrl = attrs.href
-                ? (resolveUrl(attrs.href, base, { decodeEntities: true }) ?? "")
-                : "";
-        }
-        const resolvedUrl = attrs.href
-            ? resolveUrl(attrs.href, base, { decodeEntities: true })
-            : null;
-        if (resolvedUrl !== null) {
-            if (rel === "icon") {
-                faviconIconUrls.push(resolvedUrl);
-            } else if (rel === "shortcut icon") {
-                faviconShortcutIconUrls.push(resolvedUrl);
-            } else if (rel === "apple-touch-icon") {
-                faviconAppleTouchIconUrls.push(resolvedUrl);
-            }
-        }
-    };
-
-    const handleImgTag = (attrs: Record<string, string>) => {
-        const { src } = attrs;
-        if (!src || seenImgSrc.has(src)) {
+        const rel = attrs.rel?.toLowerCase();
+        if (rel === "image_src") {
+            imageSrcLinkUrl ??=
+                resolveUrl(decodeMetadataValue(attrs.href), base) ?? "";
             return;
         }
-        seenImgSrc.add(src);
-        const resolved = resolveUrl(src, base, { decodeEntities: true });
-        if (resolved) {
-            imgUrls.push(resolved);
+        let favicons: string[];
+        switch (rel) {
+            case "icon":
+                favicons = faviconIconUrls;
+                break;
+            case "shortcut icon":
+                favicons = faviconShortcutIconUrls;
+                break;
+            case "apple-touch-icon":
+                favicons = faviconAppleTouchIconUrls;
+                break;
+            default:
+                return;
+        }
+        const url = resolveUrl(decodeMetadataValue(attrs.href), base);
+        if (url) {
+            favicons.push(url);
         }
     };
 
@@ -453,8 +449,15 @@ function extractPreviewMetadataWithParser(
                     handleLinkTag(attrs);
                     return;
                 }
-                if (tag === "img") {
-                    handleImgTag(attrs);
+                // A later empty property tag can disqualify a name-only OG image,
+                // so only a resolved property image or image_src rules out img.
+                if (
+                    tag === "img" &&
+                    attrs.src &&
+                    !imageSrcLinkUrl &&
+                    propertyOgImages.length === 0
+                ) {
+                    imgSources.add(attrs.src);
                 }
             },
             ontext(text) {
@@ -478,10 +481,12 @@ function extractPreviewMetadataWithParser(
     }
     parser.end();
 
-    const titleText = decodeHTML(titleTextPieces.join(""));
     const title =
-        normalizeMetadataText(propertyOgTitle || nameOgTitle || titleText) ||
-        null;
+        normalizeMetadataText(
+            propertyOgTitle ||
+                nameOgTitle ||
+                decodeHTML(titleTextPieces.join(""))
+        ) || null;
 
     const description =
         normalizeMetadataText(
@@ -492,19 +497,11 @@ function extractPreviewMetadataWithParser(
     // win; the name variant only applies when no property tag exists at all;
     // and a meta-only outcome with zero usable images (e.g., empty content)
     // still falls through to the image_src/img candidates.
-    let images: string[];
-    let imagesFromOpenGraph = false;
-    if (propertyOgImages.length > 0) {
-        images = propertyOgImages;
-        imagesFromOpenGraph = true;
-    } else if (!hasPropertyOgImageTag && nameOgImages.length > 0) {
-        images = nameOgImages;
-        imagesFromOpenGraph = true;
-    } else if (imageSrcLinkUrl) {
-        images = [imageSrcLinkUrl];
-    } else {
-        images = imgUrls;
-    }
+    const ogImages = hasPropertyOgImageTag ? propertyOgImages : nameOgImages;
+    const imagesFromOpenGraph = ogImages.length > 0;
+    const images = imagesFromOpenGraph
+        ? ogImages
+        : resolveFallbackImages(imageSrcLinkUrl, imgSources, base);
 
     const videoUrls =
         videoByProperty.urls.length > 0
@@ -547,9 +544,7 @@ function extractPreviewMetadataWithParser(
         ...faviconAppleTouchIconUrls,
     ];
     if (faviconUrls.length === 0) {
-        const fallback = resolveUrl("/favicon.ico", base, {
-            decodeEntities: false,
-        });
+        const fallback = resolveUrl("/favicon.ico", base);
         if (fallback) {
             faviconUrls.push(fallback);
         }
@@ -574,4 +569,23 @@ function extractPreviewMetadataWithParser(
         title,
         videos,
     };
+}
+
+function resolveFallbackImages(
+    imageSrcLinkUrl: string | null,
+    imgSources: ReadonlySet<string>,
+    base: URL
+): string[] {
+    if (imageSrcLinkUrl) {
+        return [imageSrcLinkUrl];
+    }
+
+    const images: string[] = [];
+    for (const src of imgSources) {
+        const url = resolveUrl(decodeMetadataValue(src), base);
+        if (url) {
+            images.push(url);
+        }
+    }
+    return images;
 }

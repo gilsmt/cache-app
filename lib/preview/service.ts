@@ -1,7 +1,6 @@
 import "server-only";
 
 import { Parser } from "htmlparser2";
-import { unique } from "@/lib/common/array";
 import { MIME_TYPES, USER_AGENT } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { fetchPublicRedirect } from "@/lib/common/security/fetch";
@@ -67,53 +66,42 @@ export async function fetchLinkPreview(
         }
 
         const baseUrl = response.url || url;
-        const head = await readUntilHeadEnd(response);
-        if (head.complete) {
-            return {
-                url: baseUrl,
-                ...extractPreviewMetadata(head.text, baseUrl),
-            };
-        }
-
-        const headMetadata = extractPreviewMetadata(head.text, baseUrl);
-        if (headMetadata.images.length > 0) {
-            // The head already decided the preview image; stop downloading.
-            if (head.reader !== null) {
-                await discardReader(head.reader);
-            }
-            return { url: baseUrl, ...headMetadata };
-        }
-
-        const body = await readRemainingBody(head, HEAD_SCAN_MAX_BYTES);
-        return {
-            url: baseUrl,
-            ...extractPreviewMetadata(body.text, baseUrl),
-        };
+        const metadata = await readPreviewMetadata(response, baseUrl);
+        return { url: baseUrl, ...metadata };
     } catch {
         log.debug("Link preview fetch failed", { url });
         return null;
     }
 }
 
-export async function fetchLinkFavicons(
+export function fetchLinkFavicons(
     urls: readonly string[]
 ): Promise<Array<string | null>> {
-    const faviconsByUrl = new Map<string, string | null>();
-    await Promise.all(
-        unique(urls).map(async (url) => {
-            faviconsByUrl.set(url, await fetchLinkFavicon(url));
+    const requests = new Map<string, Promise<string | null>>();
+    return Promise.all(
+        urls.map((url) => {
+            const target = parseStandaloneUrl(url);
+            if (!target) {
+                return null;
+            }
+
+            // Fragments never reach the server. Keep paths and queries distinct.
+            target.hash = "";
+            const key = target.href;
+            const pending = requests.get(key);
+            if (pending) {
+                return pending;
+            }
+
+            const request = fetchLinkFavicon(key);
+            requests.set(key, request);
+            return request;
         })
     );
-    return urls.map((url) => faviconsByUrl.get(url) ?? null);
 }
 
 async function fetchLinkFavicon(url: string): Promise<string | null> {
-    const targetUrl = parseStandaloneUrl(url);
-    if (!targetUrl) {
-        return null;
-    }
-
-    const preview = await fetchLinkPreview(targetUrl.href, {
+    const preview = await fetchLinkPreview(url, {
         timeoutMs: LINK_FAVICON_FETCH_TIMEOUT_MS,
     });
     return (
@@ -130,133 +118,79 @@ function isHtmlPreviewContentType(contentType: string): boolean {
     return mime === MIME_TYPES.html || mime === MIME_TYPES.xhtml;
 }
 
-interface PreviewBodyRead {
-    bytesRead: number;
-    /** True when the stream hit EOF or the cap — no more content follows. */
-    complete: boolean;
-    decoder: TextDecoder | null;
-    reader: ReadableStreamDefaultReader<Uint8Array> | null;
-    text: string;
-}
-
-async function readUntilHeadEnd(response: Response): Promise<PreviewBodyRead> {
-    const reader = response.body?.getReader() ?? null;
-    if (reader === null) {
-        return {
-            bytesRead: 0,
-            complete: true,
-            decoder: null,
-            reader: null,
-            text: "",
-        };
+async function readPreviewMetadata(
+    response: Response,
+    baseUrl: string
+): Promise<PreviewMetadata> {
+    const reader = response.body?.getReader();
+    if (!reader) {
+        return extractPreviewMetadata("", baseUrl);
     }
 
-    const decoder = new TextDecoder();
-    let boundaryReached = false;
-    let text = "";
-    let bytesRead = 0;
+    let headEnded = false;
+    function stopAtHeadEnd() {
+        headEnded = true;
+        parser.pause();
+    }
 
     const parser = new Parser(
         {
             onclosetag(name) {
                 if (name === "head") {
-                    boundaryReached = true;
+                    stopAtHeadEnd();
                 }
             },
             onopentag(name) {
                 if (name === "body") {
-                    boundaryReached = true;
+                    stopAtHeadEnd();
                 }
             },
         },
-        {
-            decodeEntities: false,
-            lowerCaseAttributeNames: true,
-            lowerCaseTags: true,
-        }
+        { decodeEntities: false }
     );
 
+    const decoder = new TextDecoder();
+    let bytesRead = 0;
+    let html = "";
+    let metadata: PreviewMetadata | undefined;
     try {
-        while (!boundaryReached) {
-            if (bytesRead >= HEAD_SCAN_MAX_BYTES) {
-                break;
-            }
+        while (bytesRead < HEAD_SCAN_MAX_BYTES) {
             const { done, value } = await reader.read();
+            if (!done) {
+                bytesRead += value.byteLength;
+                if (bytesRead > HEAD_SCAN_MAX_BYTES) {
+                    break;
+                }
+            }
+
+            const chunk = decoder.decode(value, { stream: !done });
+            if (chunk) {
+                html += chunk;
+                metadata = undefined;
+            }
             if (done) {
-                text += decoder.decode();
                 break;
             }
-            bytesRead += value.byteLength;
-            if (bytesRead > HEAD_SCAN_MAX_BYTES) {
-                break;
+            if (headEnded) {
+                continue;
             }
-            const chunk = decoder.decode(value, { stream: true });
-            text += chunk;
+
+            // Pause only the boundary detector. Metadata still sees the entire
+            // chunk, including any body image delivered alongside </head>.
             parser.write(chunk);
+            if (headEnded) {
+                metadata = extractPreviewMetadata(html, baseUrl);
+                if (metadata.images.length > 0) {
+                    return metadata;
+                }
+            }
         }
 
-        if (boundaryReached) {
-            return {
-                bytesRead,
-                complete: false,
-                decoder,
-                reader,
-                text,
-            };
-        }
-
-        await discardReader(reader);
-        return {
-            bytesRead,
-            complete: true,
-            decoder: null,
-            reader: null,
-            text,
-        };
-    } catch (error) {
-        await discardReader(reader);
-        throw error;
-    }
-}
-
-async function readRemainingBody(
-    head: PreviewBodyRead,
-    maxBytes: number
-): Promise<PreviewBodyRead> {
-    const reader = head.reader;
-    const decoder = head.decoder;
-    if (reader === null || decoder === null) {
-        return head;
-    }
-
-    let text = head.text;
-    let bytesRead = head.bytesRead;
-    try {
-        while (true) {
-            if (bytesRead >= maxBytes) {
-                break;
-            }
-            const { done, value } = await reader.read();
-            if (done) {
-                text += decoder.decode();
-                break;
-            }
-            bytesRead += value.byteLength;
-            if (bytesRead > maxBytes) {
-                break;
-            }
-            text += decoder.decode(value, { stream: true });
-        }
+        // At EOF or the byte limit, reuse the head if no text followed it.
+        return metadata ?? extractPreviewMetadata(html, baseUrl);
     } finally {
         await discardReader(reader);
     }
-    return {
-        bytesRead,
-        complete: true,
-        decoder: null,
-        reader: null,
-        text,
-    };
 }
 
 async function discardReader(

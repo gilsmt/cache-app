@@ -61,20 +61,6 @@ type OembedFetch = (
     init?: Parameters<typeof fetch>[1]
 ) => Promise<Response>;
 
-interface OembedResult {
-    author: string | null;
-    authorUrl: string | null;
-    height: number | null;
-    html: string | null;
-    provider: string;
-    thumbnail: string | null;
-    thumbnailHeight: number | null;
-    thumbnailWidth: number | null;
-    title: string | null;
-    type: string;
-    width: number | null;
-}
-
 const OEMBED_PROVIDERS: OembedProvider[] = [
     {
         endpoint: (url) =>
@@ -167,8 +153,6 @@ const OembedProviderResponseSchema = z.object({
     width: z.coerce.number().nullish(),
 });
 
-type OembedProviderResponse = z.infer<typeof OembedProviderResponseSchema>;
-
 type OembedLookup =
     | { oembed: Oembed; status: "found" }
     | { status: "aborted" | "invalid" | "not-found" | "unsupported" };
@@ -180,7 +164,7 @@ export async function resolveOembed(
     if (!isSupportedOembedUrl(targetUrl)) {
         return { status: "unsupported" };
     }
-    const provider = detectProvider(targetUrl.href);
+    const provider = detectProvider(targetUrl);
     if (!provider) {
         return { status: "unsupported" };
     }
@@ -191,18 +175,14 @@ export async function resolveOembed(
         const oembed = isInstagramUrl(targetUrl)
             ? await fetchInstagramOembed(targetUrl.href, fetcher, log)
             : await fetchOembed(targetUrl.href, provider, fetcher);
-        if (!oembed?.html) {
+        if (!oembed) {
             if (requestSignal.aborted) {
                 return { status: "aborted" };
             }
             return { status: "not-found" };
         }
 
-        const parsed = OembedSchema.safeParse({
-            html: oembed.html,
-            provider: oembed.provider,
-            title: oembed.title,
-        });
+        const parsed = OembedSchema.safeParse(oembed);
         if (!parsed.success) {
             log.warn("Invalid oEmbed response", {
                 issues: parsed.error.issues,
@@ -255,7 +235,7 @@ async function fetchOembed(
     url: string,
     provider: OembedProvider,
     fetcher: OembedFetch
-): Promise<OembedResult | null> {
+): Promise<Oembed | null> {
     const endpoint = provider.endpoint(url);
     if (!endpoint) {
         return null;
@@ -275,11 +255,15 @@ async function fetchOembed(
         const parsed = OembedProviderResponseSchema.safeParse(
             await response.json()
         );
-        if (!parsed.success) {
+        if (!(parsed.success && parsed.data.html)) {
             return null;
         }
 
-        return mapOembedResult(parsed.data, provider.name);
+        return {
+            html: parsed.data.html,
+            provider: provider.name,
+            title: parsed.data.title ?? null,
+        };
     } catch {
         return null;
     } finally {
@@ -288,11 +272,10 @@ async function fetchOembed(
 }
 
 export function hasOembedSupport(url: string): boolean {
-    return detectProvider(url) !== null;
+    return detectProvider(tryParseUrl(url)) !== null;
 }
 
-function detectProvider(url: string): OembedProvider | null {
-    const parsed = tryParseUrl(url);
+function detectProvider(parsed: URL | null): OembedProvider | null {
     if (parsed?.protocol !== "http:" && parsed?.protocol !== "https:") {
         return null;
     }
@@ -317,25 +300,6 @@ function detectProvider(url: string): OembedProvider | null {
         }
     }
     return null;
-}
-
-function mapOembedResult(
-    data: OembedProviderResponse,
-    provider: string
-): OembedResult {
-    return {
-        author: data.author_name ?? null,
-        authorUrl: data.author_url ?? null,
-        height: data.height ?? null,
-        html: data.html ?? null,
-        provider,
-        thumbnail: data.thumbnail_url ?? null,
-        thumbnailHeight: data.thumbnail_height ?? null,
-        thumbnailWidth: data.thumbnail_width ?? null,
-        title: data.title ?? null,
-        type: data.type ?? "rich",
-        width: data.width ?? null,
-    };
 }
 
 async function fetchInstagramOembed(
@@ -396,10 +360,10 @@ function isSupportedOembedUrl(url: URL): boolean {
     }
     if (hostname === SPOTIFY_HOST) {
         const pathSegments = pathSegmentsFromUrl(url);
-        const resourceType = firstPathSegment(url);
+        const resourceType = pathSegments[0];
         return (
             pathSegments.length >= 2 &&
-            resourceType !== null &&
+            resourceType !== undefined &&
             ["album", "artist", "playlist", "track"].includes(resourceType)
         );
     }
@@ -408,10 +372,10 @@ function isSupportedOembedUrl(url: URL): boolean {
     }
     if (TIKTOK_HOSTS.has(hostname)) {
         const pathSegments = pathSegmentsFromUrl(url);
-        const accountSegment = firstPathSegment(url);
+        const accountSegment = pathSegments[0];
         return (
             pathSegments.length >= 3 &&
-            accountSegment !== null &&
+            accountSegment !== undefined &&
             accountSegment.startsWith("@") &&
             pathSegments[1] === "video"
         );
