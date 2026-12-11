@@ -1,3 +1,4 @@
+import type { FinishReason } from "ai";
 import { isRecord } from "@/lib/common/object";
 import { truncateText } from "@/lib/common/string";
 
@@ -27,6 +28,23 @@ export function normalizeGeneratedMarkdown(value: string | undefined): string {
     }
 
     return normalizeGeneratedMarkdownValue(value, 0).trim();
+}
+
+// Earlier steps may only narrate a planned tool call. If the final answer
+// is incomplete, report only operations or a view that actually succeeded.
+export function formatAgentMarkdown(
+    result: { finishReason: FinishReason; text: string },
+    operationSummaries: string[],
+    viewExplanation?: string
+): string {
+    if (result.finishReason === "stop") {
+        const answer = normalizeGeneratedMarkdown(result.text);
+        if (answer) {
+            return answer;
+        }
+    }
+
+    return operationSummaries.join("\n") || viewExplanation || "";
 }
 
 function normalizeGeneratedMarkdownValue(
