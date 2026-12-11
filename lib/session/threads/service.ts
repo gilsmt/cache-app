@@ -519,7 +519,12 @@ export async function createThreadForAutomationRun(args: {
         },
         select: { id: true },
         update: {},
-        where: { automationRunId: run.id },
+        where: {
+            userId_automationRunId: {
+                userId: args.userId,
+                automationRunId: run.id,
+            },
+        },
     });
 }
 

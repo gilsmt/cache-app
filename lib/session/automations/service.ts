@@ -592,41 +592,14 @@ export async function recoverStaleAutomationRuns(now = new Date()) {
 
     await cancelWorkflowRuns(collectWorkflowRunIds(staleRunningRuns));
 
-    const timedOutRunIds: string[] = [];
+    let timedOut = 0;
     for (const run of staleRunningRuns) {
-        const timedOut = await finishTimedOutAutomationRun({
-            now,
-            run,
-        });
-        if (timedOut) {
-            timedOutRunIds.push(run.id);
+        if (await finishTimedOutAutomationRun({ now, run })) {
+            timedOut += 1;
         }
     }
 
-    if (timedOutRunIds.length > 0) {
-        const timedOutAutomationIds = new Set<string>();
-        for (const run of staleRunningRuns) {
-            if (timedOutRunIds.includes(run.id)) {
-                timedOutAutomationIds.add(run.automationId);
-            }
-        }
-        await prisma.automation.updateMany({
-            data: {
-                lastFailureCode: "run_timeout",
-                lastRunAtUtc: now,
-            },
-            where: {
-                id: {
-                    in: [...timedOutAutomationIds],
-                },
-            },
-        });
-    }
-
-    return {
-        recovered: starting.count,
-        timedOut: timedOutRunIds.length,
-    };
+    return { recovered: starting.count, timedOut };
 }
 
 async function finishTimedOutAutomationRun(args: {
@@ -635,6 +608,7 @@ async function finishTimedOutAutomationRun(args: {
 }): Promise<boolean> {
     try {
         return await prisma.$transaction(async (tx) => {
+            await lockOwnedAutomation(tx, args.run);
             const timedOut = await tx.automationRun.updateMany({
                 data: {
                     errorCode: "run_timeout",
@@ -654,6 +628,13 @@ async function finishTimedOutAutomationRun(args: {
                 return false;
             }
 
+            await tx.automation.update({
+                data: {
+                    lastFailureCode: "run_timeout",
+                    lastRunAtUtc: args.now,
+                },
+                where: { id: args.run.automationId },
+            });
             await createThreadForAutomationRun({
                 runId: args.run.id,
                 tx,

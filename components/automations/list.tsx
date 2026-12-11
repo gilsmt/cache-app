@@ -857,8 +857,9 @@ function AutomationsListItemDeleteDialog({
                     </DialogTitle>
                     <DialogDescription>
                         <T>
-                            <Var>{automation.title}</Var> and its run history
-                            will be permanently deleted. This cannot be undone.
+                            Deleting <Var>{automation.title}</Var> permanently
+                            removes its schedule and run history. Existing chats
+                            keep their results and follow-up messages.
                         </T>
                     </DialogDescription>
                     <ErrorMessage>{error}</ErrorMessage>

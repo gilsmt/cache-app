@@ -8,7 +8,7 @@ import {
 } from "@/lib/common/constants";
 import { getErrorMessage } from "@/lib/common/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { tryParseUrl } from "@/lib/common/url";
+import { sha256Hex } from "@/lib/common/security/hash";
 import { prisma } from "@/prisma";
 import { Prisma } from "@/prisma/client/client";
 import { RssFeedError } from "./error";
@@ -20,16 +20,10 @@ const REFRESH_MIN_INTERVAL_MS = 15 * 60 * 1000;
 const IMPORT_TIMEOUT_MS = 30_000;
 const TRAILING_SLASH_RE = /\/+$/u;
 
-function normalizeFeedUrl(url: string): string {
-    const trimmed = url.trim();
-    const parsed = tryParseUrl(trimmed);
-    if (!parsed) {
-        return trimmed.toLowerCase().replace(TRAILING_SLASH_RE, "");
-    }
-    parsed.protocol = parsed.protocol.toLowerCase();
-    parsed.hostname = parsed.hostname.toLowerCase();
-    parsed.hash = "";
-    return parsed.href.replace(TRAILING_SLASH_RE, "");
+function getFeedUrlKey(feedUrl: string): string {
+    const url = new URL(feedUrl);
+    url.hash = "";
+    return sha256Hex(url.href.replace(TRAILING_SLASH_RE, ""));
 }
 
 export async function addRssFeed(args: {
@@ -37,13 +31,12 @@ export async function addRssFeed(args: {
     userId: string;
 }): Promise<string> {
     const feedUrl = args.feedUrl.trim();
-    const urlKey = normalizeFeedUrl(feedUrl);
 
     const feed = await prisma.rssFeed
         .create({
             data: {
                 feedUrl,
-                urlKey,
+                urlKey: getFeedUrlKey(feedUrl),
                 userId: args.userId,
             },
         })
@@ -60,7 +53,7 @@ export async function addRssFeed(args: {
             throw error;
         });
 
-    log.info("Feed added", { feedId: feed.id, url: feedUrl });
+    log.info("Feed added", { feedId: feed.id });
 
     try {
         await fetchAndImportFeed(feed, new Date(), args.userId);

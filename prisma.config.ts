@@ -7,6 +7,10 @@ if (existsSync(".env")) {
 
 export default defineConfig({
     datasource: { url: process.env.DIRECT_DATABASE_URL },
+    // @workflow/world-postgres manages these types outside Prisma.
+    enums: {
+        external: ["public.status", "public.step_status", "public.wait_status"],
+    },
     migrations: { path: "prisma/migrations" },
     schema: "prisma/schema.prisma",
 });
