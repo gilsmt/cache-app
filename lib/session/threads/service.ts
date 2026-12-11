@@ -138,8 +138,6 @@ export interface ThreadListSnapshot {
 export async function listThreads(args: {
     userId: string;
 }): Promise<ThreadListSnapshot> {
-    // Read the next deadline, live runs, and chats in that order. A run
-    // claimed or finished mid-read can then appear in its newer form.
     const nextScheduledRun = await prisma.automation.findFirst({
         orderBy: { nextRunAtUtc: "asc" },
         select: { nextRunAtUtc: true },
@@ -203,10 +201,10 @@ export async function listThreads(args: {
         }),
     ]);
 
-    const chats = [...active, ...archived].map(toThreadListItem);
-    const chatRunIds = new Set(chats.map((chat) => chat.automationRunId));
+    const threads = [...active, ...archived].map(toThreadListItem);
+    const threadRunIds = new Set(threads.map((chat) => chat.automationRunId));
     const pendingThreads: ThreadListItem[] = liveRuns
-        .filter((run) => !chatRunIds.has(run.id))
+        .filter((run) => !threadRunIds.has(run.id))
         .map((run) => ({
             automationRunId: run.id,
             id: `run:${run.id}`,
@@ -231,7 +229,7 @@ export async function listThreads(args: {
 
     return {
         nextScheduledRunAtUtc: nextScheduledRun?.nextRunAtUtc ?? null,
-        threads: [...chats, ...pendingThreads].sort(compareThreadRecords),
+        threads: [...threads, ...pendingThreads].sort(compareThreadRecords),
     };
 }
 

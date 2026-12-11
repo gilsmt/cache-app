@@ -593,7 +593,7 @@ function ThreadsListSearch() {
     );
 
     useHotkeys("mod+f", openSearch, {
-        description: "Search chats",
+        description: "Search threads",
         preventDefault: true,
     });
 

@@ -46,7 +46,7 @@ export async function haveLiveThreadRunsChanged(input: {
         return false;
     }
 
-    const actor = await requireActionAuth("Sign in again to view chats.");
+    const actor = await requireActionAuth("Sign in again to view threads.");
     if (isUnauthenticated(actor)) {
         return false;
     }
@@ -85,7 +85,7 @@ export async function setThreadArchived(input: {
         };
     }
 
-    const actor = await requireActionAuth("Sign in again to manage chats.");
+    const actor = await requireActionAuth("Sign in again to manage threads.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
@@ -137,7 +137,7 @@ export async function deleteThread(input: {
         };
     }
 
-    const actor = await requireActionAuth("Sign in again to manage chats.");
+    const actor = await requireActionAuth("Sign in again to manage threads.");
     if (isUnauthenticated(actor)) {
         return actor;
     }
