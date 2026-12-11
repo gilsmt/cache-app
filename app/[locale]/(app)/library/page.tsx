@@ -4,12 +4,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { buildPageMetadata } from "@/app/metadata";
+import { DimensionCacheProvider } from "@/components/artifacts/dimension-cache";
 import {
     Collections,
     CollectionsProvider,
 } from "@/components/collections/collections";
 import { Integrations } from "@/components/integrations/list";
-import { DimensionCacheProvider } from "@/components/session/dimension-cache";
 import { ItemsStateProvider } from "@/components/session/items";
 import { ItemsList } from "@/components/session/list";
 import { SidebarPanel } from "@/components/session/sidebar";

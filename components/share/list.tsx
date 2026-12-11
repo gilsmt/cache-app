@@ -3,8 +3,8 @@
 import { cn } from "cn";
 import { T } from "gt-next";
 import type * as React from "react";
-import { DimensionCacheProvider } from "@/components/session/dimension-cache";
-import { ItemNotePreview, ItemPreview } from "@/components/session/item";
+import { DimensionCacheProvider } from "@/components/artifacts/dimension-cache";
+import { ItemNotePreview, ItemPreview } from "@/components/artifacts/preview";
 import { MasonryItem, MasonryRoot } from "@/components/ui/masonry";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Ticker } from "@/components/ui/ticker";
