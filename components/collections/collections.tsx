@@ -4068,7 +4068,7 @@ function CollectionsListItemPriorityCombobox() {
 
 function CollectionsListItemControls({ children }: React.PropsWithChildren) {
     return (
-        <div className="absolute top-1/2 right-1 flex h-9 -translate-y-1/2 items-center justify-end gap-1 pointer-fine:right-0 pointer-fine:size-9 pointer-fine:justify-center pointer-fine:gap-0">
+        <div className="absolute top-1/2 right-1 flex h-9 -translate-y-1/2 items-center justify-end gap-1 pointer-fine:pointer-events-none pointer-fine:right-0 pointer-fine:max-w-[calc(100%-2.125rem)] pointer-fine:min-w-9 pointer-fine:gap-0 pointer-fine:pr-1.5">
             {children}
         </div>
     );
@@ -4083,7 +4083,7 @@ function CollectionsListItemMeta({
         <span
             {...props}
             className={cn(
-                "pointer-events-none shrink-0 text-xs text-nowrap text-(--text-muted-color) tabular-nums pointer-fine:group-focus-within:opacity-0 pointer-fine:group-hover:opacity-0 pointer-fine:focus-visible:opacity-0",
+                "pointer-events-none shrink-0 text-xs text-nowrap text-(--text-muted-color) tabular-nums pointer-fine:shrink pointer-fine:truncate pointer-fine:group-focus-within:opacity-0 pointer-fine:group-hover:opacity-0 pointer-fine:focus-visible:opacity-0",
                 className
             )}
         >
@@ -4127,7 +4127,7 @@ function CollectionsListItemMenu() {
                 render={
                     <Button
                         aria-label={`Collection actions for ${collection.name}`}
-                        className="data-popup-open:bg-muted relative size-6 shrink-0 text-(--accent-color) group-focus-within:opacity-100 group-focus:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-fine:absolute pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                        className="data-popup-open:bg-muted relative size-6 shrink-0 text-(--accent-color) group-focus-within:opacity-100 group-focus:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-fine:pointer-events-auto pointer-fine:absolute pointer-fine:right-1.5 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
                         size="icon-xs"
                         title={`Collection actions for ${collection.name}`}
                         variant="ghost"
