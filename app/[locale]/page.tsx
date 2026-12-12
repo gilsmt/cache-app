@@ -25,7 +25,7 @@ import {
 } from "@/components/auth/session";
 import { SignInButton } from "@/components/auth/sign-in";
 import { BrandLogo } from "@/components/ui/brand-logo";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import {
     Carousel,
     CarouselControls,
@@ -267,16 +267,11 @@ export default async function Home() {
                         <HomepageHero />
                     </div>
                     <div className="mx-auto -mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
-                        <Button
-                            nativeButton={false}
-                            render={
-                                <a
-                                    aria-label="GitHub Repository"
-                                    href="/github"
-                                    rel="noopener noreferrer"
-                                    target="_blank"
-                                />
-                            }
+                        <ButtonLink
+                            aria-label="GitHub Repository"
+                            href="/github"
+                            rel="noopener noreferrer"
+                            target="_blank"
                             variant="link"
                         >
                             <GithubIcon
@@ -285,7 +280,7 @@ export default async function Home() {
                                 focusable="false"
                             />
                             &nbsp;<T>Open-source. Truly yours</T>
-                        </Button>
+                        </ButtonLink>
                         <Separator
                             aria-hidden
                             className="hidden sm:block"
@@ -727,7 +722,7 @@ export default async function Home() {
                         </div>
                     </section>
                     <section className="flex w-full flex-col gap-8 md:gap-10">
-                        <div className="flex flex-col gap-3 py-5 md:gap-4">
+                        <div className="trim-break-selection flex flex-col gap-3 py-5 md:gap-4">
                             <T>
                                 <h2 className="text-foreground text-[28px] leading-[1.1] font-medium tracking-[-1.28px] lg:text-[32px]">
                                     Save with a click,
@@ -826,7 +821,7 @@ export default async function Home() {
                         <Carousel>
                             <div className="flex items-end justify-between gap-2">
                                 <h2
-                                    className="text-foreground text-[28px] leading-[1.1] font-medium tracking-[-1.28px] lg:text-[32px]"
+                                    className="trim-break-selection text-foreground text-[28px] leading-[1.1] font-medium tracking-[-1.28px] lg:text-[32px]"
                                     id="target-audience-carousel-heading"
                                 >
                                     <T context="target audience">
@@ -912,7 +907,7 @@ export default async function Home() {
                         </Carousel>
                     </section>
                     <section className="flex w-full flex-col gap-8 md:gap-10">
-                        <div className="flex max-w-prose items-center gap-5">
+                        <div className="trim-break-selection flex max-w-prose items-center gap-5">
                             <T>
                                 <p className="text-muted-foreground text-lg font-medium tracking-tighter">
                                     <span className="text-foreground font-normal">
@@ -931,7 +926,10 @@ export default async function Home() {
                                                 </span>
                                             }
                                         />
-                                        <PopoverPopup side="top">
+                                        <PopoverPopup
+                                            aria-label={gt("What is MCP?")}
+                                            side="top"
+                                        >
                                             <div className="max-w-xs text-sm">
                                                 MCP is a universal connector —
                                                 similar to a "USB port" for AI,
@@ -955,91 +953,66 @@ export default async function Home() {
                             <T>Ask about the Cache App on</T>
                         </p>
                         <div className="flex items-center gap-2">
-                            <Button
+                            <ButtonLink
                                 aria-label={gt(
                                     "Ask about the Cache App on ChatGPT"
                                 )}
-                                nativeButton={false}
-                                render={
-                                    <a
-                                        href={ASSISTANT_CHATGPT_URL}
-                                        rel="noopener noreferrer"
-                                        target="_blank"
-                                    />
-                                }
+                                href={ASSISTANT_CHATGPT_URL}
+                                rel="noopener noreferrer"
                                 size="icon-lg"
+                                target="_blank"
                                 variant="secondary"
                             >
                                 <OpenAIIcon className="size-4.5" />
-                            </Button>
-                            <Button
+                            </ButtonLink>
+                            <ButtonLink
                                 aria-label={gt(
                                     "Ask about the Cache App on Claude"
                                 )}
-                                nativeButton={false}
-                                render={
-                                    <a
-                                        href={ASSISTANT_CLAUDE_URL}
-                                        rel="noopener noreferrer"
-                                        target="_blank"
-                                    />
-                                }
+                                href={ASSISTANT_CLAUDE_URL}
+                                rel="noopener noreferrer"
                                 size="icon-lg"
+                                target="_blank"
                                 variant="secondary"
                             >
                                 <ClaudeIcon className="size-4.5" />
-                            </Button>
-                            <Button
+                            </ButtonLink>
+                            <ButtonLink
                                 aria-label={gt(
                                     "Ask about the Cache App on Perplexity"
                                 )}
-                                nativeButton={false}
-                                render={
-                                    <a
-                                        href={ASSISTANT_PERPLEXITY_URL}
-                                        rel="noopener noreferrer"
-                                        target="_blank"
-                                    />
-                                }
+                                href={ASSISTANT_PERPLEXITY_URL}
+                                rel="noopener noreferrer"
                                 size="icon-lg"
+                                target="_blank"
                                 variant="secondary"
                             >
                                 <PerplexityIcon className="size-4.5" />
-                            </Button>
-                            <Button
+                            </ButtonLink>
+                            <ButtonLink
                                 aria-label={gt(
                                     "Ask about the Cache App on Gemini"
                                 )}
-                                nativeButton={false}
-                                render={
-                                    <a
-                                        href={ASSISTANT_GEMINI_URL}
-                                        rel="noopener noreferrer"
-                                        target="_blank"
-                                    />
-                                }
+                                href={ASSISTANT_GEMINI_URL}
+                                rel="noopener noreferrer"
                                 size="icon-lg"
+                                target="_blank"
                                 variant="secondary"
                             >
                                 <GeminiIcon className="size-4.5" />
-                            </Button>
-                            <Button
+                            </ButtonLink>
+                            <ButtonLink
                                 aria-label={gt(
                                     "Ask about the Cache App on Grok"
                                 )}
-                                nativeButton={false}
-                                render={
-                                    <a
-                                        href={ASSISTANT_GROK_URL}
-                                        rel="noopener noreferrer"
-                                        target="_blank"
-                                    />
-                                }
+                                href={ASSISTANT_GROK_URL}
+                                rel="noopener noreferrer"
                                 size="icon-lg"
+                                target="_blank"
                                 variant="secondary"
                             >
                                 <GrokIcon className="size-4.5" />
-                            </Button>
+                            </ButtonLink>
                         </div>
                     </div>
                     <Footer />

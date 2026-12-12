@@ -266,6 +266,12 @@
     }
 }
 
+@media (forced-colors: none) {
+    .trim-break-selection br::selection {
+        background-color: transparent;
+    }
+}
+
 /* Box-shadow rings and color-only highlights disappear in forced colors. */
 @media (forced-colors: active) {
     :is(
@@ -362,12 +368,6 @@
     animation-duration: var(--duration, 5s);
     animation-timing-function: linear;
     animation-iteration-count: infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .animate-marquee {
-        animation: none !important;
-    }
 }
 
 @utility texture-screen {

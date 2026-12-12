@@ -39,6 +39,7 @@ import {
     Carousel,
     CarouselActiveSlide,
     CarouselAutoplayIndicator,
+    CarouselAutoplayToggle,
     CarouselPanel,
 } from "@/components/ui/carousel";
 import { ChevronDownFilledIcon, PriorityNoneIcon } from "@/components/ui/icons";
@@ -892,41 +893,53 @@ export function HomepageHero() {
 
     return (
         <Carousel autoPlayMs={AUTO_PLAY_MS}>
-            <CarouselActiveSlide>
-                {(index) => {
-                    const scene = index === null ? null : SCENES[index];
-                    return (
-                        // The badge reserves its row so the scene below does
-                        // not jump when the first slide reports its index.
-                        <div className="flex h-9 items-start">
-                            <AnimatePresence mode="popLayout">
-                                {scene ? (
-                                    <motion.span
-                                        animate={{ opacity: 1, scale: 1 }}
-                                        className="border-border/50 bg-muted text-foreground inline-flex h-9 w-fit max-w-full origin-top-left items-center gap-2 rounded-lg border px-3 text-xs whitespace-nowrap"
-                                        exit={{ opacity: 0, scale: 0.99 }}
-                                        initial={{ opacity: 0, scale: 1.01 }}
-                                        key={scene.id}
-                                    >
-                                        <Sparkles className="size-3.5" />
-                                        <span>{m(scene.label)}</span>
-                                        <span className="text-muted-foreground hidden sm:inline">
-                                            {m(scene.detail)}
-                                        </span>
-                                        <CarouselAutoplayIndicator
-                                            autoPlayMs={AUTO_PLAY_MS}
-                                        />
-                                    </motion.span>
-                                ) : null}
-                            </AnimatePresence>
-                        </div>
-                    );
-                }}
-            </CarouselActiveSlide>
+            <div className="flex min-w-0 items-center gap-2">
+                <CarouselAutoplayToggle />
+                <CarouselActiveSlide>
+                    {(index) => {
+                        const scene = index === null ? null : SCENES[index];
+                        return (
+                            // The badge reserves its row so the scene below does
+                            // not jump when the first slide reports its index.
+                            <div className="relative flex min-h-9 min-w-0 items-start">
+                                <AnimatePresence mode="popLayout">
+                                    {scene ? (
+                                        <motion.span
+                                            animate={{ opacity: 1, scale: 1 }}
+                                            className="border-border/50 bg-muted text-foreground inline-flex min-h-9 w-fit max-w-full min-w-0 origin-top-left items-center gap-2 rounded-lg border px-3 py-1.5 text-xs"
+                                            exit={{ opacity: 0, scale: 0.99 }}
+                                            initial={{
+                                                opacity: 0,
+                                                scale: 1.01,
+                                            }}
+                                            key={scene.id}
+                                        >
+                                            <Sparkles className="size-3.5" />
+                                            <span className="min-w-0 wrap-anywhere">
+                                                {m(scene.label)}
+                                            </span>
+                                            <span className="text-muted-foreground hidden min-w-0 wrap-anywhere sm:inline">
+                                                {m(scene.detail)}
+                                            </span>
+                                            <CarouselAutoplayIndicator
+                                                autoPlayMs={AUTO_PLAY_MS}
+                                            />
+                                        </motion.span>
+                                    ) : null}
+                                </AnimatePresence>
+                            </div>
+                        );
+                    }}
+                </CarouselActiveSlide>
+            </div>
             <CarouselActiveSlide>
                 {(index) => (
                     <div className="relative">
-                        <CarouselPanel aria-hidden slideClassName="w-full">
+                        <CarouselPanel
+                            aria-hidden
+                            slideClassName="w-full"
+                            tabIndex={-1}
+                        >
                             {SCENES.map((scene, sceneIndex) => (
                                 <LibraryScene
                                     isActive={index === sceneIndex}

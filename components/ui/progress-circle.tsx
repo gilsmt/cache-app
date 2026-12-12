@@ -20,6 +20,7 @@ export function ProgressCircle({
     transitionDurationMs = TRANSITION_DURATION_MS,
     "aria-label": ariaLabel,
     "aria-hidden": ariaHidden,
+    "aria-valuetext": ariaValueText,
     style,
     ...props
 }: ProgressCircleProps) {
@@ -27,18 +28,21 @@ export function ProgressCircle({
     const _value = clamp(value, 0, 100);
     const dashOffset = circumference * (1 - _value / 100);
     const isDecorative = ariaHidden === true || ariaHidden === "true";
-    const label = ariaLabel ?? "Progress";
+    const defaultProps = {
+        "aria-valuemax": isDecorative ? undefined : 100,
+        "aria-valuemin": isDecorative ? undefined : 0,
+        "aria-valuenow": isDecorative ? undefined : _value,
+        "aria-valuetext": isDecorative ? undefined : ariaValueText,
+        role: isDecorative ? undefined : "progressbar",
+    };
 
     return (
         <svg
             {...props}
-            aria-hidden={isDecorative || undefined}
-            aria-label={isDecorative ? undefined : label}
-            aria-valuemax={100}
-            aria-valuemin={0}
-            aria-valuenow={_value}
+            {...defaultProps}
+            aria-hidden={ariaHidden}
+            aria-label={isDecorative ? undefined : (ariaLabel ?? "Progress")}
             height="20"
-            role="progressbar"
             style={{ color: "currentcolor", ...style }}
             viewBox={`0 0 ${ICON_VIEWBOX} ${ICON_VIEWBOX}`}
             width="20"

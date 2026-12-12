@@ -1,5 +1,6 @@
 "use client";
 
+import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import type { BlossomCarouselHandle } from "@blossom-carousel/react";
 import {
     BlossomCarousel,
@@ -9,10 +10,11 @@ import {
 } from "@blossom-carousel/react";
 import { cn } from "cn";
 import { useGT } from "gt-next";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useReducedMotion } from "motion/react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { useInView, useReducedMotion } from "motion/react";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { useClientOnly } from "@/components/ui/client-only";
 import { Group } from "@/components/ui/group";
 import "@blossom-carousel/react/style.css";
 import { ProgressCircle } from "./progress-circle";
@@ -22,7 +24,11 @@ function runAfter(delayMs: number, callbackFn: () => void): () => void {
     return () => clearTimeout(timeoutId);
 }
 
-function scrollToSlide(carousel: HTMLElement | null, slideIndex: number): void {
+function scrollToSlide(
+    carousel: HTMLElement | null,
+    slideIndex: number,
+    behavior: ScrollBehavior
+): void {
     if (!carousel) {
         return;
     }
@@ -38,7 +44,7 @@ function scrollToSlide(carousel: HTMLElement | null, slideIndex: number): void {
     const slideRect = slide.getBoundingClientRect();
 
     carousel.scrollTo({
-        behavior: "smooth",
+        behavior,
         left: carousel.scrollLeft + slideRect.left - carouselRect.left,
     });
 }
@@ -46,6 +52,10 @@ function scrollToSlide(carousel: HTMLElement | null, slideIndex: number): void {
 interface CarouselContext {
     containerRef: React.RefObject<BlossomCarouselHandle | null>;
     id: string;
+    isAutoplayRequested: boolean;
+    isAutoplayRunning: boolean;
+    shouldReduceMotion: boolean;
+    toggleAutoplay: () => void;
 }
 
 const CarouselContext = React.createContext<CarouselContext | null>(null);
@@ -69,11 +79,67 @@ export function Carousel({ autoPlayMs, children }: CarouselProps) {
     const id = React.useId();
     const containerRef = React.useRef<BlossomCarouselHandle | null>(null);
 
-    const contextValue = { containerRef, id };
+    const rootRef = React.useRef<HTMLDivElement>(null);
+    const isInView = useInView(rootRef);
+    const shouldReduceMotion = useClientOnly(useReducedMotion()) === true;
+    const [autoplayOverride, setAutoplayOverride] = React.useState<
+        "playing" | "paused" | null
+    >(null);
+    const [isHovered, setIsHovered] = React.useState(false);
+    const [hasFocus, setHasFocus] = React.useState(false);
+    const isAutoplayRequested =
+        !!autoPlayMs &&
+        (autoplayOverride === "playing" ||
+            (autoplayOverride === null && !shouldReduceMotion));
+    // An explicit Play overrides the default focus/hover suspension.
+    const isAutoplayRunning =
+        isAutoplayRequested &&
+        isInView &&
+        (autoplayOverride === "playing" || !(isHovered || hasFocus));
+
+    function toggleAutoplay() {
+        setAutoplayOverride(isAutoplayRequested ? "paused" : "playing");
+    }
+
+    const handleBlur = useStableCallback(
+        (event: React.FocusEvent<HTMLDivElement>) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+                setHasFocus(false);
+            }
+        }
+    );
+    const handleFocus = useStableCallback(() => setHasFocus(true));
+    const handlePointerEnter = useStableCallback(
+        (event: React.PointerEvent<HTMLDivElement>) => {
+            if (event.pointerType === "mouse") {
+                setIsHovered(true);
+            }
+        }
+    );
+    const handlePointerLeave = useStableCallback(() => setIsHovered(false));
+
+    const contextValue = {
+        containerRef,
+        id,
+        isAutoplayRequested,
+        isAutoplayRunning,
+        shouldReduceMotion,
+        toggleAutoplay,
+    };
 
     return (
         <CarouselContext value={contextValue}>
-            {children}
+            {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions: The wrapper observes focus and pointer presence only to suspend autoplay. */}
+            <div
+                className="flex min-w-0 flex-col gap-4"
+                onBlur={handleBlur}
+                onFocus={handleFocus}
+                onPointerEnter={handlePointerEnter}
+                onPointerLeave={handlePointerLeave}
+                ref={rootRef}
+            >
+                {children}
+            </div>
             {autoPlayMs ? <CarouselAutoplay autoPlayMs={autoPlayMs} /> : null}
         </CarouselContext>
     );
@@ -205,13 +271,13 @@ interface CarouselAutoPlayProps {
 }
 
 function CarouselAutoplay({ autoPlayMs }: CarouselAutoPlayProps) {
-    const { containerRef, id } = useCarouselContext();
+    const { containerRef, id, isAutoplayRunning, shouldReduceMotion } =
+        useCarouselContext();
     const { activeIndex, count } = useBlossomNavigation(id);
-    const prefersReducedMotion = useReducedMotion();
     const nextSlideIndex =
-        prefersReducedMotion || activeIndex < 0 || count <= 1
-            ? null
-            : (activeIndex + 1) % count;
+        isAutoplayRunning && activeIndex >= 0 && count > 1
+            ? (activeIndex + 1) % count
+            : null;
 
     React.useEffect(() => {
         if (nextSlideIndex === null) {
@@ -220,17 +286,44 @@ function CarouselAutoplay({ autoPlayMs }: CarouselAutoPlayProps) {
         return runAfter(autoPlayMs, () => {
             scrollToSlide(
                 containerRef.current?.element ?? null,
-                nextSlideIndex
+                nextSlideIndex,
+                shouldReduceMotion ? "instant" : "smooth"
             );
         });
-    }, [autoPlayMs, containerRef, nextSlideIndex]);
+    }, [autoPlayMs, containerRef, nextSlideIndex, shouldReduceMotion]);
 
     return null;
+}
+
+export function CarouselAutoplayToggle() {
+    const gt = useGT();
+    const { isAutoplayRequested, toggleAutoplay } = useCarouselContext();
+
+    const label = isAutoplayRequested
+        ? gt("Pause slideshow")
+        : gt("Play slideshow");
+
+    const Icon = isAutoplayRequested ? Pause : Play;
+
+    return (
+        <Button
+            aria-label={label}
+            onClick={toggleAutoplay}
+            size="icon"
+            title={label}
+            type="button"
+            variant="secondary"
+        >
+            <Icon aria-hidden />
+        </Button>
+    );
 }
 
 export function CarouselAutoplayIndicator({
     autoPlayMs,
 }: CarouselAutoPlayProps) {
+    const { isAutoplayRunning } = useCarouselContext();
+
     const style: React.CSSProperties & { "--carousel-autoplay-ms": string } = {
         "--carousel-autoplay-ms": `${autoPlayMs}ms`,
     };
@@ -238,7 +331,12 @@ export function CarouselAutoplayIndicator({
     return (
         <ProgressCircle
             aria-hidden
-            className="ml-9 size-3.5 shrink-0 motion-reduce:hidden motion-safe:[&>circle:last-child]:animate-[carousel-progress_var(--carousel-autoplay-ms)_ease-out_both]"
+            className={cn(
+                "ml-9 size-3.5 shrink-0 motion-reduce:hidden",
+                isAutoplayRunning
+                    ? "motion-safe:[&>circle:last-child]:animate-[carousel-progress_var(--carousel-autoplay-ms)_ease-out_both]"
+                    : "invisible"
+            )}
             style={style}
             value={0}
         />
