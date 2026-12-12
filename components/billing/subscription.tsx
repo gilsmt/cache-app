@@ -284,7 +284,7 @@ export function SubscriptionStatus() {
                 if (subscription.status === "active") {
                     return (
                         <SubscriptionBadge className="bg-primary/10 text-primary">
-                            <GradientWaveText align="center" ariaLabel="Status">
+                            <GradientWaveText align="center">
                                 <T context="Active status label">
                                     <Var>{planLabel}</Var>{" "}
                                     <Var>
@@ -444,7 +444,7 @@ function SubscriptionBadge({
             className={cn("h-7! w-full", className)}
             variant={variant}
         >
-            {shouldHideIcon ? null : <CrownFilledIcon />}
+            {shouldHideIcon ? null : <CrownFilledIcon aria-hidden />}
             {children}
         </Badge>
     );

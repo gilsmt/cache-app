@@ -98,10 +98,10 @@ export function getAttachmentLabel(data: AttachmentData): string {
     return data.filename || (category === "image" ? "Image" : "Attachment");
 }
 
-function renderAttachmentImage(url: string, filename: string | undefined) {
+function renderAttachmentImage(url: string) {
     return (
         <img
-            alt={filename || "Image"}
+            alt=""
             className="size-full rounded object-cover"
             decoding="async"
             height={20}
@@ -123,7 +123,7 @@ function renderAttachmentPreviewContent(
     fallbackIcon: React.ReactNode | undefined
 ) {
     if (mediaCategory === "image" && data.type === "file" && data.url) {
-        return renderAttachmentImage(data.url, data.filename);
+        return renderAttachmentImage(data.url);
     }
 
     if (mediaCategory === "video" && data.type === "file" && data.url) {

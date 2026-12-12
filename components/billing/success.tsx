@@ -48,7 +48,7 @@ export function SuccessfulUpgradeDialog() {
             <DialogPopup>
                 <DialogHeader className="items-center gap-3 text-center">
                     <span className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-full">
-                        <CrownFilledIcon className="size-6" />
+                        <CrownFilledIcon aria-hidden className="size-6" />
                     </span>
                     <DialogTitle className="text-3xl font-normal">
                         <T context="Upgrade success dialog title prefix">

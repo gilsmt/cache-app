@@ -6,7 +6,7 @@ import { T, useGT } from "gt-next";
 import { AlertCircleIcon, ExternalLinkIcon, RotateCcwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useOembed } from "@/components/hooks/queries/use-oembed";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { isHttpUrl, parseDisplayUrl, parseValidUrl } from "@/lib/common/url";
@@ -131,20 +131,15 @@ export function Oembed({ title, url }: OembedProps) {
                         <RotateCcwIcon className="size-4" />
                         <T>Reload preview</T>
                     </Button>
-                    <Button
-                        nativeButton={false}
-                        render={
-                            <a
-                                href={url}
-                                rel="noopener noreferrer"
-                                target="_blank"
-                            />
-                        }
+                    <ButtonLink
+                        href={url}
+                        rel="noopener noreferrer"
                         size="sm"
+                        target="_blank"
                     >
-                        <ExternalLinkIcon className="size-4" />
+                        <ExternalLinkIcon aria-hidden className="size-4" />
                         <T>Open in new tab</T>
-                    </Button>
+                    </ButtonLink>
                 </div>
             ) : null}
         </div>
@@ -220,7 +215,7 @@ function OembedLoading() {
             className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-center"
             role="status"
         >
-            <Spinner className="text-muted-foreground size-5" />
+            <Spinner aria-hidden className="text-muted-foreground size-5" />
             <div className="space-y-1">
                 <p className="text-foreground text-sm font-medium">
                     <T>Loading preview…</T>

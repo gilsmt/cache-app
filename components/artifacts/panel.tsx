@@ -1014,7 +1014,7 @@ export function SidePanelContent() {
                 invoker.focus({ preventScroll: true });
             } else {
                 doc.querySelector<HTMLElement>(
-                    '[data-slot="side-trigger"]'
+                    "[data-side-panel-trigger]"
                 )?.focus({ preventScroll: true });
             }
         }
@@ -1059,6 +1059,7 @@ export function SidePanelContent() {
 }
 
 export function SidePanelTrigger() {
+    const gt = useGT();
     const { isOpen } = useSideStore();
     const triggerTitle = useSidePanelTriggerTitle(isOpen);
 
@@ -1068,11 +1069,13 @@ export function SidePanelTrigger() {
 
     return (
         <Button
+            aria-expanded={isOpen}
+            aria-label={isOpen ? gt("Close preview") : gt("Open preview")}
             className={cn(
                 "fixed top-2 right-0.5 z-50 opacity-80 hover:opacity-100 lg:right-2",
                 isOpen ? "cursor-e-resize" : "cursor-w-resize"
             )}
-            data-slot="side-trigger"
+            data-side-panel-trigger=""
             onClick={handleClick}
             size="icon-sm"
             title={triggerTitle}
@@ -1336,13 +1339,17 @@ function SidePanelTabsList({
     items,
     trailing,
 }: SidePanelTabsListProps) {
+    const gt = useGT();
+
     return (
         <div className="flex min-w-0 flex-1 items-center gap-1">
             <ScrollAreaRoot className="h-fit min-w-0 flex-1">
                 <Tabs.List
                     activateOnFocus
+                    aria-label={gt("Preview tabs")}
                     className="min-w-full"
                     render={<ScrollAreaViewport />}
+                    tabIndex={-1}
                 >
                     <ScrollArea.Content
                         className="flex items-center gap-1"
@@ -1593,7 +1600,7 @@ function EditorLoading() {
             className="flex min-h-96 flex-1 items-center justify-center"
             role="status"
         >
-            <Spinner className="text-muted-foreground size-5" />
+            <Spinner aria-hidden className="text-muted-foreground size-5" />
             <span className="sr-only">
                 <T>Loading note editor…</T>
             </span>

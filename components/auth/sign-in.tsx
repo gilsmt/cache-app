@@ -7,7 +7,7 @@ import { ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorMessage } from "@/components/ui/error-message";
 import { GoogleIcon } from "@/components/ui/icons";
 import { Kbd } from "@/components/ui/kbd";
@@ -37,16 +37,13 @@ export function SignInButton({ hasServerSession }: SignInButtonProps) {
     if (hasServerSession) {
         return (
             <div className="flex w-full flex-col items-stretch gap-2">
-                <Button
-                    nativeButton={false}
-                    render={
-                        <Link href="/library">
-                            Go to my library
-                            <ChevronRight className="size-4" />
-                        </Link>
-                    }
-                    size="xl"
-                />
+                <Link
+                    className={buttonVariants({ size: "xl" })}
+                    href="/library"
+                >
+                    Go to my library
+                    <ChevronRight aria-hidden className="size-4" />
+                </Link>
                 <span className="text-muted-foreground mx-auto hidden text-center text-xs md:block">
                     Press <Kbd>P</Kbd>
                 </span>

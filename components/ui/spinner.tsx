@@ -6,7 +6,10 @@ export function Spinner({
     className,
     ...props
 }: React.ComponentProps<typeof Loader2Icon>) {
-    if (props["aria-hidden"]) {
+    const isDecorative =
+        props["aria-hidden"] === true || props["aria-hidden"] === "true";
+
+    if (isDecorative) {
         const {
             "aria-hidden": ariaHidden,
             "aria-label": _ariaLabel,

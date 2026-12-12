@@ -23,7 +23,7 @@ import {
     RssManageDialog,
 } from "@/components/integrations/rss";
 import { Avatar, AvatarFallback, AvatarGroup } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
     Collapsible,
     CollapsiblePanel,
@@ -751,23 +751,24 @@ function IntegrationsListDisclaimer() {
                         <T>Dismiss</T>
                     </Button>{" "}
                     <T>or</T>{" "}
-                    <Button
-                        className="h-fit! px-0 leading-tight sm:text-[11px]"
-                        nativeButton={false}
-                        render={
-                            <Link
-                                href="/legal/privacy-policy"
-                                prefetch={false}
-                                rel="noopener noreferrer"
-                                target="_blank"
-                            />
-                        }
-                        size="xs"
-                        variant="link"
+                    <Link
+                        className={buttonVariants({
+                            className:
+                                "h-fit! px-0 leading-tight sm:text-[11px]",
+                            size: "xs",
+                            variant: "link",
+                        })}
+                        href="/legal/privacy-policy"
+                        prefetch={false}
+                        rel="noopener noreferrer"
+                        target="_blank"
                     >
                         <T>Cache Privacy</T>
-                        <ArrowUpRight className="text-muted-foreground inline-block size-3 shrink-0" />
-                    </Button>
+                        <ArrowUpRight
+                            aria-hidden
+                            className="text-muted-foreground inline-block size-3 shrink-0"
+                        />
+                    </Link>
                 </p>
             </CollapsiblePanel>
         </Collapsible>

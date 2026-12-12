@@ -45,7 +45,7 @@ function buildGradientColorStops(
 
 interface GradientWaveTextProps {
     align?: Align;
-    ariaLabel: string;
+    ariaLabel?: string;
     bandCount?: number;
     bandGap?: number;
     bottomOffset?: number;
@@ -103,12 +103,11 @@ export function GradientWaveText({
 
     return (
         <div
-            aria-label={ariaLabel}
+            {...(ariaLabel ? { "aria-label": ariaLabel, role: "img" } : {})}
             className={cn(
                 "flex size-full items-center overflow-clip",
                 className
             )}
-            role="img"
             style={{ justifyContent: JUSTIFY_CONTENT_BY_ALIGN[align] }}
         >
             <span
