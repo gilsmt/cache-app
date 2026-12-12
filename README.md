@@ -42,9 +42,14 @@ The Cache App is still evolving, and its features and workflows will continue to
 
 ### Self-hosted:
 
+<details>
+<summary>Self-hosting setup</summary>
+
 You can self-host the Cache App for total control over your data and design. Cache has zero telemetry by default.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fgilsmt%2Fcache-app&env=DATABASE_URL,DIRECT_DATABASE_URL,BETTER_AUTH_SECRET,OPENAI_COMPATIBLE_BASE_URL,OPENAI_COMPATIBLE_API_KEY)
+The Vercel button is for installations without Stripe. Enter `true` for `SELF_HOSTED` only if **every signed-in user should have full access**. For subscription billing, import the project manually and configure Stripe instead. Set up [Google sign-in](#google-sign-in) before deploying.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fgilsmt%2Fcache-app&env=DATABASE_URL,DIRECT_DATABASE_URL,BETTER_AUTH_SECRET,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,SELF_HOSTED,OPENAI_COMPATIBLE_BASE_URL,OPENAI_COMPATIBLE_API_KEY)
 
 ### Prerequisites
 
@@ -53,6 +58,14 @@ You can self-host the Cache App for total control over your data and design. Cac
 - PostgreSQL 12+ (local or remote)
 - An [AI provider configuration](#ai-provider)
 - [Docker](https://www.docker.com/) (optional)
+
+### Google sign-in
+
+Set `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server’s runtime environment. The build does not require these credentials. Register `<app-origin>/api/auth/callback/google` as an authorized redirect URI in Google Cloud. Set `BETTER_AUTH_URL` to your public origin if it differs from the Vercel deployment URL. For local development, use `http://localhost:3000`.
+
+### AI provider
+
+For the default model, set `OPENAI_COMPATIBLE_BASE_URL` and `OPENAI_COMPATIBLE_API_KEY` as shown in [the environment example](.env.example).
 
 To use an [AI Gateway Virtual Model](https://vercel.com/docs/ai-gateway/models-and-providers/virtual-models), set `CACHE_AI_MODEL=vmc/<slug>` alongside `AI_GATEWAY_API_KEY`. Cache uses it for text generation and automation workflows. Once configured, you can change the model behind the slug in Vercel without changing Cache's configuration or redeploying the app.
 
@@ -65,7 +78,8 @@ cd cache-app
 
 # Set up the environment
 cp .env.example .env
-# Set DATABASE_URL, DIRECT_DATABASE_URL, and the API keys in .env
+# Set DATABASE_URL, DIRECT_DATABASE_URL, Google sign-in and AI variables.
+# For local development without Stripe, set SELF_HOSTED=true.
 
 # Install dependencies
 bun install
@@ -82,6 +96,8 @@ Open [http://localhost:3000](http://localhost:3000).
 ### Environment Variables
 
 See the [environment variables reference](.env.example) for the full list.
+
+</details>
 
 ## Tech Stack
 

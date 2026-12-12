@@ -3,7 +3,7 @@ import "server-only";
 import { isAPIError } from "better-auth/api";
 import type { AccountErrorCode } from "@/lib/accounts/error";
 import { AccountError } from "@/lib/accounts/error";
-import { auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 
 const ACCOUNT_ERROR_CODE_BY_HTTP_STATUS: Record<number, AccountErrorCode> = {
     401: "unauthenticated",
@@ -14,7 +14,7 @@ export async function deleteUserAccount(
     requestHeaders: Headers
 ): Promise<void> {
     try {
-        await auth.api.deleteUser({ body: {}, headers: requestHeaders });
+        await getAuth().api.deleteUser({ body: {}, headers: requestHeaders });
     } catch (error) {
         if (!isAPIError(error)) {
             throw error;

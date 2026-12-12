@@ -30,7 +30,12 @@ const SubscriptionRedirectResultSchema = z.object({
     error: z.object({ message: z.string() }).nullish(),
 });
 
-const SelfHostContext = React.createContext(false);
+const SelfHostContext = React.createContext<Promise<boolean> | null>(null);
+
+function useSelfHostedMode() {
+    const mode = React.use(SelfHostContext);
+    return mode ? React.use(mode) : false;
+}
 
 function useSubscriptionRedirectAction(
     request: () => Promise<{ data: unknown; error: unknown }>,
@@ -77,13 +82,13 @@ function useSubscriptionRedirectAction(
 }
 
 export function useSubscriptionAccess() {
-    const isSelfHosted = React.use(SelfHostContext);
     const {
         data: session,
         error: sessionError,
         isPending,
         refetch: refreshSession,
     } = useSession();
+    const isSelfHosted = useSelfHostedMode();
 
     const sessionUserId = session?.user?.id;
 
@@ -208,14 +213,14 @@ function getSuccessfulUpgradeReturnUrl() {
 
 interface SelfHostProviderProps {
     children: React.ReactNode;
-    isSelfHosted: boolean;
+    selfHostedMode: Promise<boolean>;
 }
 
 export function SelfHostProvider({
     children,
-    isSelfHosted,
+    selfHostedMode,
 }: SelfHostProviderProps) {
-    return <SelfHostContext value={isSelfHosted}>{children}</SelfHostContext>;
+    return <SelfHostContext value={selfHostedMode}>{children}</SelfHostContext>;
 }
 
 interface CloudHostOnlyProps {
@@ -223,7 +228,7 @@ interface CloudHostOnlyProps {
 }
 
 export function CloudHostOnly({ children }: CloudHostOnlyProps) {
-    if (React.use(SelfHostContext)) {
+    if (useSelfHostedMode()) {
         return null;
     }
 

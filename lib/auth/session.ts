@@ -4,25 +4,25 @@ import { getSessionCookie } from "better-auth/cookies";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { SessionError } from "@/lib/auth/error";
-import { auth } from "@/lib/auth/server";
+import type { Auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 import { ACTION_STATUS } from "@/lib/common/constants";
 import { getErrorMessage } from "@/lib/common/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
 
 const log = createLogger("auth:session");
 
-export type Session = typeof auth.$Infer.Session;
+export type Session = Auth["$Infer"]["Session"];
 
 /** Checks only cookie presence. Verify the session before granting access. */
 export function hasSessionCookie(requestHeaders: Headers): boolean {
     return getSessionCookie(requestHeaders) !== null;
 }
 
-export const getServerSession = cache(async () =>
-    auth.api.getSession({
-        headers: await headers(),
-    })
-);
+export const getServerSession = cache(async () => {
+    const requestHeaders = await headers();
+    return getAuth().api.getSession({ headers: requestHeaders });
+});
 
 export const getSessionUserId = cache(async (): Promise<string | null> => {
     const session = await getServerSession();

@@ -6,14 +6,14 @@ import {
 } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { clientEnv } from "@/env/client";
-import type { auth } from "@/lib/auth/server";
+import type { Auth } from "@/lib/auth/server";
 
 export const GOOGLE_ONE_TAP_CLIENT_ID =
     clientEnv.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
 
 export const authClient = createAuthClient({
     plugins: [
-        inferAdditionalFields<typeof auth>(),
+        inferAdditionalFields<Auth>(),
         multiSessionClient(),
         stripeClient({ subscription: true }),
         // The plugin also clears FedCM credential state on sign-out.

@@ -10,12 +10,10 @@ function requireGoogleEnv(
     return value;
 }
 
-export const GOOGLE_CLIENT_ID = requireGoogleEnv("GOOGLE_CLIENT_ID");
-
-export const GOOGLE_CLIENT_SECRET = requireGoogleEnv("GOOGLE_CLIENT_SECRET");
-
-export const GOOGLE_SOCIAL_PROVIDER = {
-    clientId: GOOGLE_CLIENT_ID,
-    clientSecret: GOOGLE_CLIENT_SECRET,
-    prompt: "select_account" as const,
-};
+export function getGoogleSocialProvider() {
+    return {
+        clientId: requireGoogleEnv("GOOGLE_CLIENT_ID"),
+        clientSecret: requireGoogleEnv("GOOGLE_CLIENT_SECRET"),
+        prompt: "select_account" as const,
+    };
+}

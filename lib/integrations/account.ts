@@ -1,7 +1,7 @@
 import "server-only";
 
 import { headers } from "next/headers";
-import { auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { prisma } from "@/prisma";
 import {
@@ -49,7 +49,7 @@ export function hasLinkedProviderAccount(args: {
 async function tryGetAccessToken(
     localAccountId: string
 ): Promise<string | null> {
-    const tokenResponse = await auth.api.getAccessToken({
+    const tokenResponse = await getAuth().api.getAccessToken({
         body: {
             accountId: localAccountId,
         },

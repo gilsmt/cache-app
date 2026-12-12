@@ -6,7 +6,7 @@ import { serverEnv } from "@/env/server";
 import { APP_NAME } from "@/lib/common/constants";
 import { listIntegrationAccountProviderIds } from "@/lib/integrations/registry";
 import { prisma } from "@/prisma";
-import { GOOGLE_CLIENT_ID, GOOGLE_SOCIAL_PROVIDER } from "./plugins/google";
+import { getGoogleSocialProvider } from "./plugins/google";
 import { googlePhotosPlugin } from "./plugins/google-photos";
 import { i18nPlugin } from "./plugins/i18n";
 import {
@@ -34,56 +34,69 @@ for (const providerId of listIntegrationAccountProviderIds()) {
     }
 }
 
-const stripeAuthPlugin = stripePlugin();
+export type Auth = ReturnType<typeof createAuth>;
 
-export const auth = betterAuth({
-    account: {
-        updateAccountOnSignIn: false,
-        accountLinking: {
-            allowDifferentEmails: true,
-            disableImplicitLinking: true,
-            enabled: true,
-            trustedProviders,
+let auth: Auth | undefined;
+
+// Next.js loads route modules during build, but credentials belong to runtime.
+export function getAuth(): Auth {
+    auth ??= createAuth();
+    return auth;
+}
+
+function createAuth() {
+    const google = getGoogleSocialProvider();
+    const stripeAuthPlugin = stripePlugin();
+
+    return betterAuth({
+        account: {
+            updateAccountOnSignIn: false,
+            accountLinking: {
+                allowDifferentEmails: true,
+                disableImplicitLinking: true,
+                enabled: true,
+                trustedProviders,
+            },
         },
-    },
-    appName: APP_NAME,
-    baseURL: BASE_AUTH_URL,
-    database: prismaAdapter(prisma, {
-        provider: "postgresql",
-        transaction: true,
-    }),
-    plugins: [
-        i18nPlugin(),
-        multiSession(),
-        oneTap({ clientId: GOOGLE_CLIENT_ID }),
-        genericOAuth({ config: integrationsOAuthConfig }),
-        googlePhotosPlugin(),
-        ...(stripeAuthPlugin
-            ? [stripeAuthPlugin, stripeAccountDeletionPlugin]
-            : []),
-        nextCookies(),
-    ],
-    secret: serverEnv.BETTER_AUTH_SECRET,
-    session: {
-        cookieCache: { enabled: true, maxAge: 5 * 60 },
-        expiresIn: 60 * 60 * 24 * 30,
-        freshAge: 60 * 60,
-        updateAge: 60 * 60 * 24,
-    },
-    socialProviders: {
-        google: GOOGLE_SOCIAL_PROVIDER,
-    },
-    trustedOrigins,
-    user: {
-        deleteUser: { enabled: true },
-        validateUserInfo: ({ source }) => {
-            if (
-                source.method === "oauth" &&
-                source.action === "sign-in" &&
-                source.oauth?.providerId !== "google"
-            ) {
-                return { error: "integration_sign_in_disabled" };
-            }
+        appName: APP_NAME,
+        baseURL: BASE_AUTH_URL,
+        database: prismaAdapter(prisma, {
+            provider: "postgresql",
+            transaction: true,
+        }),
+        plugins: [
+            i18nPlugin(),
+            multiSession(),
+            oneTap({ clientId: google.clientId }),
+            genericOAuth({ config: integrationsOAuthConfig }),
+            googlePhotosPlugin(),
+            ...(stripeAuthPlugin
+                ? [stripeAuthPlugin, stripeAccountDeletionPlugin]
+                : []),
+            nextCookies(),
+        ],
+        secret: serverEnv.BETTER_AUTH_SECRET,
+        session: {
+            cookieCache: { enabled: true, maxAge: 5 * 60 },
+            expiresIn: 60 * 60 * 24 * 30,
+            freshAge: 60 * 60,
+            updateAge: 60 * 60 * 24,
         },
-    },
-});
+        socialProviders: {
+            google,
+        },
+        trustedOrigins,
+        user: {
+            deleteUser: { enabled: true },
+            validateUserInfo: ({ source }) => {
+                if (
+                    source.method === "oauth" &&
+                    source.action === "sign-in" &&
+                    source.oauth?.providerId !== "google"
+                ) {
+                    return { error: "integration_sign_in_disabled" };
+                }
+            },
+        },
+    });
+}
