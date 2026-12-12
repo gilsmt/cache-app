@@ -33,7 +33,7 @@ import type { DeviceSession } from "@/components/hooks/queries/use-device-sessio
 import type { AccountMenuError } from "@/components/hooks/use-account-switcher";
 import { useAccountSwitcher } from "@/components/hooks/use-account-switcher";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorMessage } from "@/components/ui/error-message";
 import { AltKbd, CmdKbd, Kbd } from "@/components/ui/kbd";
 import {
@@ -187,17 +187,14 @@ export function AccountMenuContent() {
                     </UnsubscribedOnly>
                 </CloudHostOnly>
                 {isDesktopApp ? null : <AccountMenuDesktopDownloadSubMenu />}
-                <SignOutDialogTrigger
-                    nativeButton={false}
-                    render={
-                        <MenuItem
-                            className="justify-between"
-                            closeOnClick={false}
-                        />
-                    }
+                <MenuItem
+                    className="justify-between"
+                    closeOnClick={false}
+                    nativeButton
+                    render={<SignOutDialogTrigger />}
                 >
                     <T context="User Sign out of the app">Sign out</T>
-                </SignOutDialogTrigger>
+                </MenuItem>
             </MenuGroup>
         </>
     );
@@ -243,21 +240,15 @@ interface AccountFooterLinkProps {
 
 function AccountFooterLink({ children, href }: AccountFooterLinkProps) {
     return (
-        <Button
-            nativeButton={false}
-            render={
-                <Link
-                    href={href}
-                    prefetch={false}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                />
-            }
-            size="xs"
-            variant="ghost"
+        <Link
+            className={buttonVariants({ size: "xs", variant: "ghost" })}
+            href={href}
+            prefetch={false}
+            rel="noopener noreferrer"
+            target="_blank"
         >
             {children}
-        </Button>
+        </Link>
     );
 }
 
@@ -305,12 +296,8 @@ interface AccountIdentityProps {
 
 function AccountAvatar({ user }: AccountIdentityProps) {
     return (
-        <Avatar className="size-5.5 rounded-md">
-            <AvatarImage
-                alt={user.name ?? user.email}
-                loading="lazy"
-                src={user.image ?? undefined}
-            />
+        <Avatar aria-hidden className="size-5.5 rounded-md">
+            <AvatarImage alt="" src={user.image ?? undefined} />
             <AvatarFallback className="rounded-md text-xs">
                 {getInitials(user.name, user.email)}
             </AvatarFallback>
@@ -610,6 +597,7 @@ function AccountActionsSubMenu(
     return (
         <MenuSub>
             <MenuSubTrigger
+                aria-label={gt("Account actions")}
                 {...props}
                 nativeButton
                 render={<Button size="xs" variant="ghost" />}
@@ -623,20 +611,17 @@ function AccountActionsSubMenu(
                     <AccountActionsLinkItem href={`mailto:${SUPPORT_ADDRESS}`}>
                         <T>Contact us…</T>
                     </AccountActionsLinkItem>
-                    <ShortcutsDialogTrigger
-                        nativeButton={false}
-                        render={
-                            <MenuItem
-                                className="justify-between"
-                                closeOnClick={false}
-                            >
-                                <T>Keyboard shortcuts</T>
-                                <Kbd className="ml-auto inline-flex items-center gap-1 bg-transparent px-0">
-                                    <CmdKbd />/
-                                </Kbd>
-                            </MenuItem>
-                        }
-                    />
+                    <MenuItem
+                        className="justify-between"
+                        closeOnClick={false}
+                        nativeButton
+                        render={<ShortcutsDialogTrigger />}
+                    >
+                        <T>Keyboard shortcuts</T>
+                        <Kbd className="ml-auto inline-flex items-center gap-1 bg-transparent px-0">
+                            <CmdKbd />/
+                        </Kbd>
+                    </MenuItem>
                     <AccountActionsLinkItem href={CHANGELOG_URL}>
                         <T>Changelog</T>
                     </AccountActionsLinkItem>
@@ -647,30 +632,22 @@ function AccountActionsSubMenu(
                         <T>GitHub repository</T>
                     </AccountActionsLinkItem>
                     <MenuSeparator />
-                    <AccountExportDialogTrigger
-                        nativeButton={false}
-                        render={
-                            <MenuItem
-                                className="justify-between"
-                                closeOnClick={false}
-                                nativeButton={false}
-                            />
-                        }
+                    <MenuItem
+                        className="justify-between"
+                        closeOnClick={false}
+                        nativeButton
+                        render={<AccountExportDialogTrigger />}
                     >
                         <T>Export account data</T>
-                    </AccountExportDialogTrigger>
-                    <AccountDeleteDialogTrigger
-                        nativeButton={false}
-                        render={
-                            <MenuItem
-                                closeOnClick={false}
-                                nativeButton={false}
-                                variant="destructive"
-                            />
-                        }
+                    </MenuItem>
+                    <MenuItem
+                        closeOnClick={false}
+                        nativeButton
+                        render={<AccountDeleteDialogTrigger />}
+                        variant="destructive"
                     >
                         <T context="Delete account menu item">Delete account</T>
-                    </AccountDeleteDialogTrigger>
+                    </MenuItem>
                 </MenuGroup>
             </MenuSubPopup>
         </MenuSub>

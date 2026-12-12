@@ -1,6 +1,12 @@
 import { cn } from "cn";
 import { msg, T } from "gt-next";
-import { Clock, Compass, Ellipsis, History, MessageSquare } from "lucide-react";
+import {
+    Clock,
+    Compass,
+    History,
+    LayoutFreeform,
+    MessageSquare,
+} from "lucide-react";
 import type * as React from "react";
 import { Suspense } from "react";
 import {
@@ -26,10 +32,35 @@ import {
     SidebarMenuLinkItem,
     SidebarMenuPopup,
     SidebarMenuTrigger,
+    SidebarNavigationHotkey,
     SidebarNavigationItem,
     SidebarRail,
     SidebarTrigger,
 } from "@/components/ui/sidebar";
+
+const LIBRARY_NAVIGATION = {
+    href: "/library",
+    label: msg("Library"),
+    shortcutKeys: "mod+alt+h",
+};
+
+const AUTOMATIONS_NAVIGATION = {
+    href: "/automations",
+    label: msg("Automations"),
+    shortcutKeys: "mod+alt+a",
+};
+
+const COMMENTS_NAVIGATION = {
+    href: "/comments",
+    label: msg("Comments"),
+    shortcutKeys: "mod+alt+c",
+};
+
+const DELETED_NAVIGATION = {
+    href: "/deleted",
+    label: msg("Recently deleted"),
+    shortcutKeys: "mod+alt+r",
+};
 
 export function SidebarPanel({
     children,
@@ -57,21 +88,21 @@ export function SidebarPanel({
                     <OfflineBadge />
                     <SidebarTrigger />
                 </div>
+                <SidebarNavigationHotkey {...LIBRARY_NAVIGATION} />
+                <SidebarNavigationHotkey {...AUTOMATIONS_NAVIGATION} />
+                <SidebarNavigationHotkey {...COMMENTS_NAVIGATION} />
+                <SidebarNavigationHotkey {...DELETED_NAVIGATION} />
                 <nav aria-label="Main navigation">
                     <SidebarGroup>
                         <SidebarNavigationItem
-                            href="/library"
+                            {...LIBRARY_NAVIGATION}
                             icon={<Compass />}
-                            label={msg("Library")}
-                            shortcutKeys="mod+alt+h"
                         >
                             <T>Library</T>
                         </SidebarNavigationItem>
                         <SidebarNavigationItem
-                            href="/automations"
+                            {...AUTOMATIONS_NAVIGATION}
                             icon={<Clock />}
-                            label={msg("Automations")}
-                            shortcutKeys="mod+alt+a"
                             trailing={
                                 <Suspense>
                                     <AutomationsCount />
@@ -82,15 +113,16 @@ export function SidebarPanel({
                         </SidebarNavigationItem>
                         <NewThreadNavigationItem />
                         <SidebarMenu>
-                            <SidebarMenuTrigger icon={<Ellipsis />}>
+                            <SidebarMenuTrigger
+                                icon={<LayoutFreeform />}
+                                label={msg("More navigation")}
+                            >
                                 <T context="sidebar.more-menu">More</T>
                             </SidebarMenuTrigger>
                             <SidebarMenuPopup>
                                 <SidebarMenuLinkItem
-                                    href="/comments"
+                                    {...COMMENTS_NAVIGATION}
                                     icon={<MessageSquare />}
-                                    label={msg("Comments")}
-                                    shortcutKeys="mod+alt+c"
                                     trailing={
                                         <Suspense>
                                             <CommentsCount />
@@ -100,10 +132,8 @@ export function SidebarPanel({
                                     <T>Comments</T>
                                 </SidebarMenuLinkItem>
                                 <SidebarMenuLinkItem
-                                    href="/deleted"
+                                    {...DELETED_NAVIGATION}
                                     icon={<History />}
-                                    label={msg("Recently deleted")}
-                                    shortcutKeys="mod+alt+r"
                                     trailing={
                                         <Suspense>
                                             <DeletedCount />

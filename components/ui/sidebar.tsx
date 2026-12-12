@@ -91,11 +91,17 @@ interface SidebarMenuPromotedLink {
     trailing?: React.ReactNode;
 }
 
-function useSidebarNavigationHotkey(
-    href: string,
-    label: string,
-    shortcutKeys?: string
-) {
+interface SidebarNavigationHotkeyProps {
+    href: string;
+    label: string;
+    shortcutKeys: string;
+}
+
+export function SidebarNavigationHotkey({
+    href,
+    label,
+    shortcutKeys,
+}: SidebarNavigationHotkeyProps) {
     const gt = useGT();
     const m = useMessages();
     const localizeHref = useLocalizeHref();
@@ -113,11 +119,12 @@ function useSidebarNavigationHotkey(
 
     const translatedLabel = m(label);
 
-    useHotkeys(shortcutKeys ?? "", handleShortcut, {
+    useHotkeys(shortcutKeys, handleShortcut, {
         description: gt("Navigate to {label}", { label: translatedLabel }),
-        enabled: !!shortcutKeys,
         preventDefault: true,
     });
+
+    return null;
 }
 
 function getSidebarMenuLinkHref(child: React.ReactNode): string | null {
@@ -323,6 +330,7 @@ export function SidebarTrigger({
     onClick,
     ...props
 }: React.ComponentProps<typeof Button>) {
+    const gt = useGT();
     const { isOpen, toggleSidebar } = useSidebarContext();
     const title = useTriggerTitle(isOpen);
 
@@ -338,6 +346,8 @@ export function SidebarTrigger({
 
     return (
         <Button
+            aria-expanded={isOpen}
+            aria-label={isOpen ? gt("Close sidebar") : gt("Open sidebar")}
             {...props}
             className={cn(
                 "hidden h-8 min-h-8 min-w-8 opacity-80 hover:opacity-100 lg:inline-flex",
@@ -568,18 +578,23 @@ export function SidebarMenu({
 interface SidebarMenuTriggerProps
     extends React.ComponentProps<typeof MenuTrigger> {
     icon: React.ReactNode;
+    label: string;
 }
 
 export function SidebarMenuTrigger({
     icon,
+    label,
     children,
     nativeButton = false,
     openOnHover = true,
     render = <SidebarItem />,
     ...props
 }: SidebarMenuTriggerProps) {
+    const m = useMessages();
+
     return (
         <MenuTrigger
+            aria-label={m(label)}
             {...props}
             nativeButton={nativeButton}
             openOnHover={openOnHover}
@@ -637,8 +652,6 @@ export function SidebarMenuLinkItem({
     ...props
 }: SidebarMenuLinkItemProps) {
     const m = useMessages();
-
-    useSidebarNavigationHotkey(href, label, shortcutKeys);
 
     const ariaLabel = ariaLabelProp ?? m(label);
     const title = titleProp ?? ariaLabel;
@@ -725,8 +738,6 @@ export function SidebarNavigationItem({
     ...props
 }: SidebarNavigationItemProps) {
     const m = useMessages();
-
-    useSidebarNavigationHotkey(href, label, shortcutKeys);
 
     const ariaLabel = ariaLabelProp ?? m(label);
     const title = titleProp ?? ariaLabel;

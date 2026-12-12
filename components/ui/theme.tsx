@@ -79,8 +79,10 @@ export function ThemeRuntime() {
     const gt = useGT();
     const { theme, setTheme } = useTheme();
 
-    const handleThemeToggle = useStableCallback(() => {
-        setTheme(getNextTheme(theme));
+    const handleThemeToggle = useStableCallback((event: KeyboardEvent) => {
+        if (!event.repeat) {
+            setTheme(getNextTheme(theme));
+        }
     });
 
     useHotkeys("mod+shift+d", handleThemeToggle, {

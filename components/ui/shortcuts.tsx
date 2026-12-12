@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { T, useGT } from "gt-next";
 import { SearchIcon } from "lucide-react";
 import * as React from "react";
@@ -111,12 +112,26 @@ function formatShortcutKey(key: string): string {
     }
 }
 
+const ShortcutsDialogContext =
+    React.createContext<DialogPrimitive.Handle<unknown> | null>(null);
+
 export function ShortcutsDialogTrigger(
-    props: React.ComponentProps<typeof DialogTrigger>
+    props: Omit<React.ComponentProps<typeof DialogTrigger>, "handle">
 ) {
+    const handle = React.use(ShortcutsDialogContext);
+    if (!handle) {
+        throw new Error(
+            "ShortcutsDialogTrigger must be used within a ShortcutsDialog."
+        );
+    }
+
+    return <DialogTrigger {...props} handle={handle} />;
+}
+
+export function ShortcutsDialog({ children }: React.PropsWithChildren) {
     const gt = useGT();
     const { hotkeys } = useHotkeysContext();
-    const [isOpen, setIsOpen] = React.useState(false);
+    const [handle] = React.useState(() => DialogPrimitive.createHandle());
 
     const navigationDescriptionPrefix = gt("Navigate to {label}", {
         label: "",
@@ -127,8 +142,9 @@ export function ShortcutsDialogTrigger(
         gt("Open or close preview"),
     ]);
 
-    useHotkeys("mod+/, shift+?", () => setIsOpen(true), {
+    useHotkeys("mod+/, shift+?", () => handle.open(null), {
         description: shortcutsPanelDescription,
+        preventDefault: true,
         useKey: true,
     });
 
@@ -177,78 +193,82 @@ export function ShortcutsDialogTrigger(
     }
 
     return (
-        <Dialog onOpenChange={setIsOpen} open={isOpen}>
-            <DialogTrigger {...props} />
-            <DialogPopup
-                className="w-[calc(100%-(--spacing(12)))] max-w-md rounded-none rounded-s-2xl border-s transition-[translate,opacity] ease-[cubic-bezier(0.32,0.72,0,1)] before:rounded-none before:rounded-s-[calc(var(--radius-2xl)-1px)] data-ending-style:translate-x-6 data-ending-style:translate-y-0 data-ending-style:shadow-transparent data-ending-style:ease-[cubic-bezier(0.32,0.72,0,1)] data-starting-style:translate-x-6 data-starting-style:translate-y-0 data-starting-style:shadow-transparent"
-                viewportClassName="flex justify-end p-0"
-            >
-                <DialogHeader className="p-5">
-                    <DialogTitle className="text-base">
-                        <T>Keyboard Shortcuts</T>
-                    </DialogTitle>
-                </DialogHeader>
-                <DialogPanel
-                    className="flex-1 flex-col gap-4 px-5"
-                    onKeyDown={stopPropagationForPrintableKeys}
+        <ShortcutsDialogContext value={handle}>
+            {children}
+            <Dialog handle={handle}>
+                <DialogPopup
+                    className="w-[calc(100%-(--spacing(12)))] max-w-md rounded-none rounded-s-2xl border-s transition-[translate,opacity] ease-[cubic-bezier(0.32,0.72,0,1)] before:rounded-none before:rounded-s-[calc(var(--radius-2xl)-1px)] data-ending-style:translate-x-6 data-ending-style:translate-y-0 data-ending-style:shadow-transparent data-ending-style:ease-[cubic-bezier(0.32,0.72,0,1)] data-starting-style:translate-x-6 data-starting-style:translate-y-0 data-starting-style:shadow-transparent"
+                    viewportClassName="flex justify-end p-0"
                 >
-                    <Autocomplete
-                        autoHighlight={false}
-                        inline
-                        items={groups}
-                        open
+                    <DialogHeader className="p-5">
+                        <DialogTitle className="text-base">
+                            <T>Keyboard Shortcuts</T>
+                        </DialogTitle>
+                    </DialogHeader>
+                    <DialogPanel
+                        className="flex-1 flex-col gap-4 px-5"
+                        onKeyDown={stopPropagationForPrintableKeys}
                     >
-                        <AutocompleteInputGroup>
-                            <AutocompleteStartAddon>
-                                <SearchIcon
-                                    aria-hidden
-                                    className="text-muted-foreground size-4"
-                                />
-                            </AutocompleteStartAddon>
-                            <AutocompleteInput
-                                aria-label={gt("Search shortcuts")}
-                                placeholder={gt("Search shortcuts")}
-                            />
-                        </AutocompleteInputGroup>
-                        <AutocompleteEmpty>
-                            <T>No shortcuts found</T>
-                        </AutocompleteEmpty>
-                        <AutocompleteList
-                            className="not-empty:px-0"
-                            shouldUseScrollArea={false}
+                        <Autocomplete
+                            autoHighlight={false}
+                            inline
+                            items={groups}
+                            open
                         >
-                            {(group: ShortcutGroup) => (
-                                <AutocompleteGroup
-                                    items={group.items}
-                                    key={group.name}
-                                >
-                                    <AutocompleteGroupLabel className="text-foreground px-2 pt-3 pb-2 text-sm font-medium">
-                                        {group.label}
-                                    </AutocompleteGroupLabel>
-                                    <AutocompleteCollection>
-                                        {(item: ShortcutItem) => (
-                                            <AutocompleteItem
-                                                key={item.description}
-                                                value={item.label}
-                                            >
-                                                <div className="flex w-full min-w-0 items-center justify-between gap-3">
-                                                    <span className="text-muted-foreground min-w-0 truncate text-sm font-medium">
-                                                        {item.description}
-                                                    </span>
-                                                    <ShortcutHotkeys
-                                                        hotkeys={item.hotkeys}
-                                                    />
-                                                </div>
-                                            </AutocompleteItem>
-                                        )}
-                                    </AutocompleteCollection>
-                                </AutocompleteGroup>
-                            )}
-                        </AutocompleteList>
-                    </Autocomplete>
-                </DialogPanel>
-            </DialogPopup>
-        </Dialog>
+                            <AutocompleteInputGroup>
+                                <AutocompleteStartAddon>
+                                    <SearchIcon
+                                        aria-hidden
+                                        className="text-muted-foreground size-4"
+                                    />
+                                </AutocompleteStartAddon>
+                                <AutocompleteInput
+                                    aria-label={gt("Search shortcuts")}
+                                    placeholder={gt("Search shortcuts")}
+                                />
+                            </AutocompleteInputGroup>
+                            <AutocompleteEmpty>
+                                <T>No shortcuts found</T>
+                            </AutocompleteEmpty>
+                            <AutocompleteList
+                                className="not-empty:px-0"
+                                shouldUseScrollArea={false}
+                            >
+                                {(group: ShortcutGroup) => (
+                                    <AutocompleteGroup
+                                        items={group.items}
+                                        key={group.name}
+                                    >
+                                        <AutocompleteGroupLabel className="text-foreground px-2 pt-3 pb-2 text-sm font-medium">
+                                            {group.label}
+                                        </AutocompleteGroupLabel>
+                                        <AutocompleteCollection>
+                                            {(item: ShortcutItem) => (
+                                                <AutocompleteItem
+                                                    key={item.description}
+                                                    value={item.label}
+                                                >
+                                                    <div className="flex w-full min-w-0 items-center justify-between gap-3">
+                                                        <span className="text-muted-foreground min-w-0 truncate text-sm font-medium">
+                                                            {item.description}
+                                                        </span>
+                                                        <ShortcutHotkeys
+                                                            hotkeys={
+                                                                item.hotkeys
+                                                            }
+                                                        />
+                                                    </div>
+                                                </AutocompleteItem>
+                                            )}
+                                        </AutocompleteCollection>
+                                    </AutocompleteGroup>
+                                )}
+                            </AutocompleteList>
+                        </Autocomplete>
+                    </DialogPanel>
+                </DialogPopup>
+            </Dialog>
+        </ShortcutsDialogContext>
     );
 }
 
