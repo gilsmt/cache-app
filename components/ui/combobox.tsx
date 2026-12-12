@@ -55,7 +55,7 @@ export function ComboboxInput({
 }: ComboboxInputProps) {
     return (
         <ComboboxPrimitive.InputGroup
-            className="text-foreground relative w-full border-b not-has-[>*.w-full]:w-fit has-disabled:opacity-64"
+            className="text-foreground relative w-full shrink-0 border-b not-has-[>*.w-full]:w-fit has-disabled:opacity-64"
             data-slot="combobox-input-group"
         >
             {startAddon ? (
@@ -164,7 +164,7 @@ export function ComboboxPopup({
                 <ComboboxPrimitive.Popup
                     {...props}
                     className={cn(
-                        "squircle before:squircle bg-popover text-foreground relative flex max-w-(--available-width) min-w-(--anchor-width) origin-(--transform-origin) flex-col rounded-xl border shadow-lg/8 transition-[scale,opacity] duration-100 outline-none not-dark:bg-clip-padding before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
+                        "squircle before:squircle bg-popover text-foreground relative flex max-h-(--available-height) max-w-(--available-width) min-w-(--anchor-width) origin-(--transform-origin) flex-col rounded-xl border shadow-lg/8 transition-[scale,opacity] duration-100 outline-none not-dark:bg-clip-padding before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
                         className
                     )}
                     data-slot="combobox-popup"
@@ -261,7 +261,7 @@ export function ComboboxEmpty({
         <ComboboxPrimitive.Empty
             {...props}
             className={cn(
-                "text-muted-foreground text-center text-xs not-empty:p-2",
+                "text-muted-foreground shrink-0 text-center text-xs not-empty:p-2",
                 className
             )}
             data-slot="combobox-empty"
@@ -282,7 +282,7 @@ export function ComboboxList({
     ...props
 }: ComboboxPrimitive.List.Props) {
     return (
-        <ScrollArea>
+        <ScrollArea className="flex flex-col" viewportClassName="min-h-0">
             <ComboboxPrimitive.List
                 {...props}
                 className={cn(
@@ -307,7 +307,7 @@ export function ComboboxStatus({
         <ComboboxPrimitive.Status
             {...props}
             className={cn(
-                "text-muted-foreground px-3 py-2 text-xs font-medium empty:m-0 empty:p-0",
+                "text-muted-foreground shrink-0 px-3 py-2 text-xs font-medium empty:m-0 empty:p-0",
                 className
             )}
             data-slot="combobox-status"

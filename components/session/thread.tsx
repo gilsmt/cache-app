@@ -1249,13 +1249,12 @@ function ThreadComposerInput() {
             if (event.defaultPrevented) {
                 return;
             }
-            if (
-                event.key === "Escape" &&
-                !isComposingEvent(event) &&
-                dictation.cancel()
-            ) {
+            if (event.key === "Escape") {
+                // In the absence of suggestions, Escape must not clear the draft.
                 event.preventBaseUIHandler();
-                event.preventDefault();
+                if (!isComposingEvent(event) && dictation.cancel()) {
+                    event.preventDefault();
+                }
                 return;
             }
             if (!isSubmitKey(event)) {
@@ -1272,6 +1271,7 @@ function ThreadComposerInput() {
         <ComposerInput
             onKeyDown={handleKeyDown}
             onValueChange={dictation.handleDraftChange}
+            open={false}
             openOnInputClick={false}
             render={
                 <Textarea

@@ -336,6 +336,11 @@ const PRIORITIES: PriorityOption[] = [
     },
 ];
 
+const PRIORITY_COMBOBOX_ITEMS = BaseUICombobox.createItems(PRIORITIES, {
+    getLabel: (option) => option.label,
+    getValue: (option) => option.value,
+});
+
 const PRIORITY_BY_VALUE = new Map(
     PRIORITIES.map((option) => [option.value, option])
 );
@@ -3294,6 +3299,7 @@ function CollectionsListCombobox({
     render,
     ...props
 }: React.ComponentProps<typeof ComboboxTrigger>) {
+    const gt = useGT();
     const controlKey = useSystemControlKey();
     const { collections } = useCollectionsContext();
     const {
@@ -3412,9 +3418,15 @@ function CollectionsListCombobox({
                     focusable="false"
                 />
             </ComboboxTrigger>
-            <ComboboxPopup align="start" positionMethod="fixed" side="right">
+            <ComboboxPopup
+                align="start"
+                aria-label={gt("Sort and organize collections")}
+                positionMethod="fixed"
+                side="right"
+            >
                 <ComboboxInput
                     aria-label="Search or filter collections"
+                    className="sm:[&>[data-slot=input]]:pe-18"
                     endAddon={
                         <Kbd>
                             <CmdKbd />F
@@ -3970,6 +3982,7 @@ function CollectionsListItemValue() {
 }
 
 function CollectionsListItemPriorityCombobox() {
+    const gt = useGT();
     const { pendingPriorityComboboxOpen } = useCollectionsListStateContext();
     const { onUpdatePriority, setPendingPriorityComboboxOpen } =
         useCollectionsListActionsContext();
@@ -4011,7 +4024,7 @@ function CollectionsListItemPriorityCombobox() {
         <Combobox
             autoHighlight
             disabled={isPriorityPending}
-            items={PRIORITIES}
+            items={PRIORITY_COMBOBOX_ITEMS}
             onOpenChange={handleOpenChange}
             onValueChange={handleValueChange}
             open={isOpen}
@@ -4035,7 +4048,11 @@ function CollectionsListItemPriorityCombobox() {
                     focusable="false"
                 />
             </ComboboxTrigger>
-            <ComboboxPopup className="max-w-64" positionMethod="fixed">
+            <ComboboxPopup
+                aria-label={gt("Change collection priority")}
+                className="max-w-64"
+                positionMethod="fixed"
+            >
                 <ComboboxInput
                     aria-label="Search priorities"
                     endAddon={<Kbd>P</Kbd>}
@@ -4782,12 +4799,20 @@ export function ItemCollectionsCombobox({
     triggerAriaLabel,
     ...props
 }: ItemCollectionsComboboxProps) {
+    const gt = useGT();
     const { collections } = useCollectionsContext();
     const { onUpdateItemCollections } = useItemsActionsContext();
     const { showError } = useCollectionStatus();
     const [, startTransition] = React.useTransition();
 
-    const sortedCollections = sortCollections(collections);
+    const collectionOptions = React.useMemo(
+        () =>
+            BaseUICombobox.createItems(sortCollections(collections), {
+                getLabel: (collection) => collection.name,
+                getValue: (collection) => collection.id,
+            }),
+        [collections]
+    );
     const sharedCollections = getSharedCollections(items);
     const selectedCollectionIds = sharedCollections.map(
         (collection) => collection.id
@@ -4868,7 +4893,7 @@ export function ItemCollectionsCombobox({
     return (
         <Combobox
             autoHighlight
-            items={sortedCollections}
+            items={collectionOptions}
             multiple
             onOpenChange={onOpenChange}
             onValueChange={handleValueChange}
@@ -4894,7 +4919,7 @@ export function ItemCollectionsCombobox({
                         <Squircle aria-hidden className="size-4" />
                     ))}
             </ComboboxTrigger>
-            <ComboboxPopup>
+            <ComboboxPopup aria-label={gt("Assign collections")}>
                 <ComboboxInput
                     aria-label="Search collections"
                     endAddon={<Kbd>S</Kbd>}
@@ -5053,6 +5078,7 @@ function ItemCollectionsComboboxItem({
 }
 
 function CollectionsCreateDialog() {
+    const gt = useGT();
     const { createItemId, isCreateOpen } = useCollectionsListStore();
     const { showSuccess } = useCollectionStatus();
     const { closeCreateDialog, createSubmissionPendingRef, syncCreated } =
@@ -5434,7 +5460,11 @@ function CollectionsCreateDialog() {
                                 />
                                 Explore Templates
                             </ComboboxTrigger>
-                            <ComboboxPopup align="start" className="max-w-80">
+                            <ComboboxPopup
+                                align="start"
+                                aria-label={gt("Explore Templates")}
+                                className="max-w-80"
+                            >
                                 <ComboboxInput
                                     aria-label="Search collection templates"
                                     placeholder="Create collection from template…"
@@ -5444,17 +5474,17 @@ function CollectionsCreateDialog() {
                                 </ComboboxEmpty>
                                 <ComboboxList>
                                     <ComboboxCollection>
-                                        {(template) => (
+                                        {(option) => (
                                             <ComboboxItem
-                                                key={template.value}
-                                                value={template.value}
+                                                key={option.value}
+                                                value={option.value}
                                             >
                                                 <div className="flex max-w-80 min-w-0 flex-col gap-0.5">
                                                     <span className="text-foreground min-w-0 truncate text-sm">
-                                                        {template.name}
+                                                        {option.name}
                                                     </span>
                                                     <span className="text-muted-foreground line-clamp-2 text-xs">
-                                                        {template.description}
+                                                        {option.description}
                                                     </span>
                                                 </div>
                                             </ComboboxItem>

@@ -1033,7 +1033,7 @@ function ItemCardToolbarSlot({
     return (
         <motion.span
             animate={{ opacity: 1, width: "auto" }}
-            className="flex items-center overflow-hidden"
+            className="flex items-center overflow-hidden [&_button:focus-visible]:ring-inset"
             exit={{ opacity: 0, width: 0 }}
             initial={{ opacity: 0, width: 0 }}
             transition={transition}

@@ -177,12 +177,12 @@ import {
     MenuTrigger,
 } from "@/components/ui/menu";
 import {
-    PreviewCard,
-    PreviewCardDescription,
-    PreviewCardPopup,
-    PreviewCardTitle,
-    PreviewCardTrigger,
-} from "@/components/ui/preview-card";
+    Popover,
+    PopoverDescription,
+    PopoverPopup,
+    PopoverTitle,
+    PopoverTrigger,
+} from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -5572,7 +5572,7 @@ function ItemsListLinkCheckPending() {
             className="border-border/70 bg-card/30 flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center"
             role="status"
         >
-            <Spinner className="text-muted-foreground size-5" />
+            <Spinner aria-hidden className="text-muted-foreground size-5" />
             <p className="text-muted-foreground max-w-md text-sm leading-snug text-balance">
                 Checking which links fail to load…
             </p>
@@ -5827,7 +5827,7 @@ function ItemsGroupResults() {
                                     ? {}
                                     : { "data-panel-open": true })}
                             >
-                                <ChevronDownFilledIcon />
+                                <ChevronDownFilledIcon aria-hidden />
                                 <span className="ml-1 truncate font-medium">
                                     {group.title}
                                 </span>
@@ -6504,10 +6504,11 @@ function AssistantViewAttachment({ view }: AssistantViewAttachmentProps) {
     const hasUnloadedItems = countAgentViewMissingIds(view, resolvedItems) > 0;
 
     return (
-        <PreviewCard>
-            <PreviewCardTrigger
+        <Popover>
+            <PopoverTrigger
                 closeDelay={160}
                 delay={350}
+                openOnHover
                 render={
                     <button
                         className="border-border/70 bg-background hover:bg-muted/50 focus-visible:ring-ring flex max-w-full min-w-0 items-center gap-2 rounded-xl border px-2 py-1.5 text-left shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
@@ -6535,21 +6536,21 @@ function AssistantViewAttachment({ view }: AssistantViewAttachmentProps) {
                     className="text-muted-foreground size-3.5 shrink-0"
                     focusable="false"
                 />
-            </PreviewCardTrigger>
-            <PreviewCardPopup
+            </PopoverTrigger>
+            <PopoverPopup
                 align="start"
-                className="w-80 p-3"
+                className="w-80 max-w-(--available-width) p-3"
                 positionMethod="fixed"
                 side="top"
             >
                 <div className="space-y-3">
                     <div className="space-y-1">
-                        <PreviewCardTitle className="truncate">
+                        <PopoverTitle className="min-w-0 truncate">
                             {view.title}
-                        </PreviewCardTitle>
-                        <PreviewCardDescription className="line-clamp-3">
+                        </PopoverTitle>
+                        <PopoverDescription className="line-clamp-3">
                             {view.explanation}
-                        </PreviewCardDescription>
+                        </PopoverDescription>
                     </div>
                     {previewItems.length > 0 ? (
                         <>
@@ -6583,8 +6584,8 @@ function AssistantViewAttachment({ view }: AssistantViewAttachmentProps) {
                         </p>
                     )}
                 </div>
-            </PreviewCardPopup>
-        </PreviewCard>
+            </PopoverPopup>
+        </Popover>
     );
 }
 

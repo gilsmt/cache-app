@@ -266,6 +266,30 @@
     }
 }
 
+/* Box-shadow rings and color-only highlights disappear in forced colors. */
+@media (forced-colors: active) {
+    :is(
+        [data-slot="badge"],
+        [data-slot="collapsible-trigger"],
+        a[data-slot="context-menu-trigger"],
+        [data-slot="input"],
+        [data-slot="popover-trigger"],
+        [data-slot="scroll-area-viewport"],
+        [data-slot="sidebar-item"],
+        [data-slot="textarea"],
+        [role="toolbar"] :is(button, a[href])
+    ):focus-visible,
+    [data-highlighted]:is(
+        [role="option"],
+        [role="menuitem"],
+        [role="menuitemcheckbox"],
+        [role="menuitemradio"]
+    ) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+}
+
 /* ── Keyframes ── */
 
 @keyframes carousel-progress {

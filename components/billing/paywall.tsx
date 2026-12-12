@@ -13,6 +13,7 @@ import {
     DialogDescription,
     DialogFooter,
     DialogHeader,
+    DialogPanel,
     DialogPopup,
     DialogTitle,
     DialogTrigger,
@@ -110,50 +111,53 @@ export function PaywallDialog({
                 <DialogTrigger {...props} />
             ) : null}
             <DialogPopup>
-                <DialogHeader>
-                    <span className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-full">
-                        <CrownFilledIcon className="size-6" />
-                    </span>
-                    <DialogTitle>Cache Pro</DialogTitle>
-                    <DialogDescription>
-                        <T>
-                            Upgrade to enable automations that run on your
-                            library on a schedule and automate your day-to-day.
-                        </T>
-                    </DialogDescription>
-                </DialogHeader>
-                <ul className="flex flex-col gap-3 px-6 pb-4">
-                    <li className="flex items-center gap-2 text-sm">
-                        <CheckIcon className="size-4" />
-                        <span>
-                            <T>Unlimited library entries</T>
+                <DialogPanel className="p-0!">
+                    <DialogHeader>
+                        <span className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-full">
+                            <CrownFilledIcon aria-hidden className="size-6" />
                         </span>
-                    </li>
-                    <li className="flex items-center gap-2 text-sm">
-                        <CheckIcon className="size-4" />
-                        <span>
-                            <T>Unlimited agentic automations</T>
-                        </span>
-                    </li>
-                    <li className="flex items-center gap-2 text-sm">
-                        <CheckIcon className="size-4" />
-                        <span>
-                            <T>Access to all integrations</T>
-                        </span>
-                    </li>
-                    <li className="flex items-center gap-2 text-sm">
-                        <CheckIcon className="size-4" />
-                        <span>
-                            <T>20x more AI usage</T>
-                        </span>
-                    </li>
-                    <li className="flex items-center gap-2 text-sm">
-                        <CheckIcon className="size-4" />
-                        <span>
-                            <T>Priority feedback channel</T>
-                        </span>
-                    </li>
-                </ul>
+                        <DialogTitle>Cache Pro</DialogTitle>
+                        <DialogDescription>
+                            <T>
+                                Upgrade to enable automations that run on your
+                                library on a schedule and automate your
+                                day-to-day.
+                            </T>
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ul className="flex flex-col gap-3 px-6 py-1">
+                        <li className="flex items-center gap-2 text-sm">
+                            <CheckIcon className="size-4" />
+                            <span>
+                                <T>Unlimited library entries</T>
+                            </span>
+                        </li>
+                        <li className="flex items-center gap-2 text-sm">
+                            <CheckIcon className="size-4" />
+                            <span>
+                                <T>Unlimited agentic automations</T>
+                            </span>
+                        </li>
+                        <li className="flex items-center gap-2 text-sm">
+                            <CheckIcon className="size-4" />
+                            <span>
+                                <T>Access to all integrations</T>
+                            </span>
+                        </li>
+                        <li className="flex items-center gap-2 text-sm">
+                            <CheckIcon className="size-4" />
+                            <span>
+                                <T>20x more AI usage</T>
+                            </span>
+                        </li>
+                        <li className="flex items-center gap-2 text-sm">
+                            <CheckIcon className="size-4" />
+                            <span>
+                                <T>Priority feedback channel</T>
+                            </span>
+                        </li>
+                    </ul>
+                </DialogPanel>
                 <DialogFooter className="sm:flex-col-reverse">
                     <SubscriptionUpgradeButton
                         billingFrequency="yearly"

@@ -8,7 +8,7 @@ import { cva } from "@/components/ui/cva";
 import { Spinner } from "@/components/ui/spinner";
 
 export const buttonVariants = cva({
-    base: "focus-visible:ring-ring focus-visible:ring-offset-background relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border text-base font-medium text-nowrap transition-shadow outline-none select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] focus-visible:ring-2 focus-visible:ring-offset-1 data-disabled:pointer-events-none data-disabled:opacity-64 data-loading:text-transparent sm:text-sm pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg:not([data-slot=spinner])]:-mx-0.5",
+    base: "focus-visible:ring-ring focus-visible:ring-offset-background relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border text-base font-medium text-nowrap transition-shadow outline-none select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] focus-visible:ring-2 focus-visible:ring-offset-1 data-disabled:pointer-events-none data-disabled:opacity-64 data-loading:text-transparent sm:text-sm forced-colors:focus-visible:[outline:2px_solid_Highlight] forced-colors:focus-visible:-outline-offset-2 pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg:not([data-slot=spinner])]:-mx-0.5",
     defaultVariants: {
         size: "default",
         variant: "default",
@@ -44,6 +44,25 @@ export const buttonVariants = cva({
         },
     },
 });
+
+interface ButtonLinkProps
+    extends React.ComponentProps<"a">,
+        VariantProps<typeof buttonVariants> {}
+
+export function ButtonLink({
+    className,
+    variant,
+    size,
+    ...props
+}: ButtonLinkProps) {
+    return (
+        <a
+            {...props}
+            className={buttonVariants({ className, size, variant })}
+            data-slot="button"
+        />
+    );
+}
 
 function getLabelledBy(
     hasAriaLabel: boolean,

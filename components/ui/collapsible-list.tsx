@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { T, Var } from "gt-next";
+import { T, useGT, Var } from "gt-next";
 import { ChevronUp } from "lucide-react";
 import * as React from "react";
 import { TextMorph } from "torph/react";
@@ -77,6 +77,7 @@ export function CollapsibleListHorizontal({
     badgeRender,
     ...props
 }: CollapsibleListHorizontalProps) {
+    const gt = useGT();
     const childrenArray = React.Children.toArray(children);
 
     if (childrenArray.length === 0) {
@@ -117,7 +118,7 @@ export function CollapsibleListHorizontal({
                             &nbsp;more
                         </T>
                     </PopoverTrigger>
-                    <PopoverPopup>
+                    <PopoverPopup aria-label={gt("More items")}>
                         <div className="flex flex-col gap-2">{hidden}</div>
                     </PopoverPopup>
                 </Popover>

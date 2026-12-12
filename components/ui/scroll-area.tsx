@@ -16,7 +16,7 @@ export function ScrollArea({
         <ScrollAreaRoot {...props}>
             <ScrollAreaViewport className={viewportClassName}>
                 <ScrollAreaPrimitive.Content
-                    className="size-full min-w-0"
+                    className="min-h-full w-full min-w-0"
                     data-slot="scroll-area-content"
                 >
                     {children}
@@ -68,7 +68,7 @@ export function ScrollBar({
         <ScrollAreaPrimitive.Scrollbar
             {...props}
             className={cn(
-                "pointer-events-none m-1 flex opacity-0 transition-opacity delay-300 hover:opacity-100 hover:delay-0 hover:duration-100 data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:flex-col data-[orientation=vertical]:w-1.5 [@media(hover:hover)]:pointer-events-auto",
+                "pointer-events-none m-1 flex opacity-0 transition-opacity delay-300 data-hovering:opacity-100 data-hovering:delay-0 data-hovering:duration-100 data-scrolling:opacity-100 data-scrolling:delay-0 data-scrolling:duration-100 data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:flex-col data-[orientation=vertical]:w-1.5 motion-reduce:transition-none [@media(hover:hover)]:pointer-events-auto",
                 className
             )}
             data-slot="scroll-area-scrollbar"
