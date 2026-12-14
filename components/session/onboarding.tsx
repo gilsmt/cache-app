@@ -326,8 +326,6 @@ export function OnboardingMenuTrigger({
     const gt = useGT();
     const { completedTaskIds, tasks } = useOnboardingMenuContext();
 
-    const progressValue = (completedTaskIds.length / tasks.length) * 100;
-
     return (
         <MenuTrigger
             {...props}
@@ -340,13 +338,16 @@ export function OnboardingMenuTrigger({
                 }
             )}
         >
-            <ProgressCircle
-                aria-hidden
-                className="inline-block size-4 shrink-0"
-                size={9}
-                value={progressValue}
-            />
-            <T>Get to know Cache</T>
+            <OnboardingMenuIndicator />
+            <span>
+                <T>Get to know Cache</T>
+            </span>
+            <span className="text-muted-foreground tabular-nums">
+                {gt("{completed} of {total}", {
+                    completed: completedTaskIds.length,
+                    total: tasks.length,
+                })}
+            </span>
         </MenuTrigger>
     );
 }
@@ -401,6 +402,21 @@ export function OnboardingMenuItem({
             )}
             <span className="min-w-0 flex-1 truncate">{children}</span>
         </MenuItem>
+    );
+}
+
+function OnboardingMenuIndicator() {
+    const { completedTaskIds, tasks } = useOnboardingMenuContext();
+
+    const progressValue = (completedTaskIds.length / tasks.length) * 100;
+
+    return (
+        <ProgressCircle
+            aria-hidden
+            className="inline-block size-4 shrink-0"
+            size={10}
+            value={progressValue}
+        />
     );
 }
 

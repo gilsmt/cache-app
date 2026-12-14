@@ -117,9 +117,8 @@ export function parseToRgb(color: string) {
     return converter("rgb")(parsed);
 }
 
-const RGB_MAX = 255;
+const TO_HSL = converter("hsl");
 const HUE_DEFAULT = 272;
-const HUE_SECTOR_DEGREES = 60;
 const HUE_FULL_CIRCLE = 360;
 const LUMINANCE_THRESHOLD = 0.55;
 
@@ -186,30 +185,6 @@ export function getRandomHexColor(): string {
     return color;
 }
 
-export function getHueFromRgb(r: number, g: number, b: number): number {
-    const rn = r / RGB_MAX;
-    const gn = g / RGB_MAX;
-    const bn = b / RGB_MAX;
-    const max = Math.max(rn, gn, bn);
-    const min = Math.min(rn, gn, bn);
-    const delta = max - min;
-
-    if (delta === 0) {
-        return HUE_DEFAULT;
-    }
-
-    let hue = 0;
-    if (max === rn) {
-        hue = ((gn - bn) / delta) % 6;
-    } else if (max === gn) {
-        hue = (bn - rn) / delta + 2;
-    } else {
-        hue = (rn - gn) / delta + 4;
-    }
-
-    return (hue * HUE_SECTOR_DEGREES + HUE_FULL_CIRCLE) % HUE_FULL_CIRCLE;
-}
-
 /** @internal */
 function buildThemeAwareLch(
     lightnessLight: number,
@@ -225,7 +200,7 @@ function buildThemeAwareLch(
 export function getColorGradientFromName(name: string): string {
     const color = parseToRgb(getHexColorFromName(name));
     const rgb = [color.r, color.g, color.b] as const;
-    const hue = getHueFromRgb(rgb[0], rgb[1], rgb[2]);
+    const hue = TO_HSL(color).h ?? HUE_DEFAULT;
     const chromaBias = clamp(
         Math.max(...rgb) - Math.min(...rgb),
         GRADIENT_CHROMA_CLAMP_MIN,

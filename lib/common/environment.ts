@@ -3,13 +3,7 @@
  */
 
 export type RuntimeName =
-    | "node"
-    | "bun"
-    | "deno"
-    | "workerd"
-    | "edge-light"
-    | "netlify"
-    | "fastly";
+    "node" | "bun" | "deno" | "workerd" | "edge-light" | "netlify" | "fastly";
 
 const env: Record<string, string | undefined> =
     globalThis.process?.env ?? Object.create(null);

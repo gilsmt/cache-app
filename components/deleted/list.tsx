@@ -194,7 +194,7 @@ type DeletedListContext = ReturnType<typeof useDeletedActions> | null;
 const DeletedListContext = React.createContext<DeletedListContext>(null);
 
 function useDeletedList() {
-    const context = React.useContext(DeletedListContext);
+    const context = React.use(DeletedListContext);
     if (!context) {
         throw new Error("Recently deleted list parts require their provider.");
     }
@@ -209,7 +209,7 @@ export function DeletedList({ items }: DeletedListProps) {
     return (
         <DeletedListRoot items={items}>
             <div className="flex flex-col gap-3">
-                <DeletedDeleteAllButton />
+                <DeletedListDeleteAllButton />
                 <DeletedListEmpty />
                 <DeletedListContent>
                     {(item) => (
@@ -242,7 +242,9 @@ function DeletedListRoot({ children, items }: DeletedListRootProps) {
                 {({ payload }) => (
                     <>
                         {children}
-                        {!!payload && <DeletedConfirmDialog action={payload} />}
+                        {!!payload && (
+                            <DeletedListConfirmDialog action={payload} />
+                        )}
                     </>
                 )}
             </Dialog>
@@ -250,11 +252,11 @@ function DeletedListRoot({ children, items }: DeletedListRootProps) {
     );
 }
 
-interface DeletedListItemsProps {
+interface DeletedListContentProps {
     children: (item: ArtifactWithCollections) => React.ReactNode;
 }
 
-function DeletedListContent({ children }: DeletedListItemsProps) {
+function DeletedListContent({ children }: DeletedListContentProps) {
     const { items } = useDeletedList();
 
     if (items.length === 0) {
@@ -270,7 +272,7 @@ const DeletedListItemContext =
     React.createContext<ArtifactWithCollections | null>(null);
 
 function useDeletedListItem() {
-    const item = React.useContext(DeletedListItemContext);
+    const item = React.use(DeletedListItemContext);
 
     if (!item) {
         throw new Error(
@@ -296,7 +298,7 @@ function DeletedListItem({ children, item }: DeletedListItemProps) {
     );
 }
 
-function DeletedDeleteAllButton() {
+function DeletedListDeleteAllButton() {
     const { isPending, items } = useDeletedList();
 
     if (items.length === 0) {
@@ -446,11 +448,11 @@ function DeletedListItemControls() {
     );
 }
 
-interface DeletedConfirmDialogProps {
+interface DeletedListConfirmDialogProps {
     action: TrashAction;
 }
 
-function DeletedConfirmDialog({ action }: DeletedConfirmDialogProps) {
+function DeletedListConfirmDialog({ action }: DeletedListConfirmDialogProps) {
     const { confirm, failure, isPending } = useDeletedList();
 
     const cancelRef = React.useRef<HTMLButtonElement>(null);
@@ -458,7 +460,7 @@ function DeletedConfirmDialog({ action }: DeletedConfirmDialogProps) {
 
     return (
         <DialogPopup initialFocus={cancelRef}>
-            <DeletedConfirmHeader action={action} />
+            <DeletedListConfirmHeader action={action} />
             <ErrorMessage className="px-6 pt-2">
                 {failure ? <ActionFailureMessage failure={failure} /> : null}
             </ErrorMessage>
@@ -484,11 +486,11 @@ function DeletedConfirmDialog({ action }: DeletedConfirmDialogProps) {
     );
 }
 
-interface DeletedConfirmHeaderProps {
+interface DeletedListConfirmHeaderProps {
     action: TrashAction;
 }
 
-function DeletedConfirmHeader({ action }: DeletedConfirmHeaderProps) {
+function DeletedListConfirmHeader({ action }: DeletedListConfirmHeaderProps) {
     if (action.kind === "purge-all") {
         return (
             <DialogHeader>

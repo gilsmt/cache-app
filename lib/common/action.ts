@@ -55,8 +55,7 @@ interface ErrorFactory<Code extends string> {
 }
 
 type ActionErrorStatus<Status extends string> =
-    | typeof ACTION_STATUS.ERROR
-    | Status;
+    typeof ACTION_STATUS.ERROR | Status;
 
 export function handleActionError<Code extends string, Status extends string>({
     codeToStatus,

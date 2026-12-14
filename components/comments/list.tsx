@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { T } from "gt-next";
 import { MessageSquare } from "lucide-react";
 import * as React from "react";
@@ -45,11 +46,13 @@ export function CommentsList({ comments }: CommentsListProps) {
                 {(comment) => (
                     <CommentsListItem comment={comment} key={comment.id}>
                         <CommentsListItemIcon />
-                        <CommentsListItemContent>
-                            <CommentsListItemDetails />
-                            <CommentsListItemValue />
+                        <CommentsListItemValue>
+                            <CommentsListItemHeader />
+                            <CommentsListItemBody>
+                                {comment.contentText}
+                            </CommentsListItemBody>
                             <CommentsListItemTimestamp />
-                        </CommentsListItemContent>
+                        </CommentsListItemValue>
                     </CommentsListItem>
                 )}
             </CommentsListContent>
@@ -155,15 +158,19 @@ function CommentsListItemIcon() {
     );
 }
 
-interface CommentsListItemContentProps {
-    children: React.ReactNode;
+function CommentsListItemValue({
+    className,
+    ...props
+}: React.ComponentProps<"div">) {
+    return (
+        <div
+            {...props}
+            className={cn("flex min-w-0 flex-1 flex-col gap-1", className)}
+        />
+    );
 }
 
-function CommentsListItemContent({ children }: CommentsListItemContentProps) {
-    return <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>;
-}
-
-function CommentsListItemDetails() {
+function CommentsListItemHeader() {
     const { item } = useCommentsListItemContext();
 
     const displayUrl = getArtifactDisplayUrl(item);
@@ -173,7 +180,7 @@ function CommentsListItemDetails() {
             : item.caption?.trim() || displayUrl;
 
     return (
-        <>
+        <div className="flex min-w-0 flex-col gap-0.5">
             <p className="text-foreground truncate text-sm font-medium">
                 {title}
             </p>
@@ -182,17 +189,22 @@ function CommentsListItemDetails() {
                     {displayUrl}
                 </p>
             ) : null}
-        </>
+        </div>
     );
 }
 
-function CommentsListItemValue() {
-    const { contentText } = useCommentsListItemContext();
-
+function CommentsListItemBody({
+    className,
+    ...props
+}: React.ComponentProps<"p">) {
     return (
-        <p className="wrap-break-words text-foreground text-sm whitespace-pre-wrap">
-            {contentText}
-        </p>
+        <p
+            {...props}
+            className={cn(
+                "wrap-break-words text-foreground text-sm whitespace-pre-wrap",
+                className
+            )}
+        />
     );
 }
 

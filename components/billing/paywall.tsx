@@ -49,8 +49,8 @@ interface BlockPaywallBannerProps {
 export function BlockPaywallBanner({ length }: BlockPaywallBannerProps) {
     return (
         <CloudHostOnly>
-            <aside className="sticky top-20 z-20 -mx-2 sm:-mx-4">
-                <div className="bg-background rounded-lg px-6 py-10 shadow-xl/10 sm:px-10">
+            <aside className="sticky top-0 z-20 -mx-2 sm:-mx-4">
+                <div className="bg-background rounded-b-lg px-6 pt-28 pb-10 shadow-xl/10 sm:px-10">
                     <div className="mx-auto flex max-w-2xl flex-col items-center justify-center gap-y-10 text-center">
                         <div className="flex flex-col items-center gap-y-5">
                             <h1 className="text-3xl font-semibold md:text-4xl">

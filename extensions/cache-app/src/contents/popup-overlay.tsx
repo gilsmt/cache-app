@@ -441,8 +441,9 @@ function PopupPanel({
         []
     );
 
-    const isUnsupported = isUnsupportedClipUrl(tab.url);
-    const isSocial = !isUnsupported && isSocialImportUrl(tab.url);
+    const tabUrl = tab.url;
+    const isUnsupported = isUnsupportedClipUrl(tabUrl);
+    const isSocial = !isUnsupported && isSocialImportUrl(tabUrl);
     const shouldLoadCollections = !(isUnsupported || isSocial);
 
     const fetchCollections = async () => {
@@ -516,7 +517,7 @@ function PopupPanel({
         return () => {
             cancelled = true;
         };
-    }, [isUnsupported, isSocial, tab.url]);
+    }, [isUnsupported, isSocial, tabUrl]);
 
     const dismissOnEscape = isClipping || view.kind === "create" ? null : onClose;
 

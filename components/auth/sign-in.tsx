@@ -21,8 +21,8 @@ interface SignInButtonProps {
 }
 
 export function SignInButton({ hasServerSession }: SignInButtonProps) {
-    const localizeHref = useLocalizeHref();
     const router = useRouter();
+    const localizeHref = useLocalizeHref();
 
     const handleShortcut = useStableCallback(() => {
         if (hasServerSession) {
