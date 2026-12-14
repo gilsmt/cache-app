@@ -4,24 +4,23 @@ This file is the entry point for AI agents working in this repo.
 
 [README.md](README.md) for the product overview.
 
-## Rules
+## Priorities and scope
 
-Cache has a zero technical debt policy. Do it right the first time: the design that lands in the codebase should be the correct one, with no intentional debt in that surface. A problem solved in design costs less than one solved in implementation, which costs less than one solved in production. "Right the first time" describes the landed output, not the exploration that produced it — see simplicity below.
+Correctness and safety come first. Preserve user data, enforce access controls, maintain type safety and protect existing work. Among safe, correct designs, prefer local coherence, then YAGNI, then style. Naming, file layout and control flow conventions are defaults.
 
-When rules conflict, prefer in order: correctness and safety of the change surface, then local coherence in files you already touch, then YAGNI, then style. If a tradeoff is required, choose correctness and robustness over short-term convenience or shortcuts.
-Leave the codebase better than you found it. Do not preserve complexity just because it already exists. Understand the real constraint, then fight for the smallest model that makes the correct behavior unsurprising.
+Solve the current problem at its source with the smallest coherent change. Avoid technical debt by fixing design flaws the change would introduce or depend on. Simplify adjacent code when it materially improves the solution. Keep unrelated cleanup and speculative features out of scope. Explain consequential tradeoffs.
 
-Suggest solutions or alternatives I didn’t think about and anticipate my needs. When the request is wrong, unsafe, or would not work, block it and offer alternatives. When it is merely suboptimal, challenge once with a concrete alternative, then execute the user's choice unless a hard constraint still fails. If the user's instructions conflict with any rule in this document, ask for explicit confirmation before overriding. Reframe from first principles when that reaches a better answer.
+If a request is unsafe or cannot work, explain the constraint and offer a viable alternative. If there is a materially better approach, suggest it once, then respect the user's choice. Raise conflicts with mandatory requirements before proceeding. Ask for explicit confirmation when a decision changes scope, risks data loss or requires an authorized exception. Follow explicit user preferences on conventions without reconfirming. Always follow [Git safety](#git-safety).
 
-Study and plan before implementing. Identify recurring patterns and design influences in the code. Keep rules or constraints of the task in mind.
+## Investigation and verification
 
-Trace how parts connect, such as data flow between functions, stage dependencies, or what module owns what.
+Before editing, identify the expected observable behavior, failure cases and constraints. Trace the data flow, ownership and existing patterns. Plan how to verify the change.
 
-Read the full implementation of what you change and its direct callers/callees, not just the signatures, and not the whole repo. Do not rely on search snippets for broad changes. Prefer retrieval-led reasoning over pre-training-led reasoning
+Read the full implementation you change and inspect its direct callers. Follow callees that determine the affected behavior. For widely used code, review all call sites for impact and read each distinct usage in context. If a contract changes, check every affected caller. Search results and signatures alone are insufficient.
 
-It is not about formatting or syntax. Linters handle that. It is about how to think, how to make decisions, and what to value when building software.
+Cover new features and add regression tests for bug fixes alongside the code, following [CONTRIBUTING.md](CONTRIBUTING.md#pull-request-process). Verify the failure before the fix when reproducible. Exercise the success path and relevant failures, including user-visible behavior for UI changes.
 
-Simple and elegant systems are easier to design correctly, more efficient in execution, and more reliable. That simplicity requires hard work and discipline.
+Run the relevant tests, type checks and lint checks (`bun run test`, `bun run type-check`, `bun run lint`). For component changes, also run `bun run doctor`. Review the final diff for scope and regressions. Report what passed, what failed and anything you could not verify.
 
 Simplicity is not the first attempt. It is the hardest revision. It takes thought, multiple passes, and the willingness to throw work away. The goal is to find the idea that solves multiple problems at once.
 
@@ -35,19 +34,19 @@ Avoid unnecessary code indirection. Extract when the same reason to change appli
 
 Follow YAGNI. Prefer the smallest clear unit, not the fewest lines — one-liners only for pure expressions with no branching, I/O, or error paths.
 
-Control flow: Reduce nesting. Avoid else statements. Prefer early returns.
+Prefer guard clauses and early returns to reduce nesting. Use `else` when it makes two mutually exclusive paths easier to follow.
 
-Do not chain multiple array iteration methods (`map`, `filter`, `reduce`, `flatMap`, etc.). Each step makes one intermediate array, one more pass, and more work for the garbage collector.
+Identify the bottleneck before optimizing. Measure the effect on the relevant outcome, such as interaction latency, query count or peak memory. Chain array methods when they express the transformation clearly. Prefer a single pass when equally clear or when repeated scans or allocations are costly.
 
 Handle errors at the appropriate scopes. Never silently swallow exceptions. If you think an error cannot happen, assert that assumption explicitly.
 
 Never compromise type safety: avoid `any`, `!` (non-null assertion), and `as Type` casting as they usually indicate wrong assumptions or bad implementation. A cast is allowed only at a trust boundary (SDK, ORM, framework) when the invariant is runtime-checked or guaranteed by a typed wrapper one layer in. Prefer narrowing (`zod`, predicates, exhaustiveness). If you need a cast deeper than the boundary, fix the model. Validate unknown values once at the boundary that owns them. Pass typed values inward instead of repeating `typeof value === "object"` and property-existence checks. Do not defensively revalidate values already guaranteed by a schema, constructor, or internal type.
 
-Cast a value to boolean with `!!value`, not with a `Boolean(value)` call. TypeScript narrows a type through `!!` but not through a `Boolean()` call, so `if (!!value)` rules out the `undefined` branch while `if (Boolean(value))` leaves the value possibly undefined. The same holds inside a type predicate, where `!!value` narrows and `Boolean(value)` does not. `.filter(Boolean)` passes the function as a predicate instead of casting a single value. Keep it as it is.
+Use `if (value)` for a truthiness check and `!!value` when you need a boolean value. Check explicitly for `null` or `undefined` when `0`, `false` or `""` is valid. Use `.filter(Boolean)` only to discard all falsy values. To remove missing values and narrow the result type, use an explicit predicate such as `.filter(value => value !== null && value !== undefined)`.
 
 Declare variables at the smallest possible scope. Minimize the number of variables in play at any point. This reduces the probability of using the wrong variable and makes code easier to reason about. Calculate or check variables close to where they are used. Do not introduce variables before they are needed or leave them around when they are not.
 
-Plugin architectures allow for extensibility and isolation; most functionality should live in plugins, not the core, enabling parallel development and future-proofing. Apply a plugin boundary when pluggability is itself a current requirement (sync adapters, export formats, AI providers). YAGNI governs speculative features — do not extract a plugin boundary for a single implementation.
+Use ordinary modules by default. Introduce a plugin boundary when the product needs interchangeable or independently registered implementations, such as sync adapters, export formats or AI providers. Keep shared domain rules in one place across implementations.
 
 Minimize risk by anticipating what’s most likely to fail (platforms, language changes, hardware, people...) and insulating your system from those points of failure.
 
@@ -79,19 +78,19 @@ Compute derived values during render. Use the derived values in hook callbacks a
 
 Anchor design decisions on the user's primary task or focus, to make sure the user can complete those tasks easily, not overwhelmed by unrelated UI clutter or user flows. Our UI should help users complete their tasks, not hinder them.
 
-Most state writes should be optimistic, atomic, and idempotent. Wrong: `updateUser({ name, email })`. Right: `updateUserName(nameStr)` + `updateUserEmail(emailStr)`.
+Use an optimistic update when the result is predictable and a failure can be reconciled safely. Otherwise show a pending state until the server confirms the result. Fill missing data from the server. Preserve unsaved input on failure and protect newer edits from stale responses and rollbacks.
 
-Use server data when the client's data is missing.
+Match safeguards to impact and reversibility. Prefer undo or recovery for low-risk, reversible changes. Explain the scope and require explicit confirmation before permanent deletion, destructive bulk changes or making private data public. Require reauthentication for sensitive account changes. A confirmation dialog cannot establish identity or grant permission.
 
-When dealing with sensitive actions, always require additional user confirmation, such as a confirmation dialog or a two-factor authentication code in order to avoid unintended mistakes.
+### Component organization
 
-Make sure every component file follows the same definition order: one shared module block (steps 2–5) at the top, then the exported components in original order (each with its props interfaces above), then the private sub-components at the bottom.
+Use this order by default. Keep tightly related definitions together.
 
 1. Imports
 2. Module-level constants (UPPER_SNAKE_CASE)
 3. Module-level types/interfaces that are not component props or state (e.g., TouchScrollState)
 4. Module-level stateless objects (e.g., stateAttributesMapping, contexts from `React.createContext`)
-5. Module-level pure helper functions: all hooks (`use*`) — each followed directly by its exclusive utilities — plus all other helpers, shared or component-private; context-reader hooks sit immediately after their `createContext`
+5. Hooks and helper functions. Keep a context reader with its `createContext` and a hook's private helpers with that hook.
 6. Component prop/state interfaces, directly above their component. Only interfaces named `*Props`/`*State` that a JSX function references in its params qualify — hook state types like `TouchScrollState` stay in step 3
 7. Component definitions (exported, PascalCase), in original file order
 8. Private sub-components, at the bottom after the components, in original file order, each preceded by its props interface
@@ -106,6 +105,7 @@ UI: [React 19](https://react.dev/llms.txt), Base-UI ([@base-ui/react](https://ba
 React Compiler: enabled via Next.js `reactCompiler: true`. It automatically memoizes components and values, such as render-time derived values. Do not add manual `useMemo` or `useCallback`;
 Styling: Tailwind CSS v4
 Rich Text: [Lexical](https://lexical.dev)
+Markdown: [@pierre/words](https://diffs.com/docs#words) ([llms.txt](https://diffs.com/llms.txt), [llms-full.txt](https://diffs.com/llms-full.txt), [agent skill](https://github.com/pierrecomputer/pierre/tree/main/skills/words), local docs in `node_modules/@pierre/words/README.md`)
 Internationalization: [gt-next](https://generaltranslation.com/llms.txt)
 Validation: [Zod v4.5](https://zod.dev/llms.txt) schemas
 Database: PostgreSQL via [Prisma ORM v7](https://www.prisma.io/docs/llms.txt)
@@ -115,13 +115,24 @@ Email: [Resend](https://resend.com/llms.txt)
 Security: [Arcjet](https://arcjet.com/llms.txt) for rate limiting and PII redaction
 Tooling: TypeScript v7 (strict typing), Biome via Ultracite (via `bun lint` or `bun lint:fix` for writing)
 
-## Server actions / Service module pattern (I/O)
+## Mutations and data integrity
 
-We organize and co-locate Next.js Server Actions as thin adapters in `lib/{module}/actions.ts` files that handle input/output validation, auth/session and privilege checks, error normalization, caching/revalidation and rate limiting. These actions call pure service functions which contain all business logic and database/external-API calls. Services never depend on the framework; they operate on validated data and return domain objects/typed results, and can be used independently either for other modules, as side effects, or pure server components.
+Model mutations around what the user expects to save together. Send only the intended changes. Commit related writes atomically when partial success would violate that expectation or a domain rule. For example, [`createCollectionFromItems`](lib/collections/service.ts) creates a collection and its memberships in one transaction. Split operations when each can succeed or fail independently.
 
-Actions are the only networking boundary: they parse/validate inputs, guard with user context, translate service results to serialized responses, and decide application-specific side effects, like `revalidatePath()`. Behind the scenes, actions use the `POST` method. On the client, an action is consumed in one of two ways: as a read, by wrapping it in a small fetcher function passed to [swr](https://swr.vercel.app/llms.txt) (SWR calls the function locally); or as a mutation, by calling it directly from an event handler or form action. Either way the action is imported and invoked as an ordinary async function — the type signature of the export is the type of the call site, so requests and responses are fully inferred without an intermediate schema. Actions should return the minimal stable contract the current consumer needs — prefer a small DTO over entire domain objects or field-by-field thrash.
+Make retries safe. Prefer idempotent writes and prevent duplicate side effects. Reject or reconcile conflicting edits to protect newer user data. For example, [`updateArtifactNote`](lib/artifacts/service.ts) checks `expectedUpdatedAt` before writing. When effects span systems, define how to recover from partial failure.
 
-Route handlers are the exception, and only for clients that cannot call an action: cross-origin callers such as the browser extension, public or documented endpoints such as `/mcp/prompt`, and binary or streaming resources such as `/api/preview`. A handler the app UI itself calls, such as the integration sync routes, stays a handler because the client reads its JSON body directly instead of going through the action layer. Handlers that authenticate with their own credential use a bearer token, not a session cookie, and handle their own CORS and origin rules.
+## Server Actions, Route Handlers and services
+
+Keep services framework-independent. They accept validated data, enforce domain rules and resource ownership, coordinate database transactions and external calls, and return typed results. Keep calculations and decisions pure where practical. Make I/O and transaction boundaries explicit.
+
+Choose the entry point based on the operation.
+
+- Prefer Server Actions in `lib/{module}/actions.ts` for app mutations. Invoke them from forms or event handlers and keep their inferred input and result types.
+- In Server Components, read directly from the service or server-side data layer with the appropriate access checks.
+- For independent client reads, prefer a Route Handler with a small [SWR](https://swr.vercel.app/llms.txt) fetcher, as in [`useOembed`](components/hooks/queries/use-oembed.ts). Next.js [dispatches Server Actions sequentially per client](https://nextjs.org/docs/app/guides/server-actions#sequential-dispatch-on-the-client). A slow read through an action can delay unrelated work in that queue.
+- Use Route Handlers for HTTP contracts such as browser extension requests, public endpoints (`/mcp/prompt`), integration sync routes and binary or streaming resources (`/api/preview`).
+
+Keep both actions and handlers thin. Validate untrusted input, authenticate and authorize protected operations, apply rate limits, normalize errors and handle caching and revalidation at the boundary. Validate and return the smallest stable response the consumer needs. Handlers with their own bearer credentials must enforce those credentials independently of session cookies and apply their own CORS and origin rules.
 
 ## Logging and error handling pattern
 
@@ -145,6 +156,6 @@ When resolving merge conflicts, resolve only in files you modified, strategicall
 
 Never force push.
 
-Don't make a PR unless the user explicitly asks. If you do need to make a PR, make sure the description is crystal clear with at most 2 sentences explaining why the change is needed, including what used to happen, and what it now does.
+Only open a PR when the user explicitly requests one. Follow [CONTRIBUTING.md](CONTRIBUTING.md#pull-request-process). In at most two sentences, explain the previous behavior, why it mattered and what changed. Link relevant issues and any testing, migration or rollout notes reviewers need.
 
 Use a short branch name of at most three words, separated by hyphens. Do not use slashes or type prefixes such as `feat/` or `fix/`. Examples: `session-recovery`, `fix-scroll-state`, `regenerate-sdk`.
