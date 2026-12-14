@@ -56,6 +56,7 @@ import {
     resumeAutomation,
     updateAutomation,
 } from "@/lib/session/automations/actions";
+import { getMatchingAutomationTemplate } from "@/lib/session/automations/constants";
 import type { AutomationTemplateKey } from "@/prisma/client/enums";
 import AppIconSmall from "@/public/cache-icon-small.png";
 
@@ -252,6 +253,29 @@ function getCadenceOption(cadence: AutomationCadence | undefined) {
     );
 }
 
+function getScopeError(
+    gt: ReturnType<typeof useGT>,
+    templateKey: AutomationTemplateKey | undefined,
+    formState: AutomationComposerFormState
+) {
+    if (formState.collection.id === ALL_LIBRARY_COLLECTION_ID) {
+        return null;
+    }
+
+    const template = getMatchingAutomationTemplate(
+        templateKey,
+        formState.prompt.trim()
+    );
+    if (!template?.requiresAllLibrary) {
+        return null;
+    }
+
+    return gt(
+        "Choose {scope} to find saves without a collection, or change the instructions.",
+        { scope: ALL_LIBRARY_OPTION.name }
+    );
+}
+
 function getWeekDayOption(weekDay: number) {
     return (
         WEEK_DAYS.find((option) => option.value === weekDay) ??
@@ -331,6 +355,7 @@ export function AutomationComposerDialog({
         );
     const [isPaywallOpen, setIsPaywallOpen] = React.useState(false);
 
+    const scopeError = getScopeError(gt, automation?.templateKey, formState);
     const isEditing = automation?.id !== undefined;
     const shouldRenderTrigger = trigger !== null;
     const shouldResumeAfterSave = isEditing && automation?.status === "paused";
@@ -358,12 +383,14 @@ export function AutomationComposerDialog({
         }
     });
 
+    const automationId = automation?.id;
+
     useIsoLayoutEffect(() => {
         if (!isOpen) {
             return;
         }
         setFormState(getInitialFormState(automation, collections));
-    }, [automation?.id, isOpen]);
+    }, [automationId, isOpen]);
 
     const updateFormState = useStableCallback(
         (nextState: Partial<AutomationComposerFormState>) => {
@@ -379,7 +406,7 @@ export function AutomationComposerDialog({
         (event: React.ChangeEvent<HTMLFormElement>) => {
             event.preventDefault();
 
-            if (submissionPendingRef.current) {
+            if (submissionPendingRef.current || scopeError) {
                 return;
             }
 
@@ -404,7 +431,6 @@ export function AutomationComposerDialog({
 
             startTransition(async () => {
                 try {
-                    const automationId = automation?.id;
                     const input = buildAutomationInput(formState, automation);
 
                     const result = automationId
@@ -490,13 +516,14 @@ export function AutomationComposerDialog({
                             collections={collections}
                             formState={formState}
                             onChange={updateFormState}
+                            scopeErrorId={scopeError ? errorId : undefined}
                             timezone={automation?.timezone}
                         />
                         <ErrorMessage
                             className="text-sm leading-relaxed"
                             id={errorId}
                         >
-                            {formState.errorMessage}
+                            {scopeError ?? formState.errorMessage}
                         </ErrorMessage>
                     </DialogPanel>
                     <DialogFooter>
@@ -505,13 +532,18 @@ export function AutomationComposerDialog({
                                 onOpenChange={setIsPaywallOpen}
                                 open={isPaywallOpen}
                                 render={
-                                    <Button size="sm" type="button">
+                                    <Button
+                                        disabled={!!scopeError}
+                                        size="sm"
+                                        type="button"
+                                    >
                                         {submitLabel}
                                     </Button>
                                 }
                             />
                         ) : (
                             <Button
+                                disabled={!!scopeError}
                                 isLoading={
                                     isPending ||
                                     (isSubscriptionLoading && !isSelfHosted)
@@ -597,6 +629,7 @@ function AutomationComposerInstructionFields({
 interface AutomationComposerScheduleFieldsProps
     extends AutomationComposerFieldsProps {
     collections: AutomationCollectionOption[];
+    scopeErrorId?: string;
     timezone?: string;
 }
 
@@ -604,6 +637,7 @@ function AutomationComposerScheduleFields({
     formState,
     collections,
     onChange,
+    scopeErrorId,
     timezone,
 }: AutomationComposerScheduleFieldsProps) {
     const locale = useLocale();
@@ -639,6 +673,7 @@ function AutomationComposerScheduleFields({
             </span>
             <AutomationComposerCollectionCombobox
                 collections={collections}
+                errorId={scopeErrorId}
                 labelId={collectionId}
                 onValueChange={handleCollectionChange}
                 value={formState.collection}
@@ -739,6 +774,7 @@ function AutomationComposerOptionTrigger({
 
 interface AutomationComposerCollectionComboboxProps {
     collections: AutomationCollectionOption[];
+    errorId?: string;
     labelId: string;
     onValueChange: (value: AutomationCollectionOption) => void;
     value: AutomationCollectionOption;
@@ -746,11 +782,13 @@ interface AutomationComposerCollectionComboboxProps {
 
 function AutomationComposerCollectionCombobox({
     collections,
+    errorId,
     labelId,
     onValueChange,
     value,
 }: AutomationComposerCollectionComboboxProps) {
     const gt = useGT();
+
     const options = [ALL_LIBRARY_OPTION, ...collections];
     const currentOption = options.find((option) => option.id === value.id);
 
@@ -778,6 +816,8 @@ function AutomationComposerCollectionCombobox({
             value={currentOption ?? value}
         >
             <AutomationComposerOptionTrigger
+                aria-describedby={errorId}
+                aria-invalid={errorId ? true : undefined}
                 icon={FolderOpen}
                 labelId={labelId}
             >
@@ -959,11 +999,13 @@ function AutomationComposerTimeCombobox({
     value,
 }: AutomationComposerTimeComboboxProps) {
     const gt = useGT();
-    const [inputValue, setInputValue] = React.useState(() => value.label);
+
+    const valueLabel = value.label;
+    const [inputValue, setInputValue] = React.useState(() => valueLabel);
 
     useIsoLayoutEffect(() => {
-        setInputValue(value.label);
-    }, [value.label]);
+        setInputValue(valueLabel);
+    }, [valueLabel]);
 
     const handleFreeformEnter = useStableCallback(() => {
         const exactOption = getTimeOfDayOptionByLabel(options, inputValue);
