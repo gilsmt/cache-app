@@ -3,6 +3,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkStringify from "remark-stringify";
 import { unified } from "unified";
+import { normalizeWhitespace } from "@/lib/common/string";
 
 const MARKDOWN = unified()
     .use(remarkParse)
@@ -10,6 +11,8 @@ const MARKDOWN = unified()
     .use(remarkStringify)
     .freeze();
 
+const BARE_URL = /https?:\/\/\S+/giu;
+const HTML_TAG = /<[^>]*>/gu;
 const LINE_BREAK = /\r\n?|\n/u;
 const SAFE_DOCUMENT_LINK = /^(?:https?:\/\/|mailto:|#)/iu;
 
@@ -46,6 +49,11 @@ export function prepareDocumentMarkdown(source: string) {
 
 export function getMarkdownPlainText(markdown: string): string {
     return nodeText(parseMarkdown(markdown)).trim();
+}
+
+export function getMarkdownSpeechText(markdown: string): string {
+    const text = nodeText(parseMarkdown(markdown), "speech");
+    return normalizeWhitespace(text.replace(BARE_URL, " "));
 }
 
 export function getMarkdownTextMetrics(markdown: string) {
@@ -221,11 +229,17 @@ function prepareNodeAt(
     }
 }
 
-function nodeText(node: Nodes): string {
+function nodeText(node: Nodes, mode: "plain" | "speech" = "plain"): string {
+    const isSpeech = mode === "speech";
+    const readChild = (child: Nodes) => nodeText(child, mode);
+
     switch (node.type) {
         case "break":
             return "\n";
         case "code":
+            return isSpeech ? " " : node.value;
+        case "html":
+            return isSpeech ? node.value.replace(HTML_TAG, " ") : "";
         case "inlineCode":
         case "text":
             return node.value;
@@ -235,9 +249,9 @@ function nodeText(node: Nodes): string {
         case "listItem":
         case "root":
         case "table":
-            return node.children.map(nodeText).join("\n");
+            return node.children.map(readChild).join("\n");
         case "tableRow":
-            return node.children.map(nodeText).join(" ");
+            return node.children.map(readChild).join(isSpeech ? ", " : " ");
         case "emphasis":
         case "delete":
         case "heading":
@@ -246,7 +260,7 @@ function nodeText(node: Nodes): string {
         case "paragraph":
         case "strong":
         case "tableCell":
-            return node.children.map(nodeText).join("");
+            return node.children.map(readChild).join("");
         case "image":
         case "imageReference":
             return node.alt ?? "";
