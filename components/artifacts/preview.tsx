@@ -7,6 +7,7 @@ import { cn } from "cn";
 import { Quote } from "lucide-react";
 import * as React from "react";
 import { Placeholder } from "@/components/ui/placeholder";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Dimensions } from "@/lib/preview/dimensions";
 import { resolveDisplayDimensions } from "@/lib/preview/dimensions";
 import { useDimensionCacheContext } from "./dimension-cache";
@@ -209,6 +210,30 @@ export function ItemNotePreview({
                     {contentText || "Tap to start writing in this note"}
                 </p>
             )}
+        </div>
+    );
+}
+
+interface ItemPreviewSkeletonProps {
+    aspect: string;
+    index: number;
+}
+
+export function ItemPreviewSkeleton({
+    aspect,
+    index,
+}: ItemPreviewSkeletonProps) {
+    const opacity = Math.max(0.25, 1 - index * 0.03);
+
+    return (
+        <div className="flex flex-col" style={{ opacity }}>
+            <Skeleton
+                className={cn(
+                    "squircle w-full rounded-xl [background:var(--color-muted)]",
+                    aspect
+                )}
+            />
+            <Skeleton className="mt-2 h-3 w-11/12 [background:var(--color-muted)]" />
         </div>
     );
 }

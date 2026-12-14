@@ -33,6 +33,34 @@ import { isGooglePhotosHost } from "@/lib/preview/url";
 
 const log = createLogger("api:library:preview");
 
+const ResolvedImageSchema = z
+    .object({
+        h: z.unknown().optional(),
+        imageUrl: z.string(),
+        pageUrl: z.string(),
+        w: z.unknown().optional(),
+    })
+    .transform(({ h, imageUrl, pageUrl, w }) => ({
+        // Older entries and invalid pairs still resolve. Keep key order for Redis compare-and-set.
+        ...parseImageDimensions(w, h),
+        imageUrl,
+        pageUrl,
+    }));
+
+const PreviewRecordSchema = z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("image"), preview: ResolvedImageSchema }),
+    z.object({ kind: z.literal("negative") }),
+    z.object({ kind: z.literal("blocked") }),
+    z.object({ kind: z.literal("video"), videoUrl: z.string() }),
+    z.object({
+        kind: z.literal("video-error"),
+        errorCode: z.string().nullable(),
+    }),
+]);
+
+type ResolvedImage = z.infer<typeof ResolvedImageSchema>;
+type PreviewRecord = z.infer<typeof PreviewRecordSchema>;
+
 // Proxy contract: browsers hold proxy bytes for a day and revalidate with
 // If-None-Match afterwards; a 304 keeps the same ETag.
 const PROXY_RESPONSE_CACHE_CONTROL =
@@ -141,13 +169,6 @@ interface VideoRangeRequest {
     startByte: number | null;
 }
 
-interface ResolvedImage {
-    h?: number;
-    imageUrl: string;
-    pageUrl: string;
-    w?: number;
-}
-
 /** A page image, or the site icon standing in for a refused page. */
 type ImagePreviewSource = "fallback" | "page";
 
@@ -195,13 +216,6 @@ type ImagePreviewResolution = ImagePreviewOutcome | { status: "unresolved" };
 // One cached resolution per (normalized page URL, type). All record kinds
 // share the record key; each write carries its own value and TTL, so the
 // freshest state wins and the read path switches on `kind`.
-type PreviewRecord =
-    | { kind: "image"; preview: ResolvedImage }
-    | { kind: "negative" }
-    | { kind: "blocked" }
-    | { kind: "video"; videoUrl: string }
-    | { kind: "video-error"; errorCode: string | null };
-
 const NEGATIVE_PREVIEW_RECORD: PreviewRecord = { kind: "negative" };
 const NEGATIVE_PREVIEW_RECORD_JSON = JSON.stringify(NEGATIVE_PREVIEW_RECORD);
 const BLOCKED_PREVIEW_RECORD: PreviewRecord = { kind: "blocked" };
@@ -331,72 +345,6 @@ async function awaitSharedResolution<T>(
             return onSharedTimeout();
         }
         throw error;
-    }
-}
-
-function parseResolvedImage(value: unknown): ResolvedImage | null {
-    if (!(typeof value === "object" && value !== null)) {
-        return null;
-    }
-    if (!("imageUrl" in value && "pageUrl" in value)) {
-        return null;
-    }
-    if (
-        typeof value.imageUrl !== "string" ||
-        typeof value.pageUrl !== "string"
-    ) {
-        return null;
-    }
-    // Entries written before dimensions existed carry no h/w; entries with
-    // corrupt sides degrade to dimensionless rather than missing.
-    const dimensions =
-        "w" in value && "h" in value
-            ? parseImageDimensions(value.w, value.h)
-            : null;
-    return {
-        ...(dimensions ? { h: dimensions.h, w: dimensions.w } : {}),
-        imageUrl: value.imageUrl,
-        pageUrl: value.pageUrl,
-    };
-}
-
-/**
- * Validates a record deserialized from Redis. Keys are typed, so a record
- * whose `kind` mismatches its key can only be corruption or deploy skew;
- * callers treat null as a miss and re-resolve.
- */
-function parsePreviewRecord(value: unknown): PreviewRecord | null {
-    if (!(typeof value === "object" && value !== null && "kind" in value)) {
-        return null;
-    }
-    switch (value.kind) {
-        case "negative":
-            return NEGATIVE_PREVIEW_RECORD;
-        case "blocked":
-            return BLOCKED_PREVIEW_RECORD;
-        case "video":
-            if (!("videoUrl" in value) || typeof value.videoUrl !== "string") {
-                return null;
-            }
-            return { kind: "video", videoUrl: value.videoUrl };
-        case "video-error": {
-            if (!("errorCode" in value)) {
-                return null;
-            }
-            const errorCode = value.errorCode;
-            return errorCode === null || typeof errorCode === "string"
-                ? { errorCode, kind: "video-error" }
-                : null;
-        }
-        case "image": {
-            if (!("preview" in value)) {
-                return null;
-            }
-            const preview = parseResolvedImage(value.preview);
-            return preview ? { kind: "image", preview } : null;
-        }
-        default:
-            return null;
     }
 }
 
@@ -1718,16 +1666,16 @@ async function readPreviewRecord(
     } catch {
         return null;
     }
-    const record = parsePreviewRecord(parsedJson);
+    const { data } = PreviewRecordSchema.safeParse(parsedJson);
     if (
-        !record ||
-        isExpiredImageRecord(record) ||
+        !data ||
+        isExpiredImageRecord(data) ||
         cached.expiresAtMs <= Date.now()
     ) {
         return null;
     }
-    memoryRecordSet(key, record, cached.expiresAtMs);
-    return record;
+    memoryRecordSet(key, data, cached.expiresAtMs);
+    return data;
 }
 
 /**

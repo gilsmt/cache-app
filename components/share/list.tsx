@@ -4,7 +4,11 @@ import { cn } from "cn";
 import { T } from "gt-next";
 import type * as React from "react";
 import { DimensionCacheProvider } from "@/components/artifacts/dimension-cache";
-import { ItemNotePreview, ItemPreview } from "@/components/artifacts/preview";
+import {
+    ItemNotePreview,
+    ItemPreview,
+    ItemPreviewSkeleton,
+} from "@/components/artifacts/preview";
 import { MasonryItem, MasonryRoot } from "@/components/ui/masonry";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Ticker } from "@/components/ui/ticker";
@@ -26,8 +30,6 @@ const SHARE_SKELETON_PLACEHOLDERS = [
     { aspect: "aspect-[4/5]", id: "share-skel-13" },
 ] as const;
 
-type ShareSkeletonPlaceholder = (typeof SHARE_SKELETON_PLACEHOLDERS)[number];
-
 export interface PublicShareGridItem {
     id: string;
     kind: "link" | "document";
@@ -37,11 +39,13 @@ export interface PublicShareGridItem {
     url: string | null;
 }
 
+interface PublicShareGridProps {
+    items: PublicShareGridItem[];
+}
+
 export function PublicShareGrid({
     items,
-}: {
-    items: PublicShareGridItem[];
-}): React.ReactElement {
+}: PublicShareGridProps): React.ReactElement {
     if (items.length === 0) {
         return (
             <div className="flex min-h-[50vh] items-center justify-center">
@@ -88,7 +92,10 @@ export function PublicShareGridSkeleton(): React.ReactElement {
             >
                 {(placeholder, index) => (
                     <MasonryItem key={placeholder.id}>
-                        <ShareSkeletonCell data={placeholder} index={index} />
+                        <ItemPreviewSkeleton
+                            aspect={placeholder.aspect}
+                            index={index}
+                        />
                     </MasonryItem>
                 )}
             </MasonryRoot>
@@ -155,30 +162,6 @@ function PublicShareGridCard({
                     {titleElement}
                 </div>
             )}
-        </div>
-    );
-}
-
-interface ShareSkeletonCellProps {
-    data: ShareSkeletonPlaceholder;
-    index: number;
-}
-
-function ShareSkeletonCell({
-    data,
-    index,
-}: ShareSkeletonCellProps): React.ReactElement {
-    const opacity = Math.max(0.25, 1 - index * 0.03);
-
-    return (
-        <div className="flex flex-col" style={{ opacity }}>
-            <Skeleton
-                className={cn(
-                    "squircle w-full rounded-xl [background:var(--color-muted)]",
-                    data.aspect
-                )}
-            />
-            <Skeleton className="mt-2 h-3 w-11/12 [background:var(--color-muted)]" />
         </div>
     );
 }

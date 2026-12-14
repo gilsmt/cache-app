@@ -8,9 +8,10 @@ const HEAD_END_RE = /<\/head\s*>/iu;
 
 const PREVIEW_HEAD_MIN_CHARACTERS = 1024;
 const MAX_PREVIEW_HEAD_SAMPLE_BYTES = 16 * 1024;
-const COLON_BYTE = 0x3a;
 const OPEN_GRAPH_IMAGE_PATTERN = /og:image/iu;
-const OPEN_GRAPH_IMAGE_MARKER_OVERLAP = "og:image".length - 1;
+// A meta key can contain character references. The tag name itself cannot.
+const META_TAG_PATTERN = /<meta/iu;
+const META_TAG_OVERLAP = "<meta".length - 1;
 
 export interface PreviewMetadataBody {
     byteLength: number;
@@ -53,7 +54,7 @@ function emptyPreviewMetadata(): PreviewMetadata {
     };
 }
 
-export function extractPreviewMetadata(
+function extractPreviewMetadata(
     html: string,
     baseUrl: string
 ): PreviewMetadata {
@@ -62,7 +63,7 @@ export function extractPreviewMetadata(
         return emptyPreviewMetadata();
     }
 
-    // Fast path for the common case: og:image is in <head> and not in <body>.
+    // Use the head image when no later meta tag can override it.
     // Small docs (<1 KiB, no </head>) skip the fast path to avoid overhead.
     if (html.length > PREVIEW_HEAD_MIN_CHARACTERS) {
         const headEnd = HEAD_END_RE.exec(html);
@@ -74,7 +75,7 @@ export function extractPreviewMetadata(
             const head = html.slice(0, headEndIndex);
             if (
                 OPEN_GRAPH_IMAGE_PATTERN.test(head) &&
-                !OPEN_GRAPH_IMAGE_PATTERN.test(html.slice(headEndIndex))
+                !META_TAG_PATTERN.test(html.slice(headEndIndex))
             ) {
                 const { metadata } = parsePreviewMetadata(head, base);
                 // The marker can appear in unrelated text or an empty meta;
@@ -135,13 +136,8 @@ export function extractPreviewMetadataFromBytes(
         const sampledSuffix = sample.slice(headEndIndex);
         if (
             OPEN_GRAPH_IMAGE_PATTERN.test(head) &&
-            !OPEN_GRAPH_IMAGE_PATTERN.test(sampledSuffix) &&
-            !hasOpenGraphImageMarker(
-                body.chunks,
-                chunkIndex,
-                offset,
-                sampledSuffix
-            )
+            !META_TAG_PATTERN.test(sampledSuffix) &&
+            !hasMetaTagMarker(body.chunks, chunkIndex, offset, sampledSuffix)
         ) {
             const { metadata } = parsePreviewMetadata(head, base);
             if (metadata.images.length > 0) {
@@ -170,14 +166,13 @@ function* decodePreviewBody(chunks: Uint8Array[]): Generator<string> {
 }
 
 /** Scan the ASCII marker without UTF-8 decoding or joining the response. */
-function hasOpenGraphImageMarker(
+function hasMetaTagMarker(
     chunks: Uint8Array[],
     chunkIndex: number,
     offset: number,
     sampledSuffix: string
 ): boolean {
-    const overlap = OPEN_GRAPH_IMAGE_MARKER_OVERLAP;
-    let tail = sampledSuffix.slice(-overlap);
+    let tail = sampledSuffix.slice(-META_TAG_OVERLAP);
     for (let index = chunkIndex; index < chunks.length; index += 1) {
         const chunk = chunks[index];
         if (!chunk) {
@@ -189,23 +184,17 @@ function hasOpenGraphImageMarker(
             chunk.byteOffset + start,
             chunk.byteLength - start
         );
-        // A colon-free chunk cannot contain the marker. Only its edges
-        // matter for matches across chunk boundaries.
-        const text =
-            bytes.length > 2 * overlap && !bytes.includes(COLON_BYTE)
-                ? bytes.toString("latin1", 0, overlap) +
-                  bytes.toString("latin1", bytes.length - overlap)
-                : bytes.toString("latin1");
+        const text = bytes.toString("latin1");
         if (
-            OPEN_GRAPH_IMAGE_PATTERN.test(tail + text.slice(0, overlap)) ||
-            OPEN_GRAPH_IMAGE_PATTERN.test(text)
+            META_TAG_PATTERN.test(tail + text.slice(0, META_TAG_OVERLAP)) ||
+            META_TAG_PATTERN.test(text)
         ) {
             return true;
         }
         tail =
-            text.length >= overlap
-                ? text.slice(-overlap)
-                : (tail + text).slice(-overlap);
+            text.length >= META_TAG_OVERLAP
+                ? text.slice(-META_TAG_OVERLAP)
+                : (tail + text).slice(-META_TAG_OVERLAP);
     }
     return false;
 }
@@ -355,7 +344,8 @@ export function parsePreviewMetadata(
 
     const handleMetaTag = (attrs: Record<string, string>) => {
         const content = decodeMetadataValue(attrs.content);
-        const { name, property } = attrs;
+        const name = decodeMetadataValue(attrs.name);
+        const property = decodeMetadataValue(attrs.property);
         accumulateImageDimensions(
             imageDimensions,
             name,
@@ -409,7 +399,7 @@ export function parsePreviewMetadata(
     };
 
     const handleLinkTag = (attrs: Record<string, string>) => {
-        const rel = attrs.rel?.toLowerCase();
+        const rel = decodeMetadataValue(attrs.rel)?.toLowerCase();
         if (rel === "image_src") {
             imageSrcLinkUrl ??=
                 resolveUrl(decodeMetadataValue(attrs.href), base) ?? "";
@@ -484,6 +474,7 @@ export function parsePreviewMetadata(
             },
         },
         {
+            // Decode only the metadata we consume, skipping unrelated body text.
             decodeEntities: false,
             lowerCaseAttributeNames: true,
             lowerCaseTags: true,

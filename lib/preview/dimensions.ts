@@ -119,7 +119,7 @@ function clampDimensions(dimensions: Dimensions): Dimensions {
     );
     if (clampedRatio !== aspectRatio) {
         return {
-            h: Math.max(PREVIEW_MIN_HEIGHT, Math.round(w * clampedRatio)),
+            h: Math.max(PREVIEW_MIN_HEIGHT, Math.ceil(w * clampedRatio)),
             w,
         };
     }

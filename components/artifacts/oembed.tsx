@@ -2,12 +2,12 @@
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
+import { cn } from "cn";
 import { T, useGT } from "gt-next";
-import { AlertCircleIcon, ExternalLinkIcon, RotateCcwIcon } from "lucide-react";
+import { AlertCircleIcon, ExternalLinkIcon, RotateCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useOembed } from "@/components/hooks/queries/use-oembed";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { isHttpUrl, parseDisplayUrl, parseValidUrl } from "@/lib/common/url";
 import type { Oembed as OembedData } from "@/lib/preview/oembed";
@@ -96,65 +96,143 @@ export function Oembed({ title, url }: OembedProps) {
     const { data, mutate } = useOembed(oembedUrl);
 
     const oembed = data?.resolution === "found" ? data.oembed : null;
-    const previewTitle = oembed
-        ? (oembed.title ??
-          gt("{provider} preview", { provider: oembed.provider }))
-        : gt("Preview of {title}", { title: title ?? gt("Preview") });
+    const frameKey = JSON.stringify([
+        url,
+        attempt,
+        oembed?.provider,
+        oembed?.html,
+    ]);
+    const [prevFrameKey, setPrevFrameKey] = useState(frameKey);
+    const [status, setStatus] = useState<IframeStatus>("loading");
+
+    if (frameKey !== prevFrameKey) {
+        setPrevFrameKey(frameKey);
+        setStatus("loading");
+    }
 
     const handleRetry = useStableCallback(() => {
         setAttempt((current) => current + 1);
         mutate();
     });
 
+    const handleLoad = useStableCallback(() => {
+        setStatus((current) => (current === "loading" ? "settled" : current));
+    });
+
+    const handleTimeout = useStableCallback(() => {
+        setStatus((current) => (current === "loading" ? "timed-out" : current));
+    });
+
+    if (!isValidUrl) {
+        return <OembedBlocked />;
+    }
+
+    const displayOrigin = parseDisplayUrl(url);
+    const isLoading = status === "loading";
+    const previewTitle = oembed
+        ? (oembed.title ??
+          gt("{provider} preview", { provider: oembed.provider }))
+        : gt("Preview of {title}", { title: title ?? gt("Preview") });
+    const reloadLabel = gt("Reload preview");
+    const openExternalLabel = gt("Open in new tab");
+
     return (
-        <div className="flex size-full min-h-0 flex-col">
-            <div className="relative min-h-0 flex-1">
-                {isValidUrl ? (
-                    <OembedPreview
-                        key={JSON.stringify([
-                            url,
-                            attempt,
-                            oembed?.provider,
-                            oembed?.html,
-                        ])}
-                        oembed={oembed}
-                        title={previewTitle}
-                        url={url}
+        <div
+            className="flex size-full min-h-0 flex-col border-t"
+            data-slot="web-preview"
+        >
+            <div className="flex shrink-0 items-center gap-1.5 px-2.5 py-2">
+                <Button
+                    aria-label={reloadLabel}
+                    className="text-muted-foreground hover:text-foreground rounded-full"
+                    onClick={handleRetry}
+                    size="icon-sm"
+                    title={reloadLabel}
+                    variant="ghost"
+                >
+                    <RotateCwIcon
+                        aria-hidden
+                        className={cn(
+                            "size-3.5",
+                            isLoading &&
+                                "animate-spin motion-reduce:animate-none"
+                        )}
+                        focusable="false"
                     />
-                ) : (
+                </Button>
+
+                <span
+                    className="bg-foreground/4 dark:bg-foreground/6 flex min-w-0 flex-1 items-center gap-1.5 rounded-full px-2.5 py-1 forced-colors:border"
+                    title={url}
+                >
+                    <span className="text-muted-foreground min-w-0 truncate font-mono text-[11px] tracking-tight">
+                        {displayOrigin}
+                    </span>
+                </span>
+
+                <ButtonLink
+                    aria-label={openExternalLabel}
+                    className="text-muted-foreground hover:text-foreground rounded-full"
+                    href={url}
+                    rel="noopener noreferrer"
+                    size="icon-sm"
+                    target="_blank"
+                    title={openExternalLabel}
+                    variant="ghost"
+                >
+                    <ExternalLinkIcon
+                        aria-hidden
+                        className="size-3.5"
+                        focusable="false"
+                    />
+                </ButtonLink>
+            </div>
+
+            <div className="relative min-h-0 flex-1 border-t">
+                {status === "timed-out" ? (
                     <OembedBlocked />
+                ) : (
+                    <>
+                        <div
+                            aria-hidden={isLoading}
+                            className={cn(
+                                "size-full transition-opacity duration-300 motion-reduce:transition-none",
+                                isLoading && "invisible opacity-0"
+                            )}
+                        >
+                            <OembedFrame
+                                key={frameKey}
+                                oembed={oembed}
+                                onLoad={handleLoad}
+                                onTimeout={handleTimeout}
+                                title={previewTitle}
+                                url={url}
+                            />
+                        </div>
+                        {isLoading ? <OembedLoading /> : null}
+                    </>
                 )}
             </div>
-            {isValidUrl ? (
-                <div className="flex shrink-0 items-center justify-end gap-2 border-t p-2">
-                    <Button onClick={handleRetry} size="sm" variant="outline">
-                        <RotateCcwIcon className="size-4" />
-                        <T>Reload preview</T>
-                    </Button>
-                    <ButtonLink
-                        href={url}
-                        rel="noopener noreferrer"
-                        size="sm"
-                        target="_blank"
-                    >
-                        <ExternalLinkIcon aria-hidden className="size-4" />
-                        <T>Open in new tab</T>
-                    </ButtonLink>
-                </div>
-            ) : null}
         </div>
     );
 }
 
-interface OembedPreviewProps {
+interface OembedFrameProps {
     oembed: OembedData | null;
+    onLoad: () => void;
+    onTimeout: () => void;
     title: string;
     url: string;
 }
 
-function OembedPreview({ oembed, title, url }: OembedPreviewProps) {
+function OembedFrame({
+    oembed,
+    onLoad,
+    onTimeout,
+    title,
+    url,
+}: OembedFrameProps) {
     const timeout = useTimeout();
-    const [status, setStatus] = useState<IframeStatus>("loading");
 
     const directSrc = oembed ? getOembedIframeSrc(oembed) : null;
     const srcDoc =
@@ -164,47 +242,35 @@ function OembedPreview({ oembed, title, url }: OembedPreviewProps) {
     // Keep recovery controls available after navigation settles.
     const handleLoad = useStableCallback(() => {
         timeout.clear();
-        setStatus((current) => (current === "loading" ? "settled" : current));
+        onLoad();
     });
 
     useEffect(() => {
-        if (status !== "loading") {
-            return;
-        }
         timeout.start(PREVIEW_LOADING_TIMEOUT_MS, () => {
             log.warn("Preview navigation timed out.", {
                 host: parseDisplayUrl(url),
             });
-            setStatus("timed-out");
+            onTimeout();
         });
         return () => timeout.clear();
-    }, [status, timeout, url]);
-
-    if (status === "timed-out") {
-        return <OembedBlocked />;
-    }
+    }, [onTimeout, timeout, url]);
 
     return (
-        <>
-            {status === "loading" ? <OembedLoading /> : null}
-            {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: iframe load is a resource lifecycle event. */}
-            <iframe
-                allow={srcDoc ? undefined : OEMBED_IFRAME_ALLOW}
-                allowFullScreen={!srcDoc}
-                className="bg-background size-full border-0"
-                loading="eager"
-                onLoad={handleLoad}
-                referrerPolicy="strict-origin-when-cross-origin"
-                sandbox={
-                    directSrc
-                        ? OEMBED_DIRECT_IFRAME_SANDBOX
-                        : OEMBED_IFRAME_SANDBOX
-                }
-                src={srcDoc ? undefined : (directSrc ?? url)}
-                srcDoc={srcDoc}
-                title={title}
-            />
-        </>
+        // biome-ignore lint/a11y/noNoninteractiveElementInteractions: iframe load is a resource lifecycle event.
+        <iframe
+            allow={srcDoc ? undefined : OEMBED_IFRAME_ALLOW}
+            allowFullScreen={!srcDoc}
+            className="bg-background size-full border-0"
+            loading="eager"
+            onLoad={handleLoad}
+            referrerPolicy="strict-origin-when-cross-origin"
+            sandbox={
+                directSrc ? OEMBED_DIRECT_IFRAME_SANDBOX : OEMBED_IFRAME_SANDBOX
+            }
+            src={srcDoc ? undefined : (directSrc ?? url)}
+            srcDoc={srcDoc}
+            title={title}
+        />
     );
 }
 
@@ -212,18 +278,12 @@ function OembedLoading() {
     return (
         <div
             aria-live="polite"
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-center"
+            className="absolute inset-0 flex items-center justify-center"
             role="status"
         >
-            <Spinner aria-hidden className="text-muted-foreground size-5" />
-            <div className="space-y-1">
-                <p className="text-foreground text-sm font-medium">
-                    <T>Loading preview…</T>
-                </p>
-                <p className="text-muted-foreground max-w-sm text-sm text-balance">
-                    <T>Opening the page.</T>
-                </p>
-            </div>
+            <span className="text-muted-foreground animate-pulse text-xs leading-none motion-reduce:animate-none">
+                <T>Loading preview…</T>
+            </span>
         </div>
     );
 }
