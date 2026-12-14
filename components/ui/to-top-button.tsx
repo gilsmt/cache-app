@@ -40,7 +40,7 @@ export function ToTopButton({
     const scrollToTop = useStableCallback(
         (event: BaseUIEvent<React.MouseEvent<HTMLButtonElement>>) => {
             onClick?.(event);
-            if (event.defaultPrevented) {
+            if (event.defaultPrevented || event.baseUIHandlerPrevented) {
                 return;
             }
             getOwnerWindow().scrollTo({

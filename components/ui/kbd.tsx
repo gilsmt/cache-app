@@ -8,6 +8,7 @@ import { useClientOnly } from "@/components/ui/client-only";
 const CONTROL_KEY: ModifierLabelProps = { apple: "⌘", other: "Ctrl" };
 const ALT_KEY: ModifierLabelProps = { apple: "⌥", other: "Alt" };
 const SHIFT_KEY: ModifierLabelProps = { apple: "⇧", other: "Shift" };
+const SYSTEM_MODIFIER_KEYS = new Set(["mod", "alt", "shift"]);
 
 export function useSystemControlKey() {
     return useClientOnly(
@@ -21,6 +22,10 @@ export function useSystemAltKey() {
 
 export function useSystemShiftKey() {
     return useClientOnly(platform.os.apple ? SHIFT_KEY.apple : SHIFT_KEY.other);
+}
+
+export function isSystemModifierKey(key: string): boolean {
+    return SYSTEM_MODIFIER_KEYS.has(key.toLowerCase());
 }
 
 function splitComboKeys(combo: string) {

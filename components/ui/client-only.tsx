@@ -1,23 +1,12 @@
 "use client";
 
-import * as React from "react";
-
-function useClientBoundary() {
-    return React.useSyncExternalStore(
-        () => () => {
-            // No-op
-        },
-        () => "client",
-        () => "server"
-    );
-}
+import { useIsHydrated } from "@base-ui/utils/hydration";
+import type * as React from "react";
 
 export function useClientOnly<T>(value: T, fallback?: T): T | null {
-    const boundaryValue = useClientBoundary();
-    return boundaryValue === "server" ? (fallback ?? null) : value;
+    return useIsHydrated() ? value : (fallback ?? null);
 }
 
 export function ClientOnly({ children }: React.PropsWithChildren) {
-    const boundaryValue = useClientBoundary();
-    return boundaryValue === "server" ? null : children;
+    return useIsHydrated() ? children : null;
 }

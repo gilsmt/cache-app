@@ -57,7 +57,7 @@ export function ProgressCircle({
                 strokeWidth={ICON_STROKE_WIDTH}
             />
             <circle
-                className="transition-[stroke-dashoffset] ease-out motion-reduce:transition-none"
+                className="transition-[stroke-dashoffset,stroke] ease-out motion-reduce:transition-none"
                 cx={ICON_CENTER}
                 cy={ICON_CENTER}
                 fill="none"

@@ -33,16 +33,10 @@ const MEDIA_CATEGORY_ICON_BY_CATEGORY: Record<
 };
 
 export type AttachmentData =
-    | (FileUIPart & { id: string })
-    | (SourceDocumentUIPart & { id: string });
+    (FileUIPart & { id: string }) | (SourceDocumentUIPart & { id: string });
 
 type AttachmentMediaCategory =
-    | "image"
-    | "video"
-    | "audio"
-    | "document"
-    | "source"
-    | "unknown";
+    "image" | "video" | "audio" | "document" | "source" | "unknown";
 
 interface AttachmentItemContext {
     data: AttachmentData;

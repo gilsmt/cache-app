@@ -65,7 +65,7 @@ export function ToBottomButton({
     const scrollToBottom = useStableCallback(
         (event: BaseUIEvent<React.MouseEvent<HTMLButtonElement>>) => {
             onClick?.(event);
-            if (event.defaultPrevented) {
+            if (event.defaultPrevented || event.baseUIHandlerPrevented) {
                 return;
             }
             const viewport = viewportRef.current;

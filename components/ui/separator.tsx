@@ -15,8 +15,8 @@ export function Separator({
             {...props}
             className={cn(
                 hasChildren
-                    ? "text-muted-foreground before:bg-border/50 after:bg-border/50 flex shrink-0 items-center gap-3 before:flex-1 before:content-[''] after:flex-1 after:content-['']"
-                    : "bg-border/50 shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",
+                    ? "text-muted-foreground before:bg-border/75 after:bg-border/75 flex shrink-0 items-center gap-3 before:flex-1 before:content-[''] after:flex-1 after:content-['']"
+                    : "bg-border/75 shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",
                 hasChildren &&
                     orientation === "horizontal" &&
                     "w-full before:h-px after:h-px",

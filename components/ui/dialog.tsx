@@ -59,7 +59,7 @@ export function DialogPanel({
 }: useRender.ComponentProps<"div">) {
     const defaultProps = {
         className: cn(
-            "min-h-0 p-6 in-[[data-slot=dialog-popup]:has([data-slot=dialog-footer]:not(.border-t))]:pb-1 in-[[data-slot=dialog-popup]:has([data-slot=dialog-header])]:pt-1",
+            "min-h-0 p-6 in-[[data-slot=dialog-popup]:has([data-slot=dialog-footer]):not(:has([data-slot=dialog-footer].border-t))]:pb-1 in-[[data-slot=dialog-popup]:has([data-slot=dialog-header])]:pt-1",
             className
         ),
         "data-slot": "dialog-panel",
