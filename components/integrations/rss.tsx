@@ -39,11 +39,11 @@ const { useStore: useRssManageStore, actions: rssManageStoreActions } =
 const RssFeedItemContext = React.createContext<FeedViewModel | null>(null);
 
 function useRssFeedItemContext(): FeedViewModel {
-    const feed = React.use(RssFeedItemContext);
-    if (!feed) {
+    const context = React.use(RssFeedItemContext);
+    if (!context) {
         throw new Error("RSS feed item parts must be used within RssFeedItem.");
     }
-    return feed;
+    return context;
 }
 
 export function openRssManageDialog() {

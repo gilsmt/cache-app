@@ -21,11 +21,7 @@ import { CACHE_EXTENSION_DOWNLOAD_URL } from "@/lib/common/constants";
 export type IntegrationDirection = "destination" | "source";
 
 export type IntegrationActionRole =
-    | "connect"
-    | "copy"
-    | "import"
-    | "open"
-    | "sync";
+    "connect" | "copy" | "import" | "open" | "sync";
 
 export type IntegrationConnectionSignal =
     | {
@@ -227,7 +223,7 @@ export const INTEGRATION_DEFINITIONS = [
         description: msg("Bookmarks you save in your browser"),
         direction: "source",
         hint: msg(
-            "Use the Cache extension to import Chrome bookmarks. Browser edits and deletions leave your existing saves in Cache."
+            "The best way to use the Cache App. Use the Cache extension to import Chrome bookmarks. Browser edits and deletions leave your existing saves in Cache."
         ),
         id: "chrome",
         label: "Chrome",

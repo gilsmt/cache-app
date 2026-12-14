@@ -111,9 +111,10 @@ interface UseIntegrationActionsResult {
 
 interface IntegrationsListContext {
     connectedIntegrations: ReadonlySet<IntegrationId>;
+    isExtensionInstalled: boolean;
 }
 
-interface IntegrationItemContext {
+interface IntegrationsListItemContext {
     actionState: UseIntegrationActionsResult;
     description: string;
     integration: Integration;
@@ -138,17 +139,17 @@ function useIntegrationsListContext(): IntegrationsListContext {
     const context = React.use(IntegrationsListContext);
     if (!context) {
         throw new Error(
-            "Integrations list parts must be used within Integrations."
+            "Integrations list parts must be used within IntegrationsListContent."
         );
     }
     return context;
 }
 
-const IntegrationItemContext =
-    React.createContext<IntegrationItemContext | null>(null);
+const IntegrationsListItemContext =
+    React.createContext<IntegrationsListItemContext | null>(null);
 
-function useIntegrationItemContext(): IntegrationItemContext {
-    const context = React.use(IntegrationItemContext);
+function useIntegrationsListItemContext(): IntegrationsListItemContext {
+    const context = React.use(IntegrationsListItemContext);
     if (!context) {
         throw new Error(
             "Integration item parts must be used within IntegrationsListItem."
@@ -361,32 +362,33 @@ interface IntegrationsProps {
 }
 
 export function Integrations({ connectedIntegrations }: IntegrationsProps) {
-    const contextValue: IntegrationsListContext = { connectedIntegrations };
-
     return (
-        <IntegrationsListContext value={contextValue}>
-            <IntegrationsList data-sidebar-collapsible="">
-                <IntegrationsListTrigger>
-                    <T>Integrations</T>
-                </IntegrationsListTrigger>
-                <IntegrationsListPanel>
-                    <IntegrationsListContent>
-                        {(integration) => (
-                            <IntegrationsListItem
-                                integration={integration}
-                                key={integration.id}
-                            >
-                                <IntegrationsListItemValue />
-                                <IntegrationsListItemControls />
-                            </IntegrationsListItem>
-                        )}
-                    </IntegrationsListContent>
-                    <IntegrationsListDisclaimer />
-                </IntegrationsListPanel>
-                <RssManageDialog />
-                <MarkdownImportDialog />
-            </IntegrationsList>
-        </IntegrationsListContext>
+        <IntegrationsList data-sidebar-collapsible="">
+            <IntegrationsListTrigger>
+                <T>Integrations</T>
+            </IntegrationsListTrigger>
+            <IntegrationsListPanel>
+                <IntegrationsListContent
+                    connectedIntegrations={connectedIntegrations}
+                >
+                    {(integration) => (
+                        <IntegrationsListItem
+                            integration={integration}
+                            key={integration.id}
+                        >
+                            <IntegrationsListItemIcon />
+                            <IntegrationsListItemTrigger>
+                                {integration.label}
+                            </IntegrationsListItemTrigger>
+                            <IntegrationsListItemControls />
+                        </IntegrationsListItem>
+                    )}
+                </IntegrationsListContent>
+                <IntegrationsListDisclaimer />
+            </IntegrationsListPanel>
+            <RssManageDialog />
+            <MarkdownImportDialog />
+        </IntegrationsList>
     );
 }
 
@@ -452,7 +454,7 @@ function IntegrationsListTrigger({
                     className="-ml-0.5"
                     focusable="false"
                 />
-                <Kbd className="invisible ml-auto bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-has-data-open/collapsible:hidden">
+                <Kbd className="invisible ml-auto bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-data-open/collapsible:hidden">
                     <KbdCombo keys="mod+shift+i" />
                 </Kbd>
             </PreviewCardTrigger>
@@ -485,10 +487,9 @@ function IntegrationsListTrigger({
     );
 }
 
-interface IntegrationsListPanelProps
-    extends React.ComponentProps<typeof CollapsiblePanel> {}
-
-function IntegrationsListPanel(props: IntegrationsListPanelProps) {
+function IntegrationsListPanel(
+    props: React.ComponentProps<typeof CollapsiblePanel>
+) {
     return <CollapsiblePanel {...props} />;
 }
 
@@ -498,37 +499,48 @@ interface IntegrationsListContentProps
         "children"
     > {
     children: (integration: Integration, index: number) => React.ReactNode;
+    connectedIntegrations: ReadonlySet<IntegrationId>;
 }
 
 function IntegrationsListContent({
     children,
+    connectedIntegrations,
     ...props
 }: IntegrationsListContentProps) {
+    const isExtensionInstalled = useIsExtensionInstalled();
+
+    const contextValue: IntegrationsListContext = {
+        connectedIntegrations,
+        isExtensionInstalled,
+    };
+
     return (
-        <CollapsibleListVertical
-            {...props}
-            collapsedPreview={<IntegrationsListOverflowPreview />}
-            maxVisible={INTEGRATIONS_LIST_MAX_VISIBLE}
-            triggerProps={{ className: "ml-1.25" }}
-        >
-            {INTEGRATION_DEFINITIONS.map(children)}
-        </CollapsibleListVertical>
+        <IntegrationsListContext value={contextValue}>
+            <CollapsibleListVertical
+                {...props}
+                collapsedPreview={<IntegrationsListOverflowPreview />}
+                maxVisible={INTEGRATIONS_LIST_MAX_VISIBLE}
+                triggerProps={{ className: "ml-1.25" }}
+            >
+                {INTEGRATION_DEFINITIONS.map(children)}
+            </CollapsibleListVertical>
+        </IntegrationsListContext>
     );
 }
 
 function IntegrationsListOverflowPreview() {
-    const previewIntegrations = INTEGRATION_DEFINITIONS.slice(
+    const integrations = INTEGRATION_DEFINITIONS.slice(
         INTEGRATIONS_LIST_MAX_VISIBLE,
         INTEGRATIONS_LIST_MAX_VISIBLE + INTEGRATIONS_LIST_OVERFLOW_PREVIEW_COUNT
     );
 
-    if (previewIntegrations.length === 0) {
+    if (integrations.length === 0) {
         return null;
     }
 
     return (
         <AvatarGroup aria-hidden="true" className="-space-x-1.5">
-            {previewIntegrations.map((integration) => {
+            {integrations.map((integration) => {
                 const PreviewIcon = getIntegrationIcon(integration.id);
 
                 return (
@@ -557,8 +569,8 @@ function IntegrationsListItem({
     integration,
 }: IntegrationsListItemProps) {
     const m = useMessages();
-    const { connectedIntegrations } = useIntegrationsListContext();
-    const isExtensionInstalled = useIsExtensionInstalled();
+    const { connectedIntegrations, isExtensionInstalled } =
+        useIntegrationsListContext();
     const actionState = useIntegrationActions({
         integration,
         isConnected: connectedIntegrations.has(integration.id),
@@ -566,14 +578,14 @@ function IntegrationsListItem({
         m,
     });
 
-    const contextValue: IntegrationItemContext = {
+    const contextValue: IntegrationsListItemContext = {
         actionState,
         description: m(integration.description),
         integration,
     };
 
     return (
-        <IntegrationItemContext value={contextValue}>
+        <IntegrationsListItemContext value={contextValue}>
             <PreviewCard>
                 <PreviewCardTrigger
                     render={
@@ -603,92 +615,102 @@ function IntegrationsListItem({
                     </PreviewCardDescription>
                 </PreviewCardPopup>
             </PreviewCard>
-        </IntegrationItemContext>
+        </IntegrationsListItemContext>
     );
 }
 
-function IntegrationsListItemValue() {
-    const { actionState, description, integration } =
-        useIntegrationItemContext();
+function IntegrationsListItemIcon() {
+    const { integration } = useIntegrationsListItemContext();
 
-    const { actions, actionStatus } = actionState;
-
-    const primaryAction = resolvePrimaryAction(actions);
-    const isAnyActionLoading = actions.some((action) => action.isLoading);
     const IntegrationIcon = getIntegrationIcon(integration.id);
 
     return (
-        <>
-            <Avatar aria-hidden className="size-6 rounded-md">
-                <AvatarFallback className="rounded-md">
-                    <IntegrationIcon
-                        aria-hidden
-                        className="size-3.5 shrink-0"
-                        focusable="false"
-                    />
-                </AvatarFallback>
-            </Avatar>
-            {primaryAction ? (
-                <button
-                    className="min-w-0 cursor-pointer text-left text-sm leading-snug font-medium after:absolute after:inset-0 disabled:cursor-default"
-                    disabled={isAnyActionLoading}
-                    onClick={primaryAction.onClick}
-                    type="button"
-                >
-                    {integration.label}
-                </button>
-            ) : (
-                <span className="min-w-0 text-sm leading-snug font-medium">
-                    {integration.label}
-                </span>
-            )}
-            <span
-                className={cn(
-                    "text-muted-foreground pointer-events-none col-start-3 row-start-1 justify-self-end truncate text-right text-[11px] leading-snug opacity-0 sm:opacity-100 sm:group-focus-within:opacity-0 sm:group-hover:opacity-0",
-                    actionStatus !== null && "sm:opacity-0"
-                )}
-            >
-                {description}
+        <Avatar aria-hidden className="size-6 rounded-md">
+            <AvatarFallback className="rounded-md">
+                <IntegrationIcon
+                    aria-hidden
+                    className="size-3.5 shrink-0"
+                    focusable="false"
+                />
+            </AvatarFallback>
+        </Avatar>
+    );
+}
+
+function IntegrationsListItemTrigger({ children }: React.PropsWithChildren) {
+    const { actionState } = useIntegrationsListItemContext();
+
+    const primaryAction = resolvePrimaryAction(actionState.actions);
+
+    if (!primaryAction) {
+        return (
+            <span className="min-w-0 text-sm leading-snug font-medium">
+                {children}
             </span>
-        </>
+        );
+    }
+
+    const isAnyActionLoading = actionState.actions.some(
+        (action) => action.isLoading
+    );
+
+    return (
+        <button
+            className="min-w-0 cursor-pointer text-left text-sm leading-snug font-medium after:absolute after:inset-0 disabled:cursor-default"
+            disabled={isAnyActionLoading}
+            onClick={primaryAction.onClick}
+            type="button"
+        >
+            {children}
+        </button>
     );
 }
 
 function IntegrationsListItemControls() {
-    const { actionState } = useIntegrationItemContext();
+    const { actionState, description } = useIntegrationsListItemContext();
 
     const { actions, actionStatus } = actionState;
-
-    if (!actions.length) {
-        return null;
-    }
-
+    const hasActions = actions.length > 0;
     const hasActionStatus = actionStatus !== null;
 
     return (
-        <div
-            className={cn(
-                "text-muted-foreground z-10 col-start-3 row-start-1 -mr-2.5 flex w-fit min-w-0 shrink-0 items-center justify-end justify-self-end leading-snug",
-                hasActionStatus
-                    ? "pointer-events-auto opacity-100"
-                    : "pointer-events-auto opacity-100 sm:pointer-events-none sm:opacity-0 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100"
-            )}
-        >
-            <IntegrationsListItemStatus tone={actionStatus?.tone}>
-                {actionStatus?.message}
-            </IntegrationsListItemStatus>
-            {actions.map((action) => (
-                <Button
-                    className="rounded-full text-xs!"
-                    isLoading={action.isLoading}
-                    key={action.role}
-                    onClick={action.onControlClick}
-                    size="sm"
-                    variant="ghost"
+        <div className="grid min-w-0 items-center justify-items-end *:col-start-1 *:row-start-1">
+            <span
+                className={cn(
+                    "text-muted-foreground pointer-events-none max-w-full truncate text-right text-[11px] leading-snug opacity-0 sm:opacity-100",
+                    hasActions &&
+                        "sm:group-focus-within:opacity-0 sm:group-hover:opacity-0",
+                    hasActionStatus && "sm:opacity-0"
+                )}
+            >
+                {description}
+            </span>
+            {hasActions ? (
+                <div
+                    className={cn(
+                        "text-muted-foreground z-10 -mr-2.5 flex w-fit min-w-0 shrink-0 items-center justify-end leading-snug",
+                        hasActionStatus
+                            ? "pointer-events-auto opacity-100"
+                            : "pointer-events-auto opacity-100 sm:pointer-events-none sm:opacity-0 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100"
+                    )}
                 >
-                    {action.label}
-                </Button>
-            ))}
+                    <IntegrationsListItemStatus tone={actionStatus?.tone}>
+                        {actionStatus?.message}
+                    </IntegrationsListItemStatus>
+                    {actions.map((action) => (
+                        <Button
+                            className="rounded-full text-xs!"
+                            isLoading={action.isLoading}
+                            key={action.role}
+                            onClick={action.onControlClick}
+                            size="sm"
+                            variant="ghost"
+                        >
+                            {action.label}
+                        </Button>
+                    ))}
+                </div>
+            ) : null}
         </div>
     );
 }

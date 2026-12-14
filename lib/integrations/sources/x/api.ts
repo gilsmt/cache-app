@@ -314,7 +314,7 @@ export async function listXBookmarks(
     /** True when the page cap stopped pagination before the feed ended. */
     truncated: boolean;
 }> {
-    const items: ArtifactImportInput[] = [];
+    const bookmarks: ArtifactImportInput[] = [];
     let nextToken: string | null = null;
 
     for (let page = 0; page < MAX_BOOKMARK_PAGES; page += 1) {
@@ -341,7 +341,7 @@ export async function listXBookmarks(
         for (const item of pagePayload.data) {
             const bookmark = parseBookmark(item, pagePayload.includesLookup);
             if (bookmark) {
-                items.push(bookmark);
+                bookmarks.push(bookmark);
             }
         }
 
@@ -355,7 +355,7 @@ export async function listXBookmarks(
     // fetched; report it so the UI can say so instead of failing the whole
     // import.
     return {
-        bookmarks: items,
+        bookmarks,
         complete: nextToken === null,
         truncated: nextToken !== null,
     };

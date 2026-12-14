@@ -135,10 +135,7 @@ export type CobaltErrorCode =
     | string;
 
 export type CobaltErrorCategory =
-    | "rate_limited"
-    | "fetch_failed"
-    | "not_found"
-    | "other";
+    "rate_limited" | "fetch_failed" | "not_found" | "other";
 
 export function classifyCobaltError(
     code: CobaltErrorCode | null | undefined
