@@ -1,17 +1,19 @@
-import { escapeUTF8 } from "entities";
+import { generateRssFeed } from "feedsmith";
+import * as z from "zod";
 import { BASE_URL } from "@/lib/common/constants";
 
 const revalidate = 3600;
 
-interface Release {
-    body: string;
-    html_url: string;
-    id: number;
-    name: string;
-    prerelease: boolean;
-    published_at: string;
-    tag_name: string;
-}
+const ReleasesSchema = z.array(
+    z.object({
+        body: z.string().nullish(),
+        html_url: z.string(),
+        name: z.string().nullish(),
+        prerelease: z.boolean(),
+        published_at: z.iso.datetime(),
+        tag_name: z.string(),
+    })
+);
 
 export async function GET() {
     try {
@@ -22,36 +24,25 @@ export async function GET() {
                 next: { revalidate },
             }
         );
-        const releases: Release[] = await response.json();
-
-        const itemEntries: string[] = [];
-        for (const release of releases || []) {
-            if (release.prerelease) {
-                continue;
-            }
-            const releaseUrl = escapeUTF8(release.html_url);
-            itemEntries.push(`
-        <item>
-          <title>${escapeUTF8(release.name || release.tag_name)}</title>
-          <link>${releaseUrl}</link>
-          <guid isPermaLink="true">${releaseUrl}</guid>
-          <pubDate>${new Date(release.published_at).toUTCString()}</pubDate>
-          <description>${escapeUTF8(release.body || "")}</description>
-        </item>
-      `);
+        if (!response.ok) {
+            return new Response("Service Unavailable", { status: 503 });
         }
-        const items = itemEntries.join("");
-
-        const xml = `<?xml version="1.0" encoding="UTF-8" ?>
-      <rss version="2.0">
-        <channel>
-          <title>Cache App Changelog</title>
-          <link>${escapeUTF8(`${BASE_URL}/changelog`)}</link>
-          <description>Latest changes, fixes and updates in Cache App.</description>
-          <language>en-us</language>
-          ${items}
-        </channel>
-      </rss>`;
+        const releases = ReleasesSchema.parse(await response.json());
+        const xml = generateRssFeed({
+            title: "Cache App Changelog",
+            link: `${BASE_URL}/changelog`,
+            description: "Latest changes, fixes and updates in Cache App.",
+            language: "en-us",
+            items: releases
+                .filter((release) => !release.prerelease)
+                .map((release) => ({
+                    title: release.name || release.tag_name,
+                    link: release.html_url,
+                    guid: { isPermaLink: true, value: release.html_url },
+                    pubDate: new Date(release.published_at),
+                    description: release.body || "",
+                })),
+        });
 
         return new Response(xml, {
             headers: {
