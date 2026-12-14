@@ -12,7 +12,7 @@ import {
 import { Integrations } from "@/components/integrations/list";
 import { ItemsStateProvider } from "@/components/session/items";
 import { ItemsList } from "@/components/session/list";
-import { SidebarPanel } from "@/components/session/sidebar";
+import { SidebarNavigation } from "@/components/session/sidebar";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { listArtifacts } from "@/lib/artifacts/service";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -85,7 +85,7 @@ export default async function LibraryPage() {
                         lockedItemCount={lockedItemCount}
                         totalItemCount={totalItemCount}
                     >
-                        <SidebarPanel>
+                        <SidebarNavigation>
                             <Integrations
                                 connectedIntegrations={connectedIntegrations}
                             />
@@ -94,7 +94,7 @@ export default async function LibraryPage() {
                             >
                                 <Collections />
                             </ErrorBoundary>
-                        </SidebarPanel>
+                        </SidebarNavigation>
                     </ItemsList>
                 </CollectionsProvider>
             </DimensionCacheProvider>

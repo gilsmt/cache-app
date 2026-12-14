@@ -21,21 +21,26 @@ import {
 import { AutomationsCount } from "@/components/automations/count";
 import { CommentsCount } from "@/components/comments/count";
 import { DeletedCount } from "@/components/deleted/count";
-import { NewThreadNavigationItem } from "@/components/session/new-thread";
+import { NewThreadSidebarLinkItem } from "@/components/threads/new-thread";
 import { OfflineBadge } from "@/components/ui/offline";
 import {
     Sidebar,
     SidebarContent,
     SidebarGroup,
+    SidebarHeader,
+    SidebarHotkey,
     SidebarItem,
+    SidebarItemShortcut,
+    SidebarItemTrailing,
+    SidebarItemValue,
+    SidebarLinkItem,
     SidebarMenu,
     SidebarMenuLinkItem,
     SidebarMenuPopup,
     SidebarMenuTrigger,
-    SidebarNavigationHotkey,
-    SidebarNavigationItem,
     SidebarRail,
     SidebarTrigger,
+    SidebarTriggerIcon,
 } from "@/components/ui/sidebar";
 
 const LIBRARY_NAVIGATION = {
@@ -62,7 +67,7 @@ const DELETED_NAVIGATION = {
     shortcutKeys: "mod+alt+r",
 };
 
-export function SidebarPanel({
+export function SidebarNavigation({
     children,
     className,
     ...props
@@ -70,7 +75,7 @@ export function SidebarPanel({
     return (
         <Sidebar {...props} className={cn("pt-0", className)}>
             <SidebarContent className="gap-3 py-8 lg:top-0 lg:max-h-dvh">
-                <div className="flex items-center justify-between gap-1">
+                <SidebarHeader>
                     <AccountMenu>
                         <SidebarItem
                             className="px-2 opacity-100 data-popup-open:before:opacity-100"
@@ -86,61 +91,91 @@ export function SidebarPanel({
                         </AccountMenuPopup>
                     </AccountMenu>
                     <OfflineBadge />
-                    <SidebarTrigger />
-                </div>
-                <SidebarNavigationHotkey {...LIBRARY_NAVIGATION} />
-                <SidebarNavigationHotkey {...AUTOMATIONS_NAVIGATION} />
-                <SidebarNavigationHotkey {...COMMENTS_NAVIGATION} />
-                <SidebarNavigationHotkey {...DELETED_NAVIGATION} />
+                    <SidebarTrigger>
+                        <SidebarTriggerIcon />
+                    </SidebarTrigger>
+                </SidebarHeader>
+                <SidebarHotkey {...LIBRARY_NAVIGATION} />
+                <SidebarHotkey {...AUTOMATIONS_NAVIGATION} />
+                <SidebarHotkey {...COMMENTS_NAVIGATION} />
+                <SidebarHotkey {...DELETED_NAVIGATION} />
                 <nav aria-label="Main navigation">
                     <SidebarGroup>
-                        <SidebarNavigationItem
-                            {...LIBRARY_NAVIGATION}
-                            icon={<Compass />}
+                        <SidebarLinkItem
+                            href={LIBRARY_NAVIGATION.href}
+                            label={LIBRARY_NAVIGATION.label}
                         >
-                            <T>Library</T>
-                        </SidebarNavigationItem>
-                        <SidebarNavigationItem
-                            {...AUTOMATIONS_NAVIGATION}
-                            icon={<Clock />}
-                            trailing={
+                            <Compass aria-hidden />
+                            <SidebarItemValue>
+                                <T>Library</T>
+                            </SidebarItemValue>
+                            <SidebarItemShortcut
+                                keys={LIBRARY_NAVIGATION.shortcutKeys}
+                            />
+                        </SidebarLinkItem>
+                        <SidebarLinkItem
+                            href={AUTOMATIONS_NAVIGATION.href}
+                            label={AUTOMATIONS_NAVIGATION.label}
+                        >
+                            <Clock aria-hidden />
+                            <SidebarItemValue>
+                                <T>Automations</T>
+                            </SidebarItemValue>
+                            <SidebarItemTrailing>
                                 <Suspense>
                                     <AutomationsCount />
                                 </Suspense>
-                            }
-                        >
-                            <T>Automations</T>
-                        </SidebarNavigationItem>
-                        <NewThreadNavigationItem />
+                                <SidebarItemShortcut
+                                    keys={AUTOMATIONS_NAVIGATION.shortcutKeys}
+                                />
+                            </SidebarItemTrailing>
+                        </SidebarLinkItem>
+                        <NewThreadSidebarLinkItem />
                         <SidebarMenu>
-                            <SidebarMenuTrigger
-                                icon={<LayoutFreeform />}
-                                label={msg("More navigation")}
-                            >
-                                <T context="sidebar.more-menu">More</T>
+                            <SidebarMenuTrigger label={msg("More navigation")}>
+                                <LayoutFreeform aria-hidden />
+                                <SidebarItemValue>
+                                    <T context="sidebar.more-menu">More</T>
+                                </SidebarItemValue>
                             </SidebarMenuTrigger>
                             <SidebarMenuPopup>
                                 <SidebarMenuLinkItem
-                                    {...COMMENTS_NAVIGATION}
-                                    icon={<MessageSquare />}
-                                    trailing={
+                                    href={COMMENTS_NAVIGATION.href}
+                                    label={COMMENTS_NAVIGATION.label}
+                                >
+                                    <MessageSquare aria-hidden />
+                                    <SidebarItemValue>
+                                        <T>Comments</T>
+                                    </SidebarItemValue>
+                                    <SidebarItemTrailing>
                                         <Suspense>
                                             <CommentsCount />
                                         </Suspense>
-                                    }
-                                >
-                                    <T>Comments</T>
+                                        <SidebarItemShortcut
+                                            keys={
+                                                COMMENTS_NAVIGATION.shortcutKeys
+                                            }
+                                        />
+                                    </SidebarItemTrailing>
                                 </SidebarMenuLinkItem>
                                 <SidebarMenuLinkItem
-                                    {...DELETED_NAVIGATION}
-                                    icon={<History />}
-                                    trailing={
+                                    href={DELETED_NAVIGATION.href}
+                                    label={DELETED_NAVIGATION.label}
+                                >
+                                    <History aria-hidden />
+                                    <SidebarItemValue>
+                                        <T>Recently deleted</T>
+                                    </SidebarItemValue>
+                                    <SidebarItemTrailing>
                                         <Suspense>
                                             <DeletedCount />
                                         </Suspense>
-                                    }
-                                >
-                                    <T>Recently deleted</T>
+                                        <SidebarItemShortcut
+                                            keys={
+                                                DELETED_NAVIGATION.shortcutKeys
+                                            }
+                                        />
+                                    </SidebarItemTrailing>
                                 </SidebarMenuLinkItem>
                             </SidebarMenuPopup>
                         </SidebarMenu>

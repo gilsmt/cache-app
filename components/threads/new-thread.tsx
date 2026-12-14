@@ -3,7 +3,7 @@
 import { msg, T } from "gt-next";
 import { SquarePen } from "lucide-react";
 import * as React from "react";
-import { SidebarNavigationItem } from "@/components/ui/sidebar";
+import { SidebarItemValue, SidebarLinkItem } from "@/components/ui/sidebar";
 
 interface NewThreadDraftContext {
     generation: number;
@@ -40,17 +40,19 @@ export function NewThreadDraftProvider({ children }: React.PropsWithChildren) {
     );
 }
 
-export function NewThreadNavigationItem() {
+export function NewThreadSidebarLinkItem() {
     const draft = useNewThreadDraft();
 
     return (
-        <SidebarNavigationItem
+        <SidebarLinkItem
             href="/c/new"
-            icon={<SquarePen />}
             label={msg("New chat")}
             onNavigate={draft?.start}
         >
-            <T>New chat</T>
-        </SidebarNavigationItem>
+            <SquarePen aria-hidden />
+            <SidebarItemValue>
+                <T>New chat</T>
+            </SidebarItemValue>
+        </SidebarLinkItem>
     );
 }

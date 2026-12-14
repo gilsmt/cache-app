@@ -8,6 +8,7 @@ import type {
 import { useAnimationFrame } from "@base-ui/utils/useAnimationFrame";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
+import { useTimeout } from "@base-ui/utils/useTimeout";
 import { Markdown } from "@pierre/words/react";
 import type { FileUIPart, UIMessage } from "ai";
 import { getToolName, isToolUIPart } from "ai";
@@ -31,7 +32,6 @@ import type { ErrorInfo } from "next/error";
 import { catchError } from "next/error";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { ThinkingOrb } from "thinking-orbs";
 import {
     Composer,
     ComposerAttachButton,
@@ -42,8 +42,8 @@ import {
     CopyResponseButton,
     ReadAloudResponseButton,
     useComposerContext,
-} from "@/components/session/composer";
-import { useNewThreadDraft } from "@/components/session/new-thread";
+} from "@/components/composer/composer";
+import { useNewThreadDraft } from "@/components/threads/new-thread";
 import {
     Alert,
     AlertAction,
@@ -57,6 +57,11 @@ import { Button } from "@/components/ui/button";
 import { CollapsibleListHorizontal } from "@/components/ui/collapsible-list";
 import { ErrorMessage } from "@/components/ui/error-message";
 import { Textarea } from "@/components/ui/textarea";
+import {
+    Thinking,
+    ThinkingIndicator,
+    ThinkingValue,
+} from "@/components/ui/thinking";
 import { ToBottomButton } from "@/components/ui/to-bottom-button";
 import { getErrorMessage } from "@/lib/common/error";
 import { isComposingEvent, isSubmitKey } from "@/lib/common/keyboard";
@@ -154,7 +159,7 @@ function useThreadDictation(
     const pressRef = React.useRef<DictationPress | null>(null);
     const permissionRef = React.useRef<object | null>(null);
     const compositionRef = React.useRef<"idle" | "active" | "settling">("idle");
-    const compositionTimerRef = React.useRef<number | undefined>(undefined);
+    const compositionTimer = useTimeout();
     const pendingCaretRef = React.useRef<{
         caret: number;
         text: string;
@@ -389,13 +394,13 @@ function useThreadDictation(
             if (onSubmitRequestRef.current === requestSend) {
                 onSubmitRequestRef.current = null;
             }
-            window.clearTimeout(compositionTimerRef.current);
+            compositionTimer.clear();
             compositionRef.current = "idle";
             permissionRef.current = null;
             pendingCaretRef.current = null;
             cancel();
         };
-    }, [cancel, onSubmitRequestRef, requestSend]);
+    }, [cancel, compositionTimer, onSubmitRequestRef, requestSend]);
 
     React.useEffect(() => {
         const form = inputRef.current?.form;
@@ -424,7 +429,7 @@ function useThreadDictation(
     }, [cancel, inputRef, phase]);
 
     const handleCompositionStart = useStableCallback(() => {
-        window.clearTimeout(compositionTimerRef.current);
+        compositionTimer.clear();
         compositionRef.current = "active";
         const session = sessionRef.current;
         if (session) {
@@ -434,14 +439,13 @@ function useThreadDictation(
 
     const handleCompositionEnd = useStableCallback(() => {
         compositionRef.current = "settling";
-        window.clearTimeout(compositionTimerRef.current);
-        compositionTimerRef.current = window.setTimeout(() => {
+        compositionTimer.start(0, () => {
             compositionRef.current = "idle";
             const session = sessionRef.current;
             if (session?.awaitingComposition) {
                 finish(session, false);
             }
-        }, 0);
+        });
     });
 
     const handleDraftChange = useStableCallback(
@@ -904,12 +908,12 @@ export function Thread({
                             )}
                             {(status === "submitted" || isAwaitingFirstToken) &&
                             !hasActiveThreadTools ? (
-                                <div className="flex items-center gap-2 px-1 py-1">
-                                    <ThinkingOrb size={20} state="shaping" />
-                                    <span className="text-muted-foreground text-sm">
+                                <Thinking className="px-1 py-1">
+                                    <ThinkingIndicator />
+                                    <ThinkingValue>
                                         <T>Thinking…</T>
-                                    </span>
-                                </div>
+                                    </ThinkingValue>
+                                </Thinking>
                             ) : null}
                         </div>
                     </ThreadListErrorBoundary>
@@ -1005,7 +1009,9 @@ export function ThreadMessage({
                 {text ? (
                     <Bubble align="end" variant="muted">
                         <BubbleContent>
-                            <Markdown mode="static">{text}</Markdown>
+                            <Markdown math mode="static">
+                                {text}
+                            </Markdown>
                         </BubbleContent>
                     </Bubble>
                 ) : null}
@@ -1039,6 +1045,7 @@ export function ThreadMessage({
                 <Markdown
                     className="text-sm leading-relaxed"
                     isAnimating={isStreaming}
+                    math
                     mode="streaming"
                 >
                     {text}
@@ -1195,12 +1202,12 @@ interface ThreadToolRowProps {
 function ThreadToolRow({ name, state }: ThreadToolRowProps) {
     if (isActiveThreadToolState(state)) {
         return (
-            <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                <ThinkingOrb size={20} state="shaping" />
-                <span>
+            <Thinking className="text-xs">
+                <ThinkingIndicator />
+                <ThinkingValue>
                     <ThreadToolLabel name={name} />…
-                </span>
-            </div>
+                </ThinkingValue>
+            </Thinking>
         );
     }
 
@@ -1244,6 +1251,14 @@ function ThreadComposerInput() {
     const inputRef = React.useRef<HTMLTextAreaElement>(null);
     const dictation = useThreadDictation(inputRef);
 
+    const {
+        cancel: cancelDictation,
+        handleCompositionEnd,
+        handleCompositionStart,
+        handleDraftChange,
+        phase,
+    } = dictation;
+
     const handleKeyDown = useStableCallback(
         (event: BaseUIEvent<React.KeyboardEvent<HTMLInputElement>>) => {
             if (event.defaultPrevented) {
@@ -1252,7 +1267,7 @@ function ThreadComposerInput() {
             if (event.key === "Escape") {
                 // In the absence of suggestions, Escape must not clear the draft.
                 event.preventBaseUIHandler();
-                if (!isComposingEvent(event) && dictation.cancel()) {
+                if (!isComposingEvent(event) && cancelDictation()) {
                     event.preventDefault();
                 }
                 return;
@@ -1270,7 +1285,7 @@ function ThreadComposerInput() {
     return (
         <ComposerInput
             onKeyDown={handleKeyDown}
-            onValueChange={dictation.handleDraftChange}
+            onValueChange={handleDraftChange}
             open={false}
             openOnInputClick={false}
             render={
@@ -1279,8 +1294,8 @@ function ThreadComposerInput() {
                     className="block w-full text-base sm:text-sm"
                     enterKeyHint="send"
                     isUnstyled
-                    onCompositionEnd={dictation.handleCompositionEnd}
-                    onCompositionStart={dictation.handleCompositionStart}
+                    onCompositionEnd={handleCompositionEnd}
+                    onCompositionStart={handleCompositionStart}
                     placeholder={gt("Ask Cache")}
                     ref={inputRef}
                     size="sm"
@@ -1294,9 +1309,7 @@ function ThreadComposerInput() {
                 <ComposerAttachButton />
                 <div className="flex items-center gap-1 px-2.5 pt-1">
                     <ThreadComposerDictateButton dictation={dictation} />
-                    <ComposerSubmitButton
-                        acceptsDictation={dictation.phase !== "idle"}
-                    />
+                    <ComposerSubmitButton acceptsDictation={phase !== "idle"} />
                 </div>
             </div>
         </ComposerInput>

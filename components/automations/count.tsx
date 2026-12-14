@@ -16,5 +16,9 @@ export async function AutomationsCount() {
         return null;
     }
 
-    return <span className="text-xs opacity-80">{count}</span>;
+    return (
+        <span className="text-xs opacity-80" data-sidebar="item-count">
+            {count}
+        </span>
+    );
 }

@@ -125,15 +125,13 @@ function useThreadsListContext(): ThreadsListContext {
 const ThreadsListItemContext = React.createContext<ThreadListItem | null>(null);
 
 function useThreadsListItemContext(): ThreadListItem {
-    const item = React.use(ThreadsListItemContext);
-
-    if (!item) {
+    const context = React.use(ThreadsListItemContext);
+    if (!context) {
         throw new Error(
             "ThreadsListItem compound components must be used within ThreadsListItem."
         );
     }
-
-    return item;
+    return context;
 }
 
 const { useStore: useThreadsListStore } = createStore({
@@ -193,6 +191,7 @@ function groupThreadsByUpdatedAt(
         groupId,
         threads: [] as ThreadListItem[],
     }));
+
     const groupById = new Map<RelativeDateGroupId, ThreadGroup>(
         groups.map((group) => [group.groupId, group])
     );
@@ -735,7 +734,7 @@ function ThreadsListGroupLabel({
         <div
             {...props}
             className={cn(
-                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5",
+                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5 pr-0",
                 className
             )}
         >

@@ -46,7 +46,11 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { ThinkingOrb } from "thinking-orbs";
+import {
+    Thinking,
+    ThinkingIndicator,
+    ThinkingValue,
+} from "@/components/ui/thinking";
 import type {
     EditorDraft,
     EditorSaveContext,
@@ -84,7 +88,7 @@ import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useIsExtensionInstalled } from "@/components/hooks/use-extension-installed";
 import { useHistory } from "@/components/hooks/use-history";
 import { useLastVisited } from "@/components/hooks/use-last-visited";
-import type { ComposerAttachment } from "@/components/session/composer";
+import type { ComposerAttachment } from "@/components/composer/composer";
 import {
     Composer,
     ComposerAttachmentChip,
@@ -92,7 +96,7 @@ import {
     ComposerInput,
     CopyResponseButton,
     ReadAloudResponseButton,
-} from "@/components/session/composer";
+} from "@/components/composer/composer";
 import type { ItemPeekPlaceholder } from "@/components/session/item";
 import {
     ItemCard,
@@ -124,7 +128,7 @@ import {
 import {
     AssistantMessageActions,
     AssistantMessageBody,
-} from "@/components/session/thread";
+} from "@/components/threads/thread";
 import {
     AutocompleteCollection,
     AutocompleteEmpty,
@@ -6698,10 +6702,12 @@ function AssistantResponsePanel({
         return (
             <AssistantResponseShell prompt={response?.prompt}>
                 <div className="flex min-w-0 flex-1 items-center gap-2 py-1">
-                    <ThinkingOrb size={20} state="shaping" />
-                    <span className="text-muted-foreground text-xs">
-                        <T>Thinking…</T>
-                    </span>
+                    <Thinking className="text-xs">
+                        <ThinkingIndicator />
+                        <ThinkingValue>
+                            <T>Thinking…</T>
+                        </ThinkingValue>
+                    </Thinking>
                 </div>
             </AssistantResponseShell>
         );

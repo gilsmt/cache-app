@@ -14,12 +14,11 @@ import {
     CopyIcon,
     Paperclip,
     Square,
-    Volume2,
     XIcon,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import * as React from "react";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
-import { useSpeechSynthesis } from "@/components/hooks/use-speech-synthesis";
 import {
     Attachment,
     AttachmentInfo,
@@ -45,7 +44,6 @@ import {
 import { blobToDataURL } from "@/lib/common/blob";
 import type { FileAttachment } from "@/lib/common/file";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { normalizeWhitespace } from "@/lib/common/string";
 import { AI_INPUT_MAX_LENGTH } from "@/lib/session/ai/constants";
 import {
     THREAD_ATTACHMENT_ACCEPT,
@@ -60,20 +58,6 @@ const log = createLogger("Composer");
 const ATTACHMENT_MEDIA_TYPES = new Set<string>(THREAD_ATTACHMENT_MEDIA_TYPES);
 
 const EMPTY_ITEMS: readonly never[] = [];
-
-const MARKDOWN_CODE_FENCE_PATTERN = /```[\s\S]*?(?:```|$)/gu;
-const MARKDOWN_IMAGE_PATTERN = /!\[([^\]]*)\]\([^)]*\)/gu;
-const MARKDOWN_LINK_PATTERN = /\[([^\]]*)\]\([^)]*\)/gu;
-const MARKDOWN_INLINE_CODE_PATTERN = /`([^`]*)`/gu;
-const MARKDOWN_BARE_URL_PATTERN = /https?:\/\/\S+/gu;
-const MARKDOWN_HTML_TAG_PATTERN = /<[^>]*>/gu;
-const MARKDOWN_HEADING_PATTERN = /^#{1,6}\s+/gmu;
-const MARKDOWN_QUOTE_MARKER_PATTERN = /^>[ \t]?/gmu;
-const MARKDOWN_LIST_MARKER_PATTERN = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/gmu;
-const MARKDOWN_TABLE_ROW_PATTERN = /^[ \t]*\|?[ \t:|-]+\|?[ \t]*$/gmu;
-const MARKDOWN_TABLE_EDGE_PIPE_PATTERN = /^[ \t]*\||\|[ \t]*$/gmu;
-const MARKDOWN_TABLE_PIPE_PATTERN = /\|/gu;
-const MARKDOWN_EMPHASIS_PATTERN = /(\*\*|__|\*|~~)(.+?)\1/gu;
 
 export interface ComposerAttachment extends FileAttachment {
     id: string;
@@ -116,33 +100,6 @@ export function useComposerContext(): ComposerContext {
         );
     }
     return context;
-}
-
-function toSpeakableText(markdown: string): string {
-    // Code blocks and URLs carry no spoken meaning. The clipboard copy keeps
-    // the raw markdown, so speech drops them instead of spelling them out.
-    let text = markdown.replace(MARKDOWN_CODE_FENCE_PATTERN, " ");
-    text = text.replace(MARKDOWN_IMAGE_PATTERN, "$1");
-    text = text.replace(MARKDOWN_LINK_PATTERN, "$1");
-    text = text.replace(MARKDOWN_INLINE_CODE_PATTERN, "$1");
-    text = text.replace(MARKDOWN_BARE_URL_PATTERN, " ");
-    text = text.replace(MARKDOWN_HTML_TAG_PATTERN, " ");
-    text = text.replace(MARKDOWN_HEADING_PATTERN, "");
-    text = text.replace(MARKDOWN_QUOTE_MARKER_PATTERN, "");
-    text = text.replace(MARKDOWN_LIST_MARKER_PATTERN, "");
-    text = text.replace(MARKDOWN_TABLE_ROW_PATTERN, "");
-    text = text.replace(MARKDOWN_TABLE_EDGE_PIPE_PATTERN, "");
-    text = text.replace(MARKDOWN_TABLE_PIPE_PATTERN, ",");
-
-    // Repeat until stable for nested runs such as ***bold italic***. Each
-    // pass removes at least one marker, so the text shrinks to a fixpoint.
-    let previous = "";
-    while (previous !== text) {
-        previous = text;
-        text = text.replace(MARKDOWN_EMPHASIS_PATTERN, "$2");
-    }
-
-    return normalizeWhitespace(text);
 }
 
 function getAttachmentSelectionError(
@@ -409,6 +366,7 @@ export function ComposerInput({
             onPaste?.(event);
             if (
                 event.defaultPrevented ||
+                event.baseUIHandlerPrevented ||
                 !allowAttachments ||
                 event.clipboardData.files.length === 0 ||
                 event.clipboardData.getData("text/plain").length > 0
@@ -603,6 +561,7 @@ interface ComposerChipProps {
 }
 
 export function ComposerChip({ label, onRemove }: ComposerChipProps) {
+    const gt = useGT();
     const handleRemove = useStableCallback((event: React.MouseEvent) => {
         event.stopPropagation();
         onRemove();
@@ -612,7 +571,7 @@ export function ComposerChip({ label, onRemove }: ComposerChipProps) {
         <span className="border-border/60 bg-background/90 text-foreground inline-flex max-w-[min(100%,12rem)] items-center gap-0.5 rounded-xl border py-0.5 ps-2 pe-0.5 text-xs font-medium shadow-xs/5">
             <span className="max-w-full min-w-0 truncate">{label}</span>
             <Button
-                aria-label={`Remove ${label}`}
+                aria-label={gt("Remove {label}", { label })}
                 onClick={handleRemove}
                 size="icon-xs"
                 type="button"
@@ -725,66 +684,8 @@ export function CopyResponseButton({ value }: CopyResponseButtonProps) {
     );
 }
 
-interface ReadAloudResponseButtonProps {
-    value: string;
-}
-
-export function ReadAloudResponseButton({
-    value,
-}: ReadAloudResponseButtonProps) {
-    const gt = useGT();
-    const { isSpeaking, isSupported, speak, stop } = useSpeechSynthesis();
-    const spokenValueRef = React.useRef<string | null>(null);
-
-    React.useEffect(() => {
-        if (!isSpeaking) {
-            spokenValueRef.current = null;
-            return;
-        }
-        if (
-            spokenValueRef.current !== null &&
-            spokenValueRef.current !== value
-        ) {
-            stop();
-        }
-    }, [isSpeaking, value, stop]);
-
-    const handleToggle = useStableCallback(() => {
-        if (isSpeaking) {
-            stop();
-            return;
-        }
-        const speakable = toSpeakableText(value);
-        if (speakable.length === 0) {
-            return;
-        }
-        spokenValueRef.current = value;
-        speak(speakable);
-    });
-
-    const label = isSpeaking
-        ? gt("Stop reading response")
-        : gt("Read aloud response");
-
-    if (!isSupported) {
-        return null;
-    }
-
-    return (
-        <Button
-            aria-label={label}
-            disabled={value.trim().length === 0}
-            onClick={handleToggle}
-            size="icon-xs"
-            title={label}
-            type="button"
-            variant="ghost"
-        >
-            {isSpeaking ? (
-                <Square className="text-foreground size-3.5 fill-current" />
-            ) : (
-                <Volume2 className="text-muted-foreground size-3.5" />
-            )}
-        </Button>
-    );
-}
+export const ReadAloudResponseButton = dynamic(
+    () =>
+        import("./read-aloud").then((module) => module.ReadAloudResponseButton),
+    { ssr: false }
+);

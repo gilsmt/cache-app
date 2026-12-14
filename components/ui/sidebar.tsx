@@ -23,7 +23,6 @@ import {
     Menu,
     MenuLinkItem,
     MenuPopup,
-    MenuShortcut,
     MenuTrigger,
 } from "@/components/ui/menu";
 import {
@@ -59,14 +58,14 @@ export function useSidebarContext() {
     return context;
 }
 
-function useTriggerTitle(open: boolean): string {
+function useTriggerTitle(isOpen: boolean): string {
     const gt = useGT();
     const controlKey = useSystemControlKey();
     if (!controlKey) {
-        return open ? gt("Close sidebar") : gt("Open sidebar");
+        return isOpen ? gt("Close sidebar") : gt("Open sidebar");
     }
     const shortcut = `${controlKey}B`;
-    return open
+    return isOpen
         ? gt("Close sidebar ({shortcut})", { shortcut })
         : gt("Open sidebar ({shortcut})", { shortcut });
 }
@@ -83,30 +82,26 @@ function readSidebarCookieOpen(): boolean {
 }
 
 interface SidebarMenuPromotedLink {
-    content: React.ReactNode;
+    children: React.ReactNode;
     href: string;
-    icon: React.ReactNode;
     label: string;
-    shortcutKeys?: string;
-    trailing?: React.ReactNode;
 }
 
-interface SidebarNavigationHotkeyProps {
+interface SidebarHotkeyProps {
     href: string;
     label: string;
     shortcutKeys: string;
 }
 
-export function SidebarNavigationHotkey({
+export function SidebarHotkey({
     href,
     label,
     shortcutKeys,
-}: SidebarNavigationHotkeyProps) {
+}: SidebarHotkeyProps) {
     const gt = useGT();
     const m = useMessages();
     const localizeHref = useLocalizeHref();
     const router = useRouter();
-
     const pathname = usePathname();
 
     const handleShortcut = useStableCallback(() => {
@@ -169,36 +164,21 @@ function findActiveSidebarMenuLink(
     for (const element of popupChildren) {
         if (
             !React.isValidElement<{
-                href?: unknown;
-                icon?: React.ReactNode;
-                label?: unknown;
-                shortcutKeys?: unknown;
-                trailing?: React.ReactNode;
                 children?: React.ReactNode;
+                href?: unknown;
+                label?: unknown;
             }>(element)
         ) {
             continue;
         }
-        const { href, icon, label, shortcutKeys, trailing, children } =
-            element.props;
-        if (typeof href !== "string") {
-            continue;
-        }
-        if (typeof label !== "string") {
+        const { children, href, label } = element.props;
+        if (typeof href !== "string" || typeof label !== "string") {
             continue;
         }
         if (!isActive(href)) {
             continue;
         }
-        return {
-            content: children,
-            href,
-            icon,
-            label,
-            shortcutKeys:
-                typeof shortcutKeys === "string" ? shortcutKeys : undefined,
-            trailing,
-        };
+        return { children, href, label };
     }
     return null;
 }
@@ -215,9 +195,11 @@ export function SidebarProvider({
     onOpenChange?: (open: boolean) => void;
 }) {
     const gt = useGT();
-    const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
-    const isOpen = open ?? uncontrolledOpen;
+
     const hasAppliedCookieDefaultRef = React.useRef(open !== undefined);
+    const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+
+    const isOpen = open ?? uncontrolledOpen;
 
     useIsoLayoutEffect(() => {
         if (hasAppliedCookieDefaultRef.current || open !== undefined) {
@@ -337,7 +319,7 @@ export function SidebarTrigger({
     const handleClick = useStableCallback(
         (event: BaseUIEvent<React.MouseEvent<HTMLButtonElement>>) => {
             onClick?.(event);
-            if (event.defaultPrevented) {
+            if (event.defaultPrevented || event.baseUIHandlerPrevented) {
                 return;
             }
             toggleSidebar();
@@ -360,21 +342,43 @@ export function SidebarTrigger({
             size="icon-sm"
             title={title}
             variant="ghost"
-        >
-            {isOpen ? (
-                <PanelLeft
-                    aria-hidden
-                    className="inline-block size-4 shrink-0"
-                    focusable="false"
-                />
-            ) : (
-                <PanelLeftOpen
-                    aria-hidden
-                    className="inline-block size-4 shrink-0"
-                    focusable="false"
-                />
-            )}
-        </Button>
+        />
+    );
+}
+
+export function SidebarTriggerIcon() {
+    const { isOpen } = useSidebarContext();
+
+    if (isOpen) {
+        return (
+            <PanelLeft
+                aria-hidden
+                className="inline-block size-4 shrink-0"
+                focusable="false"
+            />
+        );
+    }
+
+    return (
+        <PanelLeftOpen
+            aria-hidden
+            className="inline-block size-4 shrink-0"
+            focusable="false"
+        />
+    );
+}
+
+export function SidebarHeader({
+    className,
+    ...props
+}: React.ComponentProps<"div">) {
+    return (
+        <div
+            {...props}
+            className={cn("flex items-center justify-between gap-1", className)}
+            data-sidebar="header"
+            data-slot="sidebar-header"
+        />
     );
 }
 
@@ -419,7 +423,7 @@ export function SidebarItem({
 }: useRender.ComponentProps<"div">) {
     const defaultProps = {
         className: cn(
-            "group text-foreground before:bg-muted relative flex h-8 max-h-8 min-h-8 min-w-0 flex-1 cursor-default items-center gap-1.5 truncate rounded-lg bg-clip-padding px-2.5 text-left text-[13px] leading-[normal] font-medium opacity-70 select-none before:absolute before:inset-0 before:-z-10 before:rounded-lg before:opacity-0 before:transition-transform before:duration-50 before:will-change-transform hover:opacity-100 hover:before:opacity-100 focus-visible:opacity-100 active:before:scale-x-[0.99] active:before:scale-y-[0.98] active:before:opacity-80! data-[active=true]:before:opacity-100",
+            "group text-foreground before:bg-muted relative flex h-8 max-h-8 min-h-8 min-w-0 flex-1 cursor-default items-center gap-1.5 truncate rounded-lg bg-clip-padding px-2.5 text-left text-[13px] leading-[normal] font-medium opacity-70 select-none before:absolute before:inset-0 before:-z-10 before:rounded-lg before:opacity-0 before:transition-transform before:duration-50 before:will-change-transform hover:opacity-100 hover:before:opacity-100 focus-visible:opacity-100 active:before:scale-x-[0.99] active:before:scale-y-[0.98] active:before:opacity-80! data-[active=true]:before:opacity-100 [&>svg]:shrink-0 [&>svg:not([class*='size-'])]:size-4",
             className
         ),
         "data-sidebar": "item",
@@ -446,6 +450,49 @@ export function SidebarItemValue({
         >
             <span className="min-w-0 truncate">{children}</span>
         </div>
+    );
+}
+
+export function SidebarItemTrailing({
+    className,
+    ...props
+}: React.ComponentProps<"span">) {
+    return (
+        <span
+            {...props}
+            className={cn(
+                "ml-auto grid shrink-0 items-center justify-items-end *:col-start-1 *:row-start-1 sm:group-hover:has-data-[sidebar=item-shortcut]:[&>[data-sidebar=item-count]]:hidden sm:group-focus-visible:has-data-[sidebar=item-shortcut]:[&>[data-sidebar=item-count]]:hidden sm:group-data-highlighted:has-data-[sidebar=item-shortcut]:[&>[data-sidebar=item-count]]:hidden",
+                className
+            )}
+            data-sidebar="item-trailing"
+            data-sidebar-label=""
+            data-slot="sidebar-item-trailing"
+        />
+    );
+}
+
+interface SidebarItemShortcutProps
+    extends Omit<React.ComponentProps<typeof Kbd>, "children"> {
+    keys: string;
+}
+
+export function SidebarItemShortcut({
+    className,
+    keys,
+    ...props
+}: SidebarItemShortcutProps) {
+    return (
+        <Kbd
+            {...props}
+            className={cn(
+                "invisible ml-auto bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-data-highlighted:visible",
+                className
+            )}
+            data-sidebar="item-shortcut"
+            data-sidebar-label=""
+        >
+            <KbdCombo keys={keys} />
+        </Kbd>
     );
 }
 
@@ -532,15 +579,9 @@ export function SidebarMenu({
 
     if (remainingPopupChildren.length === 0) {
         return (
-            <SidebarNavigationItem
-                href={promoted.href}
-                icon={promoted.icon}
-                label={promoted.label}
-                shortcutKeys={promoted.shortcutKeys}
-                trailing={promoted.trailing}
-            >
-                {promoted.content}
-            </SidebarNavigationItem>
+            <SidebarLinkItem href={promoted.href} label={promoted.label}>
+                {promoted.children}
+            </SidebarLinkItem>
         );
     }
 
@@ -555,15 +596,9 @@ export function SidebarMenu({
 
     return (
         <>
-            <SidebarNavigationItem
-                href={promoted.href}
-                icon={promoted.icon}
-                label={promoted.label}
-                shortcutKeys={promoted.shortcutKeys}
-                trailing={promoted.trailing}
-            >
-                {promoted.content}
-            </SidebarNavigationItem>
+            <SidebarLinkItem href={promoted.href} label={promoted.label}>
+                {promoted.children}
+            </SidebarLinkItem>
             <li
                 className="list-none"
                 data-sidebar="menu"
@@ -577,12 +612,10 @@ export function SidebarMenu({
 
 interface SidebarMenuTriggerProps
     extends React.ComponentProps<typeof MenuTrigger> {
-    icon: React.ReactNode;
     label: string;
 }
 
 export function SidebarMenuTrigger({
-    icon,
     label,
     children,
     nativeButton = false,
@@ -600,13 +633,11 @@ export function SidebarMenuTrigger({
             openOnHover={openOnHover}
             render={render}
         >
-            <SidebarItemIcon>{icon}</SidebarItemIcon>
-            <SidebarItemValue>{children}</SidebarItemValue>
+            {children}
             <ChevronRight
                 aria-hidden
                 className="text-muted-foreground invisible ml-auto inline-block size-4.5 shrink-0 opacity-80 group-hover:visible group-focus-visible:visible group-data-popup-open:visible group-data-popup-open:opacity-30"
                 data-sidebar-label=""
-                focusable="false"
             />
         </MenuTrigger>
     );
@@ -633,118 +664,51 @@ export function SidebarMenuPopup({
 interface SidebarMenuLinkItemProps
     extends React.ComponentProps<typeof MenuLinkItem> {
     href: string;
-    icon: React.ReactNode;
     label: string;
-    shortcutKeys?: string;
-    trailing?: React.ReactNode;
 }
 
 export function SidebarMenuLinkItem({
     className,
     href,
-    icon,
     label,
-    shortcutKeys,
-    trailing,
-    children,
-    "aria-label": ariaLabelProp,
     title: titleProp,
     ...props
 }: SidebarMenuLinkItemProps) {
     const m = useMessages();
 
-    const ariaLabel = ariaLabelProp ?? m(label);
+    const ariaLabel = props["aria-label"] ?? m(label);
     const title = titleProp ?? ariaLabel;
-    const inlineShortcut = shortcutKeys ? (
-        <SidebarMenuShortcut keys={shortcutKeys} />
-    ) : null;
-    const overlayShortcut = shortcutKeys ? (
-        <SidebarMenuShortcut className="[grid-area:1/1]" keys={shortcutKeys} />
-    ) : null;
 
     return (
         <MenuLinkItem
             {...props}
             aria-label={ariaLabel}
-            className={cn("group", className)}
-            href={href}
-            title={title}
-        >
-            <SidebarItemIcon>{icon}</SidebarItemIcon>
-            <span className="truncate">{children}</span>
-            {trailing ? (
-                <span
-                    className="ml-auto grid shrink-0 items-center justify-items-end *:col-start-1 *:row-start-1"
-                    data-sidebar-label=""
-                >
-                    <span
-                        className={cn(
-                            "min-w-0 shrink-0 [grid-area:1/1]",
-                            shortcutKeys &&
-                                "sm:group-hover:hidden sm:group-focus-visible:hidden"
-                        )}
-                    >
-                        {trailing}
-                    </span>
-                    {overlayShortcut}
-                </span>
-            ) : (
-                inlineShortcut
-            )}
-        </MenuLinkItem>
-    );
-}
-
-interface SidebarMenuShortcutProps
-    extends React.ComponentProps<typeof MenuShortcut> {
-    keys: string;
-}
-
-export function SidebarMenuShortcut({
-    className,
-    keys,
-    ...props
-}: SidebarMenuShortcutProps) {
-    return (
-        <MenuShortcut
-            {...props}
             className={cn(
-                "text-muted-foreground invisible opacity-80 group-hover:visible group-focus-visible:visible group-data-highlighted:visible",
+                "group [&>svg]:shrink-0 [&>svg:not([class*='size-'])]:size-4",
                 className
             )}
-        >
-            <KbdCombo keys={keys} />
-        </MenuShortcut>
+            href={href}
+            title={title}
+        />
     );
 }
 
-interface SidebarNavigationItemProps extends LinkProps {
+interface SidebarLinkItemProps extends LinkProps {
     href: string;
-    icon: React.ReactNode;
     label: string;
-    shortcutKeys?: string;
-    trailing?: React.ReactNode;
 }
 
-export function SidebarNavigationItem({
+export function SidebarLinkItem({
     href,
-    icon,
     label,
-    shortcutKeys,
-    trailing,
-    children,
-    "aria-label": ariaLabelProp,
     title: titleProp,
     ...props
-}: SidebarNavigationItemProps) {
+}: SidebarLinkItemProps) {
     const m = useMessages();
-
-    const ariaLabel = ariaLabelProp ?? m(label);
-    const title = titleProp ?? ariaLabel;
     const localizeHref = useLocalizeHref();
-    const shortcut = shortcutKeys ? (
-        <SidebarItemShortcut keys={shortcutKeys} />
-    ) : null;
+
+    const ariaLabel = props["aria-label"] ?? m(label);
+    const title = titleProp ?? ariaLabel;
 
     return (
         <li
@@ -764,62 +728,9 @@ export function SidebarNavigationItem({
                                 title={title}
                             />
                         }
-                    >
-                        <SidebarItemIcon>{icon}</SidebarItemIcon>
-                        <SidebarItemValue>{children}</SidebarItemValue>
-                        {trailing ? (
-                            <span
-                                className="ml-auto grid shrink-0 items-center justify-items-end *:col-start-1 *:row-start-1"
-                                data-sidebar-label=""
-                            >
-                                <span
-                                    className={cn(
-                                        "absolute min-w-0 shrink-0 [grid-area:1/1]",
-                                        shortcutKeys &&
-                                            "group-hover:hidden group-focus-visible:hidden"
-                                    )}
-                                >
-                                    {trailing}
-                                </span>
-                                {shortcut}
-                            </span>
-                        ) : (
-                            shortcut
-                        )}
-                    </SidebarItem>
+                    />
                 }
             />
         </li>
-    );
-}
-
-interface SidebarItemIconProps {
-    children: React.ReactNode;
-}
-
-function SidebarItemIcon({ children }: SidebarItemIconProps) {
-    return (
-        <span
-            aria-hidden="true"
-            className="flex shrink-0 items-center justify-center [&_svg]:size-4 [&_svg]:shrink-0"
-            data-sidebar="item-icon"
-        >
-            {children}
-        </span>
-    );
-}
-
-interface SidebarItemShortcutProps {
-    keys: string;
-}
-
-function SidebarItemShortcut({ keys }: SidebarItemShortcutProps) {
-    return (
-        <Kbd
-            className="invisible ml-auto bg-transparent opacity-80 group-hover:visible group-focus-visible:visible"
-            data-sidebar-label=""
-        >
-            <KbdCombo keys={keys} />
-        </Kbd>
     );
 }

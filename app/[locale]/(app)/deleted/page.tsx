@@ -6,7 +6,7 @@ import { connection } from "next/server";
 import * as React from "react";
 import { buildPageMetadata } from "@/app/metadata";
 import { DeletedList } from "@/components/deleted/list";
-import { SidebarPanel } from "@/components/session/sidebar";
+import { SidebarNavigation } from "@/components/session/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listRecoverableArtifacts } from "@/lib/artifacts/trash";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -40,7 +40,7 @@ export async function generateMetadata({
 export default function DeletedPage() {
     return (
         <>
-            <SidebarPanel />
+            <SidebarNavigation />
             <div className="relative z-0 flex w-full min-w-0 flex-1 flex-col gap-6 p-8">
                 <React.Suspense fallback={<DeletedPageSkeleton />}>
                     <DeletedPageBody />
