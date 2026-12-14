@@ -1,53 +1,37 @@
+import * as z from "zod";
 import type { Dayjs } from "@/lib/common/dayjs";
 import { dayjs } from "@/lib/common/dayjs";
 import { formatTimeOfDayMinutes } from "@/lib/common/time";
-import type { AutomationCadence } from "@/prisma/client/enums";
+import { AutomationCadence } from "@/prisma/client/enums";
 
-const MINUTES_PER_DAY = 24 * 60;
-const WEEK_DAY_MIN = 0;
-const WEEK_DAY_MAX = 6;
-const MONTH_DAY_MIN = 1;
-const MONTH_DAY_MAX = 31;
+const LOCAL_DATE_FORMAT = "YYYY-MM-DD";
 
-export interface AutomationScheduleInput {
-    cadence: AutomationCadence;
-    monthDay?: number | null;
-    timeOfDayMinutes: number;
-    timezone: string;
-    weekDay?: number | null;
-}
+export const AutomationScheduleSchema = z
+    .object({
+        cadence: z.enum(AutomationCadence),
+        monthDay: z.int().min(1).max(31).nullish(),
+        timeOfDayMinutes: z.int().min(0).max(1439),
+        timezone: z
+            .string()
+            .trim()
+            .min(1)
+            .refine(isValidTimezone, "Choose a valid time zone."),
+        weekDay: z.int().min(0).max(6).nullish(),
+    })
+    .refine(
+        ({ cadence, weekDay }) =>
+            cadence !== "weekly" || (weekDay !== null && weekDay !== undefined),
+        { path: ["weekDay"], error: "Choose a day of the week." }
+    )
+    .refine(
+        ({ cadence, monthDay }) =>
+            cadence !== "monthly" ||
+            (monthDay !== null && monthDay !== undefined),
+        { path: ["monthDay"], error: "Choose a day of the month." }
+    )
+    .brand<"AutomationSchedule">();
 
-export interface AutomationScheduleSnapshot extends AutomationScheduleInput {
-    nextRunAtUtc: string;
-}
-
-export function validateAutomationSchedule(
-    schedule: AutomationScheduleInput
-): boolean {
-    if (!isValidTimezone(schedule.timezone)) {
-        return false;
-    }
-    if (
-        !Number.isInteger(schedule.timeOfDayMinutes) ||
-        schedule.timeOfDayMinutes < 0 ||
-        schedule.timeOfDayMinutes >= MINUTES_PER_DAY
-    ) {
-        return false;
-    }
-    if (
-        schedule.cadence === "weekly" &&
-        !isIntegerBetween(schedule.weekDay, WEEK_DAY_MIN, WEEK_DAY_MAX)
-    ) {
-        return false;
-    }
-    if (
-        schedule.cadence === "monthly" &&
-        !isIntegerBetween(schedule.monthDay, MONTH_DAY_MIN, MONTH_DAY_MAX)
-    ) {
-        return false;
-    }
-    return true;
-}
+export type AutomationScheduleInput = z.infer<typeof AutomationScheduleSchema>;
 
 export function computeNextRunAtUtc(args: {
     afterUtc: Date;
@@ -55,34 +39,21 @@ export function computeNextRunAtUtc(args: {
     schedule: AutomationScheduleInput;
 }): Date {
     const { afterUtc, previousScheduledForUtc, schedule } = args;
-    if (!validateAutomationSchedule(schedule)) {
-        throw new Error("Invalid automation schedule.");
-    }
 
     // Compare epoch values below because zoned isAfter can recalculate the DST offset.
     const localAfter = dayjs(afterUtc).tz(schedule.timezone);
     const candidate = computeLocalCandidateAfter(localAfter, schedule);
     if (
         previousScheduledForUtc &&
-        formatLocalDate(candidate) ===
-            formatLocalDate(
-                dayjs(previousScheduledForUtc).tz(schedule.timezone)
-            )
+        candidate.format(LOCAL_DATE_FORMAT) ===
+            dayjs(previousScheduledForUtc)
+                .tz(schedule.timezone)
+                .format(LOCAL_DATE_FORMAT)
     ) {
         // A clock fold can expose the same scheduled wall time at a second instant.
         return computeLocalCandidateAfter(candidate, schedule).utc().toDate();
     }
     return candidate.utc().toDate();
-}
-
-export function buildScheduleSnapshot(args: {
-    nextRunAtUtc: Date;
-    schedule: AutomationScheduleInput;
-}): AutomationScheduleSnapshot {
-    return {
-        ...args.schedule,
-        nextRunAtUtc: args.nextRunAtUtc.toISOString(),
-    };
 }
 
 function computeLocalCandidateAfter(
@@ -122,7 +93,7 @@ function advanceWeekly(
     schedule: AutomationScheduleInput
 ): Dayjs {
     let candidate = buildLocalWallClockCandidate(
-        localAfter.day(schedule.weekDay ?? WEEK_DAY_MIN),
+        localAfter.day(schedule.weekDay ?? 0),
         schedule.timeOfDayMinutes,
         schedule.timezone
     );
@@ -152,13 +123,10 @@ function buildMonthlyCandidate(
     schedule: AutomationScheduleInput
 ): Dayjs {
     const monthStart = dayjs.tz(
-        `${formatYearMonth(localDate)}-01T00:00:00`,
+        `${localDate.format("YYYY-MM")}-01T00:00:00`,
         schedule.timezone
     );
-    const day = Math.min(
-        schedule.monthDay ?? MONTH_DAY_MIN,
-        monthStart.daysInMonth()
-    );
+    const day = Math.min(schedule.monthDay ?? 1, monthStart.daysInMonth());
 
     return buildLocalWallClockCandidate(
         monthStart.date(day),
@@ -173,35 +141,9 @@ function buildLocalWallClockCandidate(
     timezone: string
 ): Dayjs {
     return dayjs.tz(
-        `${formatLocalDate(localDate)}T${formatTimeOfDayMinutes(timeOfDayMinutes)}:00`,
+        `${localDate.format(LOCAL_DATE_FORMAT)}T${formatTimeOfDayMinutes(timeOfDayMinutes)}:00`,
         timezone
     );
-}
-
-function formatLocalDate(localDate: Dayjs): string {
-    return `${formatYearMonth(localDate)}-${formatTwoDigitNumber(
-        localDate.date()
-    )}`;
-}
-
-function formatYearMonth(localDate: Dayjs): string {
-    return `${localDate.year()}-${formatTwoDigitNumber(localDate.month() + 1)}`;
-}
-
-function formatTwoDigitNumber(value: number): string {
-    return String(value).padStart(2, "0");
-}
-
-function isIntegerBetween(
-    value: number | null | undefined,
-    min: number,
-    max: number
-): value is number {
-    if (value === null || value === undefined) {
-        return false;
-    }
-
-    return Number.isInteger(value) && value >= min && value <= max;
 }
 
 function isValidTimezone(timezone: string): boolean {

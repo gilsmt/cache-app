@@ -56,6 +56,7 @@ export async function listAutomationPayloadItems(args: {
     const run = await getAutomationRunPayloadScope(args.runId);
     if (!run) {
         return {
+            error: "missing_run",
             items: [],
             nextCursor: null,
             truncated: false,

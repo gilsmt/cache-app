@@ -1,3 +1,4 @@
+import type { AutomationTemplateKey } from "@/prisma/client/enums";
 import {
     ASSISTANT_SYSTEM_PROMPT,
     buildAssistantUserMessage,
@@ -46,15 +47,16 @@ export const assistantAgent: AgentDefinition<AssistantRequest> = {
 };
 
 export interface AutomationAgentInput {
+    collectionNameSnapshot: string | null;
     payloadScope: string;
     prompt: string;
     runId: string;
     scheduledForUtc: string;
-    templateKey: string | null;
+    templateKey: AutomationTemplateKey | null;
     userId: string;
 }
 
-export const automationAgent: AgentDefinition<AutomationAgentInput> = {
+export const automationAgent = {
     defaultErrorMessage: "This automation failed before producing a result.",
     feature: "automation_agent",
     id: "automation",
@@ -76,4 +78,4 @@ export const automationAgent: AgentDefinition<AutomationAgentInput> = {
         web_search: buildWebSearchTool(state),
     }),
     userMessage: buildAutomationUserMessage,
-};
+} satisfies AgentDefinition<AutomationAgentInput>;

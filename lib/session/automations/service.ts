@@ -24,22 +24,17 @@ import {
     AUTOMATION_LEASE_DURATION_MS,
     AUTOMATION_RUNNING_TIMEOUT_MS,
     AUTOMATION_TEMPLATES,
+    getMatchingAutomationTemplate,
 } from "./constants";
 import { createAutomationError } from "./error";
 import type { AutomationScheduleInput } from "./schedule";
-import {
-    buildScheduleSnapshot,
-    computeNextRunAtUtc,
-    validateAutomationSchedule,
-} from "./schedule";
+import { AutomationScheduleSchema, computeNextRunAtUtc } from "./schedule";
 
 const log = createLogger("automations:service");
 
 type AutomationTransaction = Prisma.TransactionClient;
 type AutomationRunClaimResult =
-    | { leaseId: string; status: "claimed" }
-    | { status: "skipped" }
-    | null;
+    { leaseId: string; status: "claimed" } | { status: "skipped" } | null;
 
 interface AutomationRunOutcome {
     errorCode?: string;
@@ -108,13 +103,11 @@ const AUTOMATION_SELECT = {
     weekDay: true,
 } satisfies Prisma.AutomationSelect;
 
-export type AutomationScheduleData = AutomationScheduleInput;
-
 export interface AutomationInput {
     collectionId?: string | null;
     payloadScope: AutomationPayloadScope;
     prompt: string;
-    schedule: AutomationScheduleData;
+    schedule: AutomationScheduleInput;
     templateKey?: AutomationTemplateKey | null;
     title: string;
 }
@@ -234,6 +227,7 @@ export async function createAutomation(args: {
         const normalized = await normalizeAutomationInput(tx, {
             input: args.input,
             operation: "createAutomation",
+            templateKey: args.input.templateKey,
             userId: args.userId,
         });
         const nextRunAtUtc = computeNextRunAtUtc({
@@ -287,6 +281,7 @@ export async function updateAutomation(args: {
         const normalized = await normalizeAutomationInput(tx, {
             input: args.input,
             operation: "updateAutomation",
+            templateKey: current.templateKey,
             userId: args.userId,
         });
         const nextRunAtUtc =
@@ -335,18 +330,10 @@ export async function updateAutomation(args: {
 
 export async function resumeAutomation(args: {
     automationId: string;
-    schedule: AutomationScheduleData;
+    schedule: AutomationScheduleInput;
     userId: string;
 }): Promise<AutomationListItem> {
     await requireCanUseAutomations(args.userId, "resumeAutomation");
-    if (!validateAutomationSchedule(args.schedule)) {
-        throw createAutomationError({
-            code: "invalid_schedule",
-            message: "Choose a valid automation schedule.",
-            operation: "resumeAutomation",
-        });
-    }
-
     return prisma.$transaction(async (tx) => {
         await lockOwnedAutomation(tx, args);
         const current = await requireAutomationOwned(tx, {
@@ -354,15 +341,26 @@ export async function resumeAutomation(args: {
             operation: "resumeAutomation",
             userId: args.userId,
         });
-        if (
-            current.payloadScope === AutomationPayloadScope.collection &&
-            current.collectionId === null
-        ) {
-            throw createAutomationError({
-                code: "missing_collection",
-                message: "Choose a valid collection for this automation.",
-                operation: "resumeAutomation",
-            });
+        if (current.payloadScope === AutomationPayloadScope.collection) {
+            const template = getMatchingAutomationTemplate(
+                current.templateKey,
+                current.prompt
+            );
+            if (template?.requiresAllLibrary) {
+                throw createAutomationError({
+                    code: "invalid_scope",
+                    message:
+                        "Choose All Library to find saves without a collection, or change the instructions.",
+                    operation: "resumeAutomation",
+                });
+            }
+            if (current.collectionId === null) {
+                throw createAutomationError({
+                    code: "missing_collection",
+                    message: "Choose a valid collection for this automation.",
+                    operation: "resumeAutomation",
+                });
+            }
         }
         const now = new Date();
         const nextRunAtUtc = computeNextRunAtUtc({
@@ -1007,6 +1005,7 @@ function getAutomationRunWorkflowInput(run: AutomationRun) {
     return {
         automationId: run.automationId,
         collectionId: run.collectionIdSnapshot,
+        collectionNameSnapshot: run.collectionNameSnapshot,
         payloadScope: run.payloadScopeSnapshot,
         prompt: run.promptSnapshot,
         runId: run.id,
@@ -1159,26 +1158,32 @@ async function normalizeAutomationInput(
     args: {
         input: AutomationInput;
         operation: string;
+        templateKey?: AutomationTemplateKey | null;
         userId: string;
     }
 ) {
-    if (!validateAutomationSchedule(args.input.schedule)) {
-        throw createAutomationError({
-            code: "invalid_schedule",
-            message: "Choose a valid automation schedule.",
-            operation: args.operation,
-        });
-    }
+    const prompt = args.input.prompt.trim();
+    const title = args.input.title.trim();
 
     if (args.input.payloadScope === AutomationPayloadScope.all_library_items) {
         return {
             collectionId: null,
             collectionNameSnapshot: null,
             payloadScope: args.input.payloadScope,
-            prompt: args.input.prompt.trim(),
+            prompt,
             schedule: args.input.schedule,
-            title: args.input.title.trim(),
+            title,
         };
+    }
+
+    const template = getMatchingAutomationTemplate(args.templateKey, prompt);
+    if (template?.requiresAllLibrary) {
+        throw createAutomationError({
+            code: "invalid_scope",
+            message:
+                "Choose All Library to find saves without a collection, or change the instructions.",
+            operation: args.operation,
+        });
     }
 
     const collection = await tx.collection.findFirst({
@@ -1204,9 +1209,9 @@ async function normalizeAutomationInput(
         collectionId: collection.id,
         collectionNameSnapshot: collection.name,
         payloadScope: args.input.payloadScope,
-        prompt: args.input.prompt.trim(),
+        prompt,
         schedule: args.input.schedule,
-        title: args.input.title.trim(),
+        title,
     };
 }
 
@@ -1265,39 +1270,31 @@ function getAutomationSchedule(
         AutomationForRunSnapshot,
         "cadence" | "monthDay" | "timeOfDayMinutes" | "timezone" | "weekDay"
     >
-): AutomationScheduleData {
-    if (
-        !(
-            automation.cadence &&
-            automation.timezone &&
-            automation.timeOfDayMinutes !== null
-        )
-    ) {
-        throw new Error("Automation is missing schedule data.");
+): AutomationScheduleInput {
+    const parsed = AutomationScheduleSchema.safeParse(automation);
+    if (!parsed.success) {
+        throw createAutomationError({
+            code: "invalid_schedule",
+            message: "Choose a valid automation schedule.",
+            operation: "getAutomationSchedule",
+        });
     }
-
-    return {
-        cadence: automation.cadence,
-        monthDay: automation.monthDay,
-        timeOfDayMinutes: automation.timeOfDayMinutes,
-        timezone: automation.timezone,
-        weekDay: automation.weekDay,
-    };
+    return parsed.data;
 }
 
 function buildScheduleSnapshotJson(args: {
     nextRunAtUtc: Date;
-    schedule: AutomationScheduleData;
+    schedule: AutomationScheduleInput;
 }): Prisma.InputJsonObject {
-    const snapshot = buildScheduleSnapshot(args);
+    const { schedule } = args;
 
     return {
-        cadence: snapshot.cadence,
-        monthDay: snapshot.monthDay ?? null,
-        nextRunAtUtc: snapshot.nextRunAtUtc,
-        timeOfDayMinutes: snapshot.timeOfDayMinutes,
-        timezone: snapshot.timezone,
-        weekDay: snapshot.weekDay ?? null,
+        cadence: schedule.cadence,
+        monthDay: schedule.monthDay ?? null,
+        nextRunAtUtc: args.nextRunAtUtc.toISOString(),
+        timeOfDayMinutes: schedule.timeOfDayMinutes,
+        timezone: schedule.timezone,
+        weekDay: schedule.weekDay ?? null,
     };
 }
 

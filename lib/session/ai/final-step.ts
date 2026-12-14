@@ -1,6 +1,6 @@
 import type { ModelMessage, ToolResultPart } from "ai";
 
-const FINAL_TOOL_EVIDENCE_MAX_CHARS = 48_000;
+export const FINAL_TOOL_EVIDENCE_MAX_CHARS = 48_000;
 const FINAL_TOOL_RESULT_MAX_CHARS = 8000;
 
 /**
@@ -98,7 +98,7 @@ ${[...receipts, ...newestResults.reverse()].join("\n")}`,
     ];
 }
 
-function serializeFinalToolResult({
+export function serializeFinalToolResult({
     output,
     toolName,
 }: ToolResultPart): string {

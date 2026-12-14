@@ -105,11 +105,7 @@ export function getGenerationErrorLogFields(error: unknown): {
 }
 
 export type GenerationActionStatus =
-    | "ERROR"
-    | "FORBIDDEN"
-    | "INVALID"
-    | "QUOTA_EXCEEDED"
-    | "UNAUTHORIZED";
+    "ERROR" | "FORBIDDEN" | "INVALID" | "QUOTA_EXCEEDED" | "UNAUTHORIZED";
 
 interface GenerationFailure {
     message: string;

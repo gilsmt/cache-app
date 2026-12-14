@@ -14,6 +14,7 @@ export const AUTOMATION_TEXT_PREVIEW_LENGTH_MAX = 1200;
 export interface AutomationTemplateDefinition {
     defaultCadence: AutomationCadence;
     prompt: string;
+    requiresAllLibrary?: boolean;
     summary: string;
     title: string;
 }
@@ -30,9 +31,9 @@ export interface AutomationTemplate extends AutomationTemplateDefinition {
 export const AUTOMATION_TEMPLATE_DEFINITIONS = {
     collection_brief: {
         defaultCadence: "weekly",
-        prompt: "Write a private briefing for someone new to this collection. If the run covers the whole library, choose one collection with a coherent topic from the saves you inspected and name it. Open with what the collection is useful for, then explain up to 3 supported themes and point to up to 5 good starting items, with one reason for each. Paraphrase private notes; omit sensitive details. Name one genuine gap if it would help. If there are only a few related saves, give a short starter shortlist instead of stretching them into themes.",
+        prompt: "Review the selected collection for items saved to the library in the 7 days before the scheduled run time. For a whole-library run, choose and name one collection you saw with recent saves. Use saved time, not publication time, and don't assume when an item was filed. Cite up to 3 recent saves, most useful first, and explain what each adds. Use older items only for context. Paraphrase private notes and omit sensitive details. If no qualifying saves appear in the inspected items, say so briefly.",
         summary:
-            "A starting guide to one collection: its purpose, themes, and best first reads.",
+            "What the past 7 days of saves add to one collection, and what to open first.",
         title: "Collection Brief",
     },
     collection_health: {
@@ -107,23 +108,24 @@ export const AUTOMATION_TEMPLATE_DEFINITIONS = {
     },
     story_follow_up: {
         defaultCadence: "weekly",
-        prompt: "Choose one clearly public, developing story represented by at least 2 relevant saves, and identify the newest saved time for those items. Use a focused web search with public names and facts only; never send private note text, account details, or private URLs to search. Report only dated, substantive developments after the newest save, with up to 3 credible public sources. Separate what came from the library from what the public sources report, and distinguish confirmed facts from claims. If the search finds no verified development, or the saves don't identify a suitable public story, say so briefly. Do not claim to remember a previous run.",
+        prompt: "Choose one clearly public story covered by at least 2 saves. If none qualifies, say so without searching. Search the web with public names and facts only. Never send private note text, account details, or private URLs. Report only substantive developments that happened both in the 7 days before the scheduled run time and after the latest relevant save you inspected. Verify and state the event date, not just the article date. Cite up to 3 credible public sources. Separate saved context from public reporting and facts from claims. If search failed or was unavailable, say you couldn't check. Only after a successful search may you say no update was verified.",
         summary:
-            "Check whether a public story you saved has materially changed, with dated sources.",
+            "Check the web for the past 7 days of news on a public story in 2 or more saves.",
         title: "Story Follow-up",
     },
     theme_thread: {
         defaultCadence: "weekly",
-        prompt: "Find one specific idea or pattern supported by at least 2 distinct saves from the 60 days before the scheduled run time. Explain how each save contributes a different example, qualification, or counterpoint; don't connect items merely because they share a broad topic. Include an older or contrasting saved item only if it meaningfully changes the picture and you actually retrieved it. Cite each save and end with one useful implication or question. If the evidence is thin, say so rather than inventing a theme.",
+        prompt: "Start with one item saved in the 7 days before the scheduled run time. Pair it with a different item saved more than 7 but no more than 60 days before that run. Choose a pair only if the older save challenges or qualifies a specific idea in the recent one. A shared topic alone isn't enough. Cite both saves, explain the contrast, and suggest one thing to do differently. If the inspected items don't reach the older window or no pair fits, say which in one line. Don't force a connection.",
         summary:
-            "Connect related saves around one concrete idea and explain why it matters.",
+            "See how an older save changes what you’d do with a recent one.",
         title: "Theme Thread",
     },
     unsorted_triage: {
         defaultCadence: "weekly",
         prompt: "Find saves added in the 14 days before the scheduled run time that have no collection membership. If this run is scoped to one collection, say that whole-library scope is needed for unsorted triage. Group up to 6 items by purpose. For each group, suggest one destination: an existing collection you actually saw in the inspected data, or one clearly labeled new collection idea. Prefer a useful bucket over many near-identical names; suggest at most 2 new ones. Cite the saves and recommend a first group to file if one stands out. Don't file or archive anything. Say 'none found in the inspected saves' if applicable.",
+        requiresAllLibrary: true,
         summary:
-            "Find recent saves without a collection and suggest a few useful places to file them.",
+            "Find recent saves without a collection and suggest where to file them.",
         title: "Unsorted Saves",
     },
     worth_revisiting: {
@@ -137,9 +139,40 @@ export const AUTOMATION_TEMPLATE_DEFINITIONS = {
     AutomationTemplateDefinition
 >;
 
-export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = (
-    Object.entries(AUTOMATION_TEMPLATE_DEFINITIONS) as [
-        AutomationTemplateKey,
-        AutomationTemplateDefinition,
-    ][]
-).map(([templateKey, definition]) => ({ ...definition, templateKey }));
+// Show useful first runs before templates that need a history or a particular project.
+const AUTOMATION_SUGGESTION_ORDER: readonly AutomationTemplateKey[] = [
+    "daily_digest",
+    "next_actions",
+    "unsorted_triage",
+    "expiring_soon",
+    "monthly_recap",
+    "worth_revisiting",
+    "story_follow_up",
+    "research_digest",
+    "theme_thread",
+    "collection_brief",
+    "duplicate_radar",
+    "collection_health",
+    "open_questions",
+    "learning_path",
+    "decision_memo",
+];
+
+export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] =
+    AUTOMATION_SUGGESTION_ORDER.map((templateKey) => ({
+        ...AUTOMATION_TEMPLATE_DEFINITIONS[templateKey],
+        templateKey,
+    }));
+
+// A key records where a draft started. Its instructions may have since changed
+// in the user's automation or in the catalog.
+export function getMatchingAutomationTemplate(
+    templateKey: AutomationTemplateKey | null | undefined,
+    prompt: string
+): AutomationTemplateDefinition | undefined {
+    if (!templateKey) {
+        return;
+    }
+    const template = AUTOMATION_TEMPLATE_DEFINITIONS[templateKey];
+    return template.prompt === prompt ? template : undefined;
+}

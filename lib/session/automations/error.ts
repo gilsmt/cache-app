@@ -4,6 +4,7 @@ import { TaggedError } from "@/lib/common/error";
 type AutomationErrorCode =
     | "forbidden"
     | "invalid_schedule"
+    | "invalid_scope"
     | "missing_collection"
     | "not_found"
     | "quota_unavailable"
@@ -17,6 +18,7 @@ export const AutomationError = TaggedError.create(
         code: z.enum([
             "forbidden",
             "invalid_schedule",
+            "invalid_scope",
             "missing_collection",
             "not_found",
             "quota_unavailable",

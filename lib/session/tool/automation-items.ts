@@ -28,7 +28,7 @@ export function buildAutomationPayloadItemsTool(args: {
 }) {
     return tool({
         description:
-            "Page through saved items available to this automation run. Results include artifact IDs for get_artifact and saved URLs for inline Markdown links. Use nextCursor only to fetch the next page; never display it. Use this before writing the final summary.",
+            "Page through saved items available to this run, newest saved time (createdAt) first. Results include note previews, internal item IDs and saved URLs for inline Markdown links. Use nextCursor only to fetch the next page; never display it. Use this before writing the final summary.",
         execute: async (input) => {
             const cursor =
                 input.cursor === undefined
@@ -52,8 +52,6 @@ export function buildAutomationPayloadItemsTool(args: {
                 runId: args.runId,
                 search: input.search,
             });
-            type AutomationItemReference = (typeof result.items)[number];
-            const items: AutomationItemReference[] = [];
             for (const item of result.items) {
                 const { id } = item;
                 if (item.url && isHttpUrl(item.url)) {
@@ -64,16 +62,14 @@ export function buildAutomationPayloadItemsTool(args: {
                         url: item.url,
                     });
                 }
-                items.push(item);
             }
 
             return {
-                items,
+                ...result,
                 nextCursor:
                     result.nextCursor === null
                         ? null
                         : await encodeAutomationItemCursor(result.nextCursor),
-                truncated: result.truncated,
             };
         },
         inputSchema: AutomationPayloadItemsInputSchema,

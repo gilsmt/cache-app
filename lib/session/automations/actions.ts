@@ -9,6 +9,7 @@ import {
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { AutomationTemplateKey } from "@/prisma/client/enums";
 import { AutomationError } from "./error";
+import { AutomationScheduleSchema } from "./schedule";
 import * as service from "./service";
 
 const log = createLogger("automations:actions");
@@ -16,6 +17,7 @@ const log = createLogger("automations:actions");
 const STATUS_MAP = {
     forbidden: "FORBIDDEN",
     invalid_schedule: "INVALID",
+    invalid_scope: "INVALID",
     missing_collection: "NOT_FOUND",
     not_found: "NOT_FOUND",
     quota_unavailable: "FORBIDDEN",
@@ -24,19 +26,11 @@ const STATUS_MAP = {
     unauthorized: "UNAUTHORIZED",
 } as const;
 
-const AutomationScheduleInputSchema = z.object({
-    cadence: z.enum(["daily", "weekly", "monthly"]),
-    monthDay: z.int().min(1).max(31).nullable().optional(),
-    timeOfDayMinutes: z.int().min(0).max(1439),
-    timezone: z.string().trim().min(1),
-    weekDay: z.int().min(0).max(6).nullable().optional(),
-});
-
 const AutomationInputSchema = z.object({
     collectionId: z.string().trim().min(1).nullable().optional(),
     payloadScope: z.enum(["all_library_items", "collection"]),
     prompt: z.string().trim().min(1).max(5000),
-    schedule: AutomationScheduleInputSchema,
+    schedule: AutomationScheduleSchema,
     templateKey: z.enum(AutomationTemplateKey).nullable().optional(),
     title: z.string().trim().min(1).max(120),
 });
@@ -46,7 +40,7 @@ const AutomationIdInputSchema = z.object({
 });
 
 const AutomationResumeInputSchema = AutomationIdInputSchema.extend({
-    schedule: AutomationScheduleInputSchema,
+    schedule: AutomationScheduleSchema,
 });
 
 export type AutomationActionResult =
