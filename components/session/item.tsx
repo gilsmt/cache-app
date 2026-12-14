@@ -32,6 +32,7 @@ import { ItemCollectionsCombobox } from "@/components/collections/collections";
 import { CommentComposer } from "@/components/comments/composer";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useIsLastVisited } from "@/components/hooks/use-last-visited";
+import { useItemsActionsContext } from "@/components/session/items";
 import { AvatarGroup } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,7 +65,6 @@ import {
     MenuSubTrigger,
     MenuTrigger,
 } from "@/components/ui/menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Ticker } from "@/components/ui/ticker";
 import { Toolbar, ToolbarButton } from "@/components/ui/toolbar";
@@ -77,6 +77,7 @@ import {
     MIME_TYPES,
 } from "@/lib/common/constants";
 import { parseDate } from "@/lib/common/date";
+import { dayjs } from "@/lib/common/dayjs";
 import { getOwnerDocument, getOwnerWindow } from "@/lib/common/dom";
 import type { FILE_EXTENSION } from "@/lib/common/file";
 import { saveFile } from "@/lib/common/file";
@@ -193,30 +194,31 @@ interface ItemHoverVideo extends ItemPreviewVideo {
     isVideoLoading: boolean;
 }
 
-export interface ItemPeekPlaceholder {
-    aspect: string;
-    id: string;
+// Grouping by collection can mount the same artifact in more than one section.
+export interface ItemCardTarget {
+    groupKey: string;
+    itemId: string;
 }
 
-export interface ItemCardProviderContext {
-    hoveredItemIdRef: React.RefObject<string | null>;
-    hoverPinnedItemIdRef: React.RefObject<string | null>;
+export interface ItemCardSubscribableValue<T> {
+    get: () => T;
+    set: (next: T) => void;
+    subscribe: (listener: () => void) => () => void;
+}
+
+export interface ItemCardEnvironmentContext {
+    hoveredCardRef: React.RefObject<ItemCardTarget | null>;
     markVisited: (itemId: string) => void;
-    onCopyLink: (item: ArtifactWithCollections) => void;
-    onDelete: (item: ArtifactWithCollections) => void;
-    onFindSimilar: (item: ArtifactWithCollections) => void;
-    onItemFavoriteToggle: (item: ArtifactWithCollections) => void;
-    onOpenInNewTab: (item: ArtifactWithCollections) => void;
-    onOpenNote: (item: ArtifactWithCollections) => void;
-    setOpenPickerItemId: (id: string | null) => void;
+    openPickerTargetStore: ItemCardSubscribableValue<ItemCardTarget | null>;
+    pendingDeleteItemIdStore: ItemCardSubscribableValue<string | null>;
+    pinnedCardRef: React.RefObject<ItemCardTarget | null>;
 }
 
 interface ItemCardDataContext {
     displayTitle: string;
-    isDeletePending: boolean;
+    groupKey: string;
     isFavorite: boolean;
     isNote: boolean;
-    isPickerOpen: boolean;
     item: ArtifactWithCollections;
     previewImageUrl: string | null;
 }
@@ -238,17 +240,42 @@ interface ItemCardSurfaceContext {
     onMenuOpenChange: (open: boolean) => void;
 }
 
-export const ItemCardProviderContext =
-    React.createContext<ItemCardProviderContext | null>(null);
+export const ItemCardEnvironmentContext =
+    React.createContext<ItemCardEnvironmentContext | null>(null);
 
-function useItemCardEnvironmentContext(): ItemCardProviderContext {
-    const context = React.use(ItemCardProviderContext);
+function useItemCardEnvironmentContext(): ItemCardEnvironmentContext {
+    const context = React.use(ItemCardEnvironmentContext);
     if (!context) {
         throw new Error(
             "ItemCard components must be used inside <ItemCardEnvironmentContext>."
         );
     }
     return context;
+}
+
+function useIsItemPickerOpen(groupKey: string, itemId: string): boolean {
+    const { openPickerTargetStore } = useItemCardEnvironmentContext();
+
+    return React.useSyncExternalStore(
+        openPickerTargetStore.subscribe,
+        () =>
+            matchesItemCardTarget(
+                openPickerTargetStore.get(),
+                groupKey,
+                itemId
+            ),
+        () => false
+    );
+}
+
+function useIsItemDeletePending(itemId: string): boolean {
+    const { pendingDeleteItemIdStore } = useItemCardEnvironmentContext();
+
+    return React.useSyncExternalStore(
+        pendingDeleteItemIdStore.subscribe,
+        () => pendingDeleteItemIdStore.get() === itemId,
+        () => false
+    );
 }
 
 const ItemCardDataContext = React.createContext<ItemCardDataContext | null>(
@@ -471,15 +498,7 @@ function useItemHoverReveal(allowReveal: boolean) {
 }
 
 function formatWaybackTimestamp(daysOffset: number): string {
-    const date = new Date();
-    date.setDate(date.getDate() + daysOffset);
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    const h = String(date.getHours()).padStart(2, "0");
-    const min = String(date.getMinutes()).padStart(2, "0");
-    const s = String(date.getSeconds()).padStart(2, "0");
-    return `${y}${m}${d}${h}${min}${s}`;
+    return dayjs().add(daysOffset, "day").format("YYYYMMDDHHmmss");
 }
 
 function getItemDownloadFileExtension(
@@ -580,24 +599,25 @@ function isRecentlySmartCollected(
     return ageMs >= 0 && ageMs < SMART_COLLECTED_RECENT_WINDOW_MS;
 }
 
+function matchesItemCardTarget(
+    target: ItemCardTarget | null,
+    groupKey: string,
+    itemId: string
+) {
+    return target?.groupKey === groupKey && target.itemId === itemId;
+}
+
 interface ItemCardProps extends React.PropsWithChildren {
-    isDeletePending?: boolean;
-    isPickerOpen?: boolean;
+    groupKey: string;
     value: ArtifactWithCollections;
 }
 
-export function ItemCard({
-    children,
-    isDeletePending = false,
-    isPickerOpen = false,
-    value,
-}: ItemCardProps) {
+export function ItemCard({ children, groupKey, value }: ItemCardProps) {
     const contextValue: ItemCardDataContext = {
         displayTitle: getArtifactLabel(value, "full"),
-        isDeletePending,
+        groupKey,
         isFavorite: value.favoritedAt !== null,
         isNote: value.kind === ITEM_KIND_DOCUMENT,
-        isPickerOpen,
         item: value,
         previewImageUrl: getImagePreviewUrl(value.url),
     };
@@ -612,59 +632,66 @@ export function ItemCard({
 }
 
 export function ItemCardSurface({ children }: React.PropsWithChildren) {
-    const { isPickerOpen, item } = useItemCardDataContext();
-    const { hoveredItemIdRef, hoverPinnedItemIdRef } =
-        useItemCardEnvironmentContext();
-
+    const { groupKey, item } = useItemCardDataContext();
+    const { hoveredCardRef, pinnedCardRef } = useItemCardEnvironmentContext();
+    const itemId = item.id;
+    const isPickerOpen = useIsItemPickerOpen(groupKey, itemId);
     const [isMenuOpen, setIsMenuOpen] = React.useState(false);
     const [isContextMenuOpen, setIsContextMenuOpen] = React.useState(false);
-
     const isPointerOverCardRef = React.useRef(false);
     const isHoverPinned = isMenuOpen || isContextMenuOpen || isPickerOpen;
 
     React.useEffect(
         () => () => {
-            if (hoveredItemIdRef.current === item.id) {
-                hoveredItemIdRef.current = null;
+            if (
+                matchesItemCardTarget(hoveredCardRef.current, groupKey, itemId)
+            ) {
+                hoveredCardRef.current = null;
             }
-            if (hoverPinnedItemIdRef.current === item.id) {
-                hoverPinnedItemIdRef.current = null;
+            if (
+                matchesItemCardTarget(pinnedCardRef.current, groupKey, itemId)
+            ) {
+                pinnedCardRef.current = null;
             }
         },
-        [hoveredItemIdRef, hoverPinnedItemIdRef, item.id]
+        [groupKey, hoveredCardRef, itemId, pinnedCardRef]
     );
 
     React.useEffect(() => {
         if (isHoverPinned) {
-            hoverPinnedItemIdRef.current = item.id;
-            hoveredItemIdRef.current = item.id;
+            const target = { groupKey, itemId };
+            pinnedCardRef.current = target;
+            hoveredCardRef.current = target;
             return;
         }
-        if (hoverPinnedItemIdRef.current !== item.id) {
+        if (!matchesItemCardTarget(pinnedCardRef.current, groupKey, itemId)) {
             return;
         }
-        hoverPinnedItemIdRef.current = null;
+        pinnedCardRef.current = null;
         if (
             !isPointerOverCardRef.current &&
-            hoveredItemIdRef.current === item.id
+            matchesItemCardTarget(hoveredCardRef.current, groupKey, itemId)
         ) {
-            hoveredItemIdRef.current = null;
+            hoveredCardRef.current = null;
         }
-    }, [hoveredItemIdRef, hoverPinnedItemIdRef, isHoverPinned, item.id]);
+    }, [groupKey, hoveredCardRef, isHoverPinned, itemId, pinnedCardRef]);
 
     const handleMouseEnter = useStableCallback(() => {
         isPointerOverCardRef.current = true;
-        const pinnedId = hoverPinnedItemIdRef.current;
-        if (pinnedId !== null && pinnedId !== item.id) {
+        const pinned = pinnedCardRef.current;
+        if (pinned && !matchesItemCardTarget(pinned, groupKey, itemId)) {
             return;
         }
-        hoveredItemIdRef.current = item.id;
+        hoveredCardRef.current = { groupKey, itemId };
     });
 
     const handleMouseLeave = useStableCallback(() => {
         isPointerOverCardRef.current = false;
-        if (hoveredItemIdRef.current === item.id && !isHoverPinned) {
-            hoveredItemIdRef.current = null;
+        if (
+            !isHoverPinned &&
+            matchesItemCardTarget(hoveredCardRef.current, groupKey, itemId)
+        ) {
+            hoveredCardRef.current = null;
         }
     });
 
@@ -696,15 +723,27 @@ export function ItemCardSurface({ children }: React.PropsWithChildren) {
 export function ItemCardTrigger() {
     const { displayTitle, isFavorite, isNote, item, previewImageUrl } =
         useItemCardDataContext();
-    const { markVisited, onItemFavoriteToggle, onOpenInNewTab, onOpenNote } =
-        useItemCardEnvironmentContext();
+    const { markVisited } = useItemCardEnvironmentContext();
+    const { onItemFavoriteToggle, onOpenInNewTab, onOpenNote } =
+        useItemsActionsContext();
     const { isZoomed, onZoomChange } = useItemCardZoomContext();
 
     const hasNoteContent = (item.contentText ?? "").trim().length > 0;
     const previewVideoUrl = getVideoPreviewUrl(item.url);
 
     const hover = useItemHoverVideo(isNote ? null : previewVideoUrl);
-    const reveal = useItemHoverReveal(!isNote);
+    const {
+        handlePointerDown,
+        handlePointerEnter: handleHoverPointerEnter,
+        handlePointerLeave: handleHoverPointerLeave,
+        handleSoundToggle,
+        isSoundEnabled,
+        isVideoLoading,
+        shouldLoadVideo,
+    } = hover;
+
+    const { handleRevealEnd, handleRevealStart, isRevealed } =
+        useItemHoverReveal(!isNote);
 
     const handleOpen = useStableCallback(() => {
         if (isNote) {
@@ -742,13 +781,13 @@ export function ItemCardTrigger() {
     );
 
     const handlePointerEnter = useStableCallback(() => {
-        hover.handlePointerEnter();
-        reveal.handleRevealStart();
+        handleHoverPointerEnter();
+        handleRevealStart();
     });
 
     const handlePointerLeave = useStableCallback(() => {
-        hover.handlePointerLeave();
-        reveal.handleRevealEnd();
+        handleHoverPointerLeave();
+        handleRevealEnd();
     });
 
     return (
@@ -763,7 +802,7 @@ export function ItemCardTrigger() {
             )}
             onClick={handleOpen}
             onKeyDown={handleOpenKeyDown}
-            onPointerDown={hover.handlePointerDown}
+            onPointerDown={handlePointerDown}
             onPointerEnter={handlePointerEnter}
             onPointerLeave={handlePointerLeave}
             role={isNote ? "button" : "link"}
@@ -792,14 +831,14 @@ export function ItemCardTrigger() {
                     </ControlledZoom>
                     <ItemCardToolbar
                         isFavorite={isFavorite}
-                        isRevealed={reveal.isRevealed}
-                        isSoundEnabled={hover.isSoundEnabled}
-                        isVideoLoading={hover.isVideoLoading}
+                        isRevealed={isRevealed}
+                        isSoundEnabled={isSoundEnabled}
+                        isVideoLoading={isVideoLoading}
                         itemId={item.id}
                         onOpen={handleOpen}
                         onToggleFavorite={handleToggleFavorite}
-                        onToggleSound={hover.handleSoundToggle}
-                        shouldLoadVideo={hover.shouldLoadVideo}
+                        onToggleSound={handleSoundToggle}
+                        shouldLoadVideo={shouldLoadVideo}
                     />
                 </>
             )}
@@ -812,16 +851,41 @@ export function ItemCardTrigger() {
 }
 
 export function ItemCardControls() {
-    const { isPickerOpen, item } = useItemCardDataContext();
-    const { setOpenPickerItemId } = useItemCardEnvironmentContext();
+    const { groupKey, item } = useItemCardDataContext();
+    const { openPickerTargetStore } = useItemCardEnvironmentContext();
+    const itemId = item.id;
+    const isPickerOpen = useIsItemPickerOpen(groupKey, itemId);
 
     const showSmartCollectionsIndicator =
         item.collections.length > 0 &&
         isRecentlySmartCollected(item.smartCollectedAt);
 
     const handlePickerOpenChange = useStableCallback((nextOpen: boolean) => {
-        setOpenPickerItemId(nextOpen ? item.id : null);
+        if (nextOpen) {
+            openPickerTargetStore.set({ groupKey, itemId });
+        } else if (
+            matchesItemCardTarget(openPickerTargetStore.get(), groupKey, itemId)
+        ) {
+            openPickerTargetStore.set(null);
+        }
     });
+
+    // A virtualized or collapsed card can disappear without closing its popup,
+    // including between a shortcut targeting it and the open state committing.
+    React.useEffect(
+        () => () => {
+            if (
+                matchesItemCardTarget(
+                    openPickerTargetStore.get(),
+                    groupKey,
+                    itemId
+                )
+            ) {
+                openPickerTargetStore.set(null);
+            }
+        },
+        [groupKey, itemId, openPickerTargetStore]
+    );
 
     return (
         <div className="flex items-center py-1.5">
@@ -840,28 +904,6 @@ export function ItemCardControls() {
                 ) : null}
             </ItemCollectionsCombobox>
             <ItemCardTitleMenu />
-        </div>
-    );
-}
-
-export function ItemCardSkeleton({
-    data,
-    index,
-}: {
-    data: ItemPeekPlaceholder;
-    index: number;
-}) {
-    const opacity = Math.max(0.25, 1 - index * 0.03);
-
-    return (
-        <div className="flex flex-col" style={{ opacity }}>
-            <Skeleton
-                className={cn(
-                    "squircle w-full rounded-xl [background:var(--color-muted)]",
-                    data.aspect
-                )}
-            />
-            <Skeleton className="mt-2 h-3 w-11/12 [background:var(--color-muted)]" />
         </div>
     );
 }
@@ -1261,7 +1303,7 @@ function ItemCardTitleMenu() {
 
 function ItemCardFavoriteAction({ surface }: ItemCardActionProps) {
     const { isFavorite, item } = useItemCardDataContext();
-    const { onItemFavoriteToggle } = useItemCardEnvironmentContext();
+    const { onItemFavoriteToggle } = useItemsActionsContext();
 
     const handleToggle = useStableCallback(() => onItemFavoriteToggle(item));
 
@@ -1283,7 +1325,7 @@ function ItemCardFavoriteAction({ surface }: ItemCardActionProps) {
 
 function ItemCardNoteAction({ surface }: ItemCardActionProps) {
     const { item } = useItemCardDataContext();
-    const { onOpenNote } = useItemCardEnvironmentContext();
+    const { onOpenNote } = useItemsActionsContext();
 
     const handleOpenNote = useStableCallback(() => onOpenNote(item));
 
@@ -1332,7 +1374,7 @@ function ItemCardZoomAction({ surface }: ItemCardActionProps) {
 
 function ItemCardOpenLinkAction({ surface }: ItemCardActionProps) {
     const { item } = useItemCardDataContext();
-    const { onOpenInNewTab } = useItemCardEnvironmentContext();
+    const { onOpenInNewTab } = useItemsActionsContext();
 
     const HostIcon = getHostIcon(item.host);
     const handleOpenInNewTab = useStableCallback(() => onOpenInNewTab(item));
@@ -1356,7 +1398,7 @@ function ItemCardOpenLinkAction({ surface }: ItemCardActionProps) {
 
 function ItemCardCopyLinkAction({ surface }: ItemCardActionProps) {
     const { item } = useItemCardDataContext();
-    const { onCopyLink } = useItemCardEnvironmentContext();
+    const { onCopyLink } = useItemsActionsContext();
 
     const handleCopyLink = useStableCallback(() => onCopyLink(item));
 
@@ -1385,7 +1427,7 @@ function ItemCardDownloadAction({ surface }: ItemCardActionProps) {
 
 function ItemCardFindSimilarAction({ surface }: ItemCardActionProps) {
     const { item } = useItemCardDataContext();
-    const { onFindSimilar } = useItemCardEnvironmentContext();
+    const { onFindSimilar } = useItemsActionsContext();
 
     const handleFindSimilar = useStableCallback(() => onFindSimilar(item));
 
@@ -1482,8 +1524,9 @@ function ItemCardWaybackSnapshotItem({
 }
 
 function ItemCardDeleteAction({ surface }: ItemCardActionProps) {
-    const { isDeletePending, item } = useItemCardDataContext();
-    const { onDelete } = useItemCardEnvironmentContext();
+    const { item } = useItemCardDataContext();
+    const isDeletePending = useIsItemDeletePending(item.id);
+    const { onDelete } = useItemsActionsContext();
 
     const handleDelete = useStableCallback(() => onDelete(item));
 

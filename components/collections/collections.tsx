@@ -478,11 +478,7 @@ interface ReadyPreviewSlide {
 }
 
 type CollectionAccessAction =
-    | "copy"
-    | "export"
-    | "open"
-    | "send to Notion"
-    | "share";
+    "copy" | "export" | "open" | "send to Notion" | "share";
 
 const COLLECTION_ACCESS_UPGRADE_MESSAGE: Record<
     CollectionAccessAction,
@@ -2235,8 +2231,15 @@ export function CollectionsProvider({
     initialCollections,
 }: CollectionsProviderProps) {
     const { setItems } = useItemsStateContext();
-    const state = useInternalCollectionsState({ initialCollections });
-    const createDialog = useCreateDialogState();
+    const {
+        mergeCollectionSummaries: mergeInternalCollectionSummaries,
+        syncCollectionDeleted: syncInternalCollectionDeleted,
+        syncCollectionName: syncInternalCollectionName,
+        syncCollectionPriority: syncInternalCollectionPriority,
+        syncCollectionShare: syncInternalCollectionShare,
+        ...collectionsState
+    } = useInternalCollectionsState({ initialCollections });
+    const { onCloseCreate, requestCreate } = useCreateDialogState();
     const collectionActionKeys = useRefWithInit(
         () => new Set<string>()
     ).current;
@@ -2272,7 +2275,7 @@ export function CollectionsProvider({
 
     const syncCollectionCreated = useStableCallback(
         (input: SyncCreatedCollectionInput) => {
-            state.mergeCollectionSummaries([input.collection]);
+            mergeInternalCollectionSummaries([input.collection]);
             setItems((current) =>
                 appendCollection(
                     current,
@@ -2284,7 +2287,7 @@ export function CollectionsProvider({
     );
 
     const syncCollectionDeleted = useStableCallback((collectionId: string) => {
-        state.syncCollectionDeleted(collectionId);
+        syncInternalCollectionDeleted(collectionId);
         setItems((current) =>
             replaceItemCollectionTags(current, (tags) =>
                 tags.filter((tag) => tag.id !== collectionId)
@@ -2293,7 +2296,7 @@ export function CollectionsProvider({
     });
 
     const syncCollectionName = useStableCallback((id: string, name: string) => {
-        state.syncCollectionName(id, name);
+        syncInternalCollectionName(id, name);
         setItems((current) =>
             replaceItemCollectionTags(current, (tags) =>
                 replaceCollectionName(tags, id, name)
@@ -2303,7 +2306,7 @@ export function CollectionsProvider({
 
     const syncCollectionPriority = useStableCallback(
         (id: string, priority: CollectionPriority) => {
-            state.syncCollectionPriority(id, priority);
+            syncInternalCollectionPriority(id, priority);
             setItems((current) =>
                 replaceItemCollectionTags(current, (tags) =>
                     replaceCollectionPriority(tags, id, priority)
@@ -2314,7 +2317,7 @@ export function CollectionsProvider({
 
     const syncCollectionShare = useStableCallback(
         (next: CollectionShareState) => {
-            state.syncCollectionShare(next);
+            syncInternalCollectionShare(next);
             setItems((current) =>
                 replaceItemCollectionTags(current, (tags) =>
                     replaceCollectionShareState(tags, next)
@@ -2324,9 +2327,10 @@ export function CollectionsProvider({
     );
 
     const contextValue: CollectionsContext = {
-        ...state,
-        onCloseCreate: createDialog.onCloseCreate,
-        requestCreate: createDialog.requestCreate,
+        ...collectionsState,
+        mergeCollectionSummaries: mergeInternalCollectionSummaries,
+        onCloseCreate,
+        requestCreate,
         syncCollectionCreated,
         syncCollectionDeleted,
         syncCollectionName,
@@ -2362,7 +2366,7 @@ export function Collections() {
                         <T>Favorites</T>
                     </CollectionsListFavoritesTrigger>
                     <div className="pointer-events-none absolute right-1 flex items-center justify-end gap-1 text-nowrap">
-                        <Kbd className="invisible bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-has-data-open/collapsible:hidden">
+                        <Kbd className="invisible bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-data-open/collapsible:hidden">
                             <ShiftKbd />
                             <CmdKbd />F
                         </Kbd>
@@ -2410,7 +2414,7 @@ export function Collections() {
                         <T>Collections</T>
                     </CollectionsListTrigger>
                     <div className="pointer-events-none absolute right-1 flex items-center justify-end gap-1 text-nowrap">
-                        <Kbd className="invisible bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-has-data-open/collapsible:hidden">
+                        <Kbd className="invisible bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-data-open/collapsible:hidden">
                             <ShiftKbd />
                             <CmdKbd />C
                         </Kbd>
@@ -2473,20 +2477,42 @@ function CollectionsListProvider({ children }: React.PropsWithChildren) {
     const { syncCollectionCreated, syncCollectionDeleted, syncCollectionName } =
         useCollectionsContext();
     const { setFavoriteCollectionIds } = useCollectionsListStore();
-    const dialogs = useCollectionDialogRequests();
-    const rowActions = useCollectionRowActions();
+    const {
+        closeCreateDialog,
+        closePendingDelete,
+        closePendingRename,
+        closePendingSuggestion,
+        createSubmissionPendingRef,
+        openCreateDialog,
+        pendingDelete,
+        pendingRename,
+        pendingSuggestion,
+        requestCreateFromSuggestion,
+        requestDelete,
+        requestRename,
+    } = useCollectionDialogRequests();
+    const {
+        onCopyLinks,
+        onCopyTitle,
+        onDuplicate,
+        onExportCsv,
+        onOpenLinks,
+        onUpdatePriority,
+        pendingPriorityComboboxOpen,
+        setPendingPriorityComboboxOpen,
+    } = useCollectionRowActions();
 
     const hoveredCollectionTargetRef =
         React.useRef<HoveredCollectionTarget | null>(null);
-    const hoverHotkeySurface = useHoverHotkeySurface();
+    const { clear: clearHoverHotkeySurface } = useHoverHotkeySurface();
 
     useCollectionHoverHotkeys({
         hoveredCollectionTargetRef,
-        onCopyLinks: rowActions.onCopyLinks,
-        onDelete: dialogs.requestDelete,
-        onRename: dialogs.requestRename,
-        onSetPriorityComboboxOpen: rowActions.setPendingPriorityComboboxOpen,
-        onUpdatePriority: rowActions.onUpdatePriority,
+        onCopyLinks,
+        onDelete: requestDelete,
+        onRename: requestRename,
+        onSetPriorityComboboxOpen: setPendingPriorityComboboxOpen,
+        onUpdatePriority,
     });
 
     useCollectionPanelHotkeys();
@@ -2495,7 +2521,7 @@ function CollectionsListProvider({ children }: React.PropsWithChildren) {
         syncCollectionDeleted(collectionId);
         if (hoveredCollectionTargetRef.current?.collectionId === collectionId) {
             hoveredCollectionTargetRef.current = null;
-            hoverHotkeySurface.clear();
+            clearHoverHotkeySurface();
         }
         setFavoriteCollectionIds((current) =>
             removeValue(current, collectionId)
@@ -2507,7 +2533,7 @@ function CollectionsListProvider({ children }: React.PropsWithChildren) {
         const doc = getOwnerDocument();
         const clearStaleCollectionHover = () => {
             hoveredCollectionTargetRef.current = null;
-            hoverHotkeySurface.clear();
+            clearHoverHotkeySurface();
         };
         const handleVisibilityChange = () => {
             if (doc.visibilityState === "hidden") {
@@ -2520,37 +2546,36 @@ function CollectionsListProvider({ children }: React.PropsWithChildren) {
             win.removeEventListener("blur", clearStaleCollectionHover);
             doc.removeEventListener("visibilitychange", handleVisibilityChange);
         };
-    }, [hoverHotkeySurface]);
+    }, [clearHoverHotkeySurface]);
 
     const hoverContextValue: CollectionsListHoverContext = {
         hoveredCollectionTargetRef,
     };
 
     const stateContextValue: CollectionsListStateContext = {
-        pendingDelete: dialogs.pendingDelete,
-        pendingPriorityComboboxOpen: rowActions.pendingPriorityComboboxOpen,
-        pendingRename: dialogs.pendingRename,
-        pendingSuggestion: dialogs.pendingSuggestion,
+        pendingDelete,
+        pendingPriorityComboboxOpen,
+        pendingRename,
+        pendingSuggestion,
     };
 
     const actionsContextValue: CollectionsListActionsContext = {
-        closeCreateDialog: dialogs.closeCreateDialog,
-        closePendingDelete: dialogs.closePendingDelete,
-        closePendingRename: dialogs.closePendingRename,
-        closePendingSuggestion: dialogs.closePendingSuggestion,
-        createSubmissionPendingRef: dialogs.createSubmissionPendingRef,
-        onCopyLinks: rowActions.onCopyLinks,
-        onCopyTitle: rowActions.onCopyTitle,
-        onCreateFromSuggestion: dialogs.requestCreateFromSuggestion,
-        onDelete: dialogs.requestDelete,
-        onDuplicate: rowActions.onDuplicate,
-        onExportCsv: rowActions.onExportCsv,
-        onOpenLinks: rowActions.onOpenLinks,
-        onRename: dialogs.requestRename,
-        onUpdatePriority: rowActions.onUpdatePriority,
-        openCreateDialog: dialogs.openCreateDialog,
-        setPendingPriorityComboboxOpen:
-            rowActions.setPendingPriorityComboboxOpen,
+        closeCreateDialog,
+        closePendingDelete,
+        closePendingRename,
+        closePendingSuggestion,
+        createSubmissionPendingRef,
+        onCopyLinks,
+        onCopyTitle,
+        onCreateFromSuggestion: requestCreateFromSuggestion,
+        onDelete: requestDelete,
+        onDuplicate,
+        onExportCsv,
+        onOpenLinks,
+        onRename: requestRename,
+        onUpdatePriority,
+        openCreateDialog,
+        setPendingPriorityComboboxOpen,
         syncCreated: syncCollectionCreated,
         syncDeleted,
         syncName: syncCollectionName,
@@ -2603,11 +2628,7 @@ function CollectionsListContent({
     const { sortField } = useCollectionsListStore();
     const groupLabelId = React.useId();
 
-    const groups = groupCollectionsBySortField(
-        collectionSummaries,
-        sortField,
-        dayjs()
-    );
+    const groups = groupCollectionsBySortField(collectionSummaries, sortField);
 
     if (!groups) {
         return (
@@ -2680,7 +2701,7 @@ function CollectionsListGroupLabel({
         <div
             {...props}
             className={cn(
-                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5",
+                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5 pr-0",
                 className
             )}
         >
@@ -3269,6 +3290,9 @@ function CollectionsListClear({
     const handleClick = useStableCallback(
         (event: BaseUIEvent<React.MouseEvent<HTMLButtonElement>>) => {
             onClick?.(event);
+            if (event.defaultPrevented || event.baseUIHandlerPrevented) {
+                return;
+            }
             onClearCollectionFilters();
         }
     );
@@ -3426,7 +3450,6 @@ function CollectionsListCombobox({
             >
                 <ComboboxInput
                     aria-label="Search or filter collections"
-                    className="sm:[&>[data-slot=input]]:pe-18"
                     endAddon={
                         <Kbd>
                             <CmdKbd />F
@@ -3501,6 +3524,9 @@ function CollectionsListCreateButton({
     const handleClick = useStableCallback(
         (event: BaseUIEvent<React.MouseEvent<HTMLButtonElement>>) => {
             onClick?.(event);
+            if (event.defaultPrevented || event.baseUIHandlerPrevented) {
+                return;
+            }
             openCreateDialog();
         }
     );
@@ -3833,6 +3859,9 @@ function CollectionsListItemTrigger({
             event: BaseUIEvent<React.MouseEvent<HTMLAnchorElement, MouseEvent>>
         ) => {
             onClick?.(event);
+            if (event.defaultPrevented || event.baseUIHandlerPrevented) {
+                return;
+            }
             onSelectCollection(collection.id);
             setIsOpen(false);
             setPreloadFromHover(false);
@@ -5674,14 +5703,17 @@ function CollectionsRenameDialog() {
         });
     });
 
+    const pendingRenameId = pendingRename?.id ?? null;
+    const pendingRenameName = pendingRename?.name ?? null;
+
     // Sync draft before paint so the input never flashes empty on open.
     useIsoLayoutEffect(() => {
-        if (!pendingRename) {
+        if (pendingRenameId === null || pendingRenameName === null) {
             return;
         }
-        setNameDraft(pendingRename.name);
+        setNameDraft(pendingRenameName);
         setErrorMessage(null);
-    }, [pendingRename]);
+    }, [pendingRenameId, pendingRenameName]);
 
     const handleFormSubmit = useStableCallback(
         (event: React.SubmitEvent<HTMLFormElement>) => {

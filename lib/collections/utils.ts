@@ -29,11 +29,7 @@ export type LibraryCollectionItemStats = Pick<
 >;
 
 export type CollectionSortField =
-    | "count"
-    | "created"
-    | "priority"
-    | "text-match"
-    | "updated";
+    "count" | "created" | "priority" | "text-match" | "updated";
 
 export interface LibraryCollectionTagRecord {
     createdAt: Date;

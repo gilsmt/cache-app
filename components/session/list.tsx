@@ -46,11 +46,6 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import {
-    Thinking,
-    ThinkingIndicator,
-    ThinkingValue,
-} from "@/components/ui/thinking";
 import type {
     EditorDraft,
     EditorSaveContext,
@@ -63,6 +58,7 @@ import {
     SidePanelContent,
     SidePanelTrigger,
 } from "@/components/artifacts/panel";
+import { ItemPreviewSkeleton } from "@/components/artifacts/preview";
 import {
     BlockPaywallBanner,
     InlinePaywallBanner,
@@ -76,6 +72,15 @@ import {
     sortCollections,
     useCollectionsContext,
 } from "@/components/collections/collections";
+import type { ComposerAttachment } from "@/components/composer/composer";
+import {
+    Composer,
+    ComposerAttachmentChip,
+    ComposerChip,
+    ComposerInput,
+    CopyResponseButton,
+    ReadAloudResponseButton,
+} from "@/components/composer/composer";
 import { useOverview } from "@/components/hooks/queries/use-overview";
 import type {
     CollectionMembershipFilter,
@@ -88,28 +93,20 @@ import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useIsExtensionInstalled } from "@/components/hooks/use-extension-installed";
 import { useHistory } from "@/components/hooks/use-history";
 import { useLastVisited } from "@/components/hooks/use-last-visited";
-import type { ComposerAttachment } from "@/components/composer/composer";
-import {
-    Composer,
-    ComposerAttachmentChip,
-    ComposerChip,
-    ComposerInput,
-    CopyResponseButton,
-    ReadAloudResponseButton,
-} from "@/components/composer/composer";
-import type { ItemPeekPlaceholder } from "@/components/session/item";
+import type {
+    ItemCardSubscribableValue,
+    ItemCardTarget,
+} from "@/components/session/item";
 import {
     ItemCard,
     ItemCardControls,
-    ItemCardProviderContext,
-    ItemCardSkeleton,
+    ItemCardEnvironmentContext,
     ItemCardSurface,
     ItemCardTrigger,
 } from "@/components/session/item";
 import {
     ItemsActionsContext,
     ItemsInternalsContext,
-    useItemsActionsContext,
     useItemsStateContext,
 } from "@/components/session/items";
 import {
@@ -120,11 +117,10 @@ import {
 } from "@/components/session/onboarding";
 import {
     Summary,
-    SummaryDataList,
-    SummaryDataListTrigger,
     SummaryPopup,
+    SummaryPopupContent,
     SummaryTrigger,
-} from "@/components/session/summary";
+} from "@/components/session/summary/summary";
 import {
     AssistantMessageActions,
     AssistantMessageBody,
@@ -190,6 +186,11 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import {
+    Thinking,
+    ThinkingIndicator,
+    ThinkingValue,
+} from "@/components/ui/thinking";
 import type {
     ArtifactNoteMutationResult,
     CheckArtifactLinkReachabilityResult,
@@ -212,6 +213,7 @@ import {
     collectDuplicateArtifactLinkIds,
     collectExcessArtifactLinkIds,
     getArtifactLinkDuplicateKey,
+    previewDuplicateRemoval,
 } from "@/lib/artifacts/duplicates";
 import { buildArtifactCsvExport } from "@/lib/artifacts/export";
 import type { ArtifactHost } from "@/lib/artifacts/host";
@@ -221,10 +223,7 @@ import {
     canCheckArtifactLink,
 } from "@/lib/artifacts/link";
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
-import {
-    buildArtifactSummary,
-    buildHostBreakdown,
-} from "@/lib/artifacts/summary";
+import { buildArtifactSummary } from "@/lib/artifacts/summary";
 import type {
     ArtifactCollectionsUpdateResult,
     ArtifactsCollectionsUpdateResult,
@@ -245,6 +244,7 @@ import {
     mergeById,
     removeValue,
     toggleValue,
+    unique,
     updateById,
 } from "@/lib/common/array";
 import { getColorGradientFromName } from "@/lib/common/color";
@@ -342,6 +342,11 @@ const LOCKED_PEEK_ASPECT_CYCLE = [
 
 const LOCKED_PEEK_PLACEHOLDERS_MAX = 24;
 
+interface ItemPeekPlaceholder {
+    aspect: string;
+    id: string;
+}
+
 interface ItemsGroup {
     items: ArtifactWithCollections[];
     key: string;
@@ -357,12 +362,8 @@ interface CreateItemsCollectionInput {
 interface ItemsListContext {
     clearLibraryPalette: () => void;
     collapsedSectionKeys: ReadonlySet<string>;
-    collections: LibraryCollectionSummary[];
     columnCount?: number;
     enableSectionCollapse: boolean;
-    hoveredItemIdRef: React.RefObject<string | null>;
-    hoverPinnedItemIdRef: React.RefObject<string | null>;
-    markVisited: (itemId: string) => void;
     onCollapseAllSections: () => void;
     onCreateCollectionFromResults: () => void;
     onExpandAllSections: () => void;
@@ -371,29 +372,17 @@ interface ItemsListContext {
         items: ArtifactWithCollections[]
     ) => void;
     onToggleSection: (key: string) => void;
-    openPickerItemId: string | null;
-    setOpenPickerItemId: (id: string | null) => void;
-    shouldShowEmptyLibraryPeek: boolean;
     shouldShowLockedPreview: boolean;
-    shouldShowNoFilteredResults: boolean;
-    shouldShowUnreachableProbePending: boolean;
 }
 
-interface ItemsGroupContext {
+interface ItemsListGroupContext {
     accentKey: string;
     collapsed: boolean;
     isMainResults: boolean;
     items: ArtifactWithCollections[];
+    labelId: string;
     onToggle: () => void;
     title: string;
-}
-
-interface SimilarItemFilterState {
-    collectionMembershipFilter: CollectionMembershipFilter;
-    domainFilters: string[];
-    hostFilters: ArtifactHost[];
-    searchTerms: string[];
-    selectedCollectionIds: string[];
 }
 
 interface FilterItemsInput {
@@ -401,17 +390,11 @@ interface FilterItemsInput {
     domainFilters: string[];
     duplicateItemIds: ReadonlySet<string>;
     duplicatesFilterEnabled: boolean;
-    hostFilters: ArtifactHost[];
     lastVisitedItemIds: string[];
     searchTerms: string[];
     selectedCollectionIds: string[];
     unreachableFilterEnabled: boolean;
-    unreachableItemIds: ReadonlySet<string>;
-}
-
-interface SimilarItemFilterOptions {
-    domain: string;
-    host: ArtifactHost;
+    unreachableUrls: ReadonlySet<string>;
 }
 
 interface PreviewEntry {
@@ -511,22 +494,10 @@ const PALETTE_COLUMN_OPTIONS = [
     { label: "6 columns", value: "6" },
 ] satisfies readonly { label: string; value: ColumnCountMode }[];
 
-const PALETTE_HOST_OPTIONS = [
-    { label: "All hosts", value: "all" },
-    ...ARTIFACT_HOSTS.map((host) => ({
-        label: getHostLabel(host),
-        value: host,
-    })),
-] satisfies readonly { label: string; value: ArtifactHost | "all" }[];
-
-const PALETTE_HOST_FILTER_OPTIONS = PALETTE_HOST_OPTIONS.filter(
-    (
-        option
-    ): option is {
-        label: string;
-        value: Exclude<(typeof PALETTE_HOST_OPTIONS)[number]["value"], "all">;
-    } => option.value !== "all"
-);
+const PALETTE_HOST_FILTER_OPTIONS = ARTIFACT_HOSTS.map((host) => ({
+    label: getHostLabel(host),
+    value: host,
+}));
 
 type PaletteSection = "search" | "advanced" | "ai-response";
 
@@ -619,6 +590,7 @@ interface BuildComposerSuggestionsInput {
     collections: LibraryCollectionSummary[];
     domainFilters: string[];
     effectiveGroupBy: EffectiveGroupByMode;
+    facets: ItemFacetCounts;
     groupBy: GroupByMode;
     hasAnyRefinements: boolean;
     hostFilters: ArtifactHost[];
@@ -732,28 +704,9 @@ interface BuildComposerCommandsInput {
     unreachableFilterEnabled: boolean;
 }
 
-interface ComposerCommandRank {
-    index: number;
-    score: number;
-}
-
-interface ComposerCommandSearchFields {
-    lowerDescription: string;
-    lowerLabel: string;
-    lowerValue: string;
-    words: string[];
-}
-
 interface RankedComposerCommand {
     item: ComposerCommand;
-    rank: ComposerCommandRank;
-}
-
-interface ComposerActionsContext {
-    duplicatesFilterEnabled: boolean;
-    onCreateNote: () => void;
-    onRemoveDuplicates: () => void;
-    removableDuplicateCount: number;
+    score: number;
 }
 
 const log = createLogger("library:items");
@@ -770,26 +723,15 @@ function useItemsListContext(): ItemsListContext {
     return context;
 }
 
-const ItemsGroupContext = React.createContext<ItemsGroupContext | null>(null);
+const ItemsListGroupContext = React.createContext<ItemsListGroupContext | null>(
+    null
+);
 
-function useItemsGroupContext(): ItemsGroupContext {
-    const context = React.use(ItemsGroupContext);
+function useItemsListGroupContext(): ItemsListGroupContext {
+    const context = React.use(ItemsListGroupContext);
     if (!context) {
         throw new Error(
-            "ItemsGroup components must be used inside <ItemsGroupProvider>."
-        );
-    }
-    return context;
-}
-
-const ComposerActionsContext =
-    React.createContext<ComposerActionsContext | null>(null);
-
-function usePaletteActionsContext(): ComposerActionsContext {
-    const context = React.use(ComposerActionsContext);
-    if (!context) {
-        throw new Error(
-            "Palette action components must be used inside <PaletteActionsList>."
+            "ItemsGroup components must be used inside <ItemsListGroup>."
         );
     }
     return context;
@@ -799,22 +741,17 @@ function useItemsGroupCollapse({
     groupBy,
     hasActiveFilters,
     groups,
-    shouldShowEmptyLibraryPeek,
-    shouldShowNoFilteredResults,
 }: {
     groupBy: EffectiveGroupByMode;
     hasActiveFilters: boolean;
     groups: ItemsGroup[];
-    shouldShowEmptyLibraryPeek: boolean;
-    shouldShowNoFilteredResults: boolean;
 }) {
     const [collapsedSectionKeys, setCollapsedSectionKeys] = React.useState<
         ReadonlySet<string>
     >(() => new Set<string>());
 
     const enableSectionCollapse =
-        !(shouldShowEmptyLibraryPeek || shouldShowNoFilteredResults) &&
-        (hasActiveFilters || groupBy !== "none");
+        groups.length > 0 && (hasActiveFilters || groupBy !== "none");
 
     const groupKeys = groups.map((section) => section.key);
     const [prevGroupKeys, setPrevGroupKeys] = React.useState(groupKeys);
@@ -874,18 +811,79 @@ function useItemsGroupCollapse({
     };
 }
 
-function useItemActions(args: {
+function createSubscribableValue<T>(
+    initialValue: T,
+    isEqual: (prev: T, next: T) => boolean = Object.is
+): ItemCardSubscribableValue<T> {
+    let current = initialValue;
+    const listeners = new Set<() => void>();
+
+    return {
+        get: () => current,
+        set: (next) => {
+            if (isEqual(current, next)) {
+                return;
+            }
+            current = next;
+            for (const listener of listeners) {
+                listener();
+            }
+        },
+        subscribe: (listener) => {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+    };
+}
+
+function areItemCardTargetsEqual(
+    prev: ItemCardTarget | null,
+    next: ItemCardTarget | null
+): boolean {
+    if (prev === next) {
+        return true;
+    }
+    if (prev === null || next === null) {
+        return false;
+    }
+    return prev.groupKey === next.groupKey && prev.itemId === next.itemId;
+}
+
+function createOpenPickerTargetStore() {
+    return createSubscribableValue<ItemCardTarget | null>(
+        null,
+        areItemCardTargetsEqual
+    );
+}
+
+function useItemActions({
+    onDeleteStarted,
+    onDeleteSuccess,
+    setItems,
+}: {
     onDeleteStarted: (itemIds: readonly string[]) => void;
     onDeleteSuccess: (collectionSummaries: LibraryCollectionSummary[]) => void;
     setItems: React.Dispatch<React.SetStateAction<ArtifactWithCollections[]>>;
 }) {
     const [pendingDeleteItem, setPendingDeleteItem] =
         React.useState<ArtifactWithCollections | null>(null);
+    const pendingDeleteItemIdStore = useRefWithInit(() =>
+        createSubscribableValue<string | null>(null)
+    ).current;
     const [deleteErrorMessage, setDeleteErrorMessage] = React.useState<
         string | null
     >(null);
     const { copyToClipboard } = useCopyToClipboard();
     const deletingItemIds = useRefWithInit(() => new Set<string>()).current;
+
+    const updatePendingDeleteItem = useStableCallback(
+        (nextItem: ArtifactWithCollections | null) => {
+            pendingDeleteItemIdStore.set(nextItem?.id ?? null);
+            setPendingDeleteItem(nextItem);
+        }
+    );
 
     const handleOpenInNewTab = useStableCallback(
         (item: ArtifactWithCollections) => {
@@ -902,14 +900,14 @@ function useItemActions(args: {
     const handleRequestDelete = useStableCallback(
         (item: ArtifactWithCollections) => {
             setDeleteErrorMessage(null);
-            setPendingDeleteItem(item);
+            updatePendingDeleteItem(item);
         }
     );
 
     const handleDeleteDialogOpenChange = useStableCallback((open: boolean) => {
         if (!open) {
             setDeleteErrorMessage(null);
-            setPendingDeleteItem(null);
+            updatePendingDeleteItem(null);
         }
     });
 
@@ -919,10 +917,10 @@ function useItemActions(args: {
         }
 
         deletingItemIds.add(pendingDeleteItem.id);
-        args.onDeleteStarted([pendingDeleteItem.id]);
+        onDeleteStarted([pendingDeleteItem.id]);
         setDeleteErrorMessage(null);
-        setPendingDeleteItem(null);
-        args.setItems((current) =>
+        updatePendingDeleteItem(null);
+        setItems((current) =>
             current.filter((item) => item.id !== pendingDeleteItem.id)
         );
 
@@ -942,7 +940,7 @@ function useItemActions(args: {
         }
 
         if (result.status === ACTION_STATUS.DELETED) {
-            args.onDeleteSuccess(result.collectionSummaries);
+            onDeleteSuccess(result.collectionSummaries);
             return;
         }
 
@@ -952,9 +950,9 @@ function useItemActions(args: {
             return;
         }
 
-        args.setItems((current) => mergeById(current, [pendingDeleteItem]));
+        setItems((current) => mergeById(current, [pendingDeleteItem]));
         setDeleteErrorMessage(result.message);
-        setPendingDeleteItem(pendingDeleteItem);
+        updatePendingDeleteItem(pendingDeleteItem);
     });
 
     return {
@@ -966,19 +964,20 @@ function useItemActions(args: {
         handleOpenInNewTab,
         handleRequestDelete,
         pendingDeleteItem,
+        pendingDeleteItemIdStore,
     };
 }
 
 function useItemHoverHotkeys({
     hoverHotkeySurface,
-    hoveredItemIdRef,
+    hoveredCardRef,
     itemsById,
     onDelete,
     onItemFavoriteToggle,
     pendingDeleteItemId,
 }: {
     hoverHotkeySurface: HoverHotkeySurface<HoverHotkeyRegion>;
-    hoveredItemIdRef: React.RefObject<string | null>;
+    hoveredCardRef: React.RefObject<ItemCardTarget | null>;
     itemsById: ReadonlyMap<string, ArtifactWithCollections>;
     onDelete: (item: ArtifactWithCollections) => void;
     onItemFavoriteToggle: (item: ArtifactWithCollections) => void;
@@ -988,11 +987,11 @@ function useItemHoverHotkeys({
         if (hoverHotkeySurface.isClaimed()) {
             return null;
         }
-        const id = hoveredItemIdRef.current;
-        if (!id || pendingDeleteItemId === id) {
+        const hovered = hoveredCardRef.current;
+        if (!hovered || pendingDeleteItemId === hovered.itemId) {
             return null;
         }
-        return itemsById.get(id) ?? null;
+        return itemsById.get(hovered.itemId) ?? null;
     });
 
     useHotkeys(
@@ -1480,9 +1479,11 @@ function useCollectionMutations({
 
 function useUnreachableItemProbe({
     isEnabled,
+    items,
     itemsRef,
 }: {
     isEnabled: boolean;
+    items: ArtifactWithCollections[];
     itemsRef: React.RefObject<ArtifactWithCollections[]>;
 }) {
     const timeout = useTimeout();
@@ -1493,36 +1494,69 @@ function useUnreachableItemProbe({
         probeFailed: false,
         total: 0,
     });
+    const [probedUrls, setProbedUrls] = React.useState<ReadonlySet<string>>(
+        new Set()
+    );
     const [unreachableUrls, setUnreachableUrls] = React.useState<
         ReadonlySet<string>
     >(new Set());
     const versionRef = React.useRef(0);
+    const probedUrlsRef = React.useRef<Set<string>>(new Set());
+    const isRunningRef = React.useRef(false);
+    const hasFailedRef = React.useRef(false);
+    const pendingSleepResolversRef = React.useRef<Set<() => void>>(new Set());
+
+    const currentProbe = isEnabled
+        ? getUnreachableProbeBatch(items, probedUrls)
+        : null;
+    const hasUnprobedUrls = (currentProbe?.batch.length ?? 0) > 0;
 
     React.useEffect(() => {
-        if (!isEnabled) {
+        const cancelProbe = () => {
             versionRef.current += 1;
-            setUnreachableUrls(new Set());
-            setState({
-                checked: 0,
-                completed: false,
-                isActive: false,
-                probeFailed: false,
-                total: 0,
-            });
+            isRunningRef.current = false;
+            hasFailedRef.current = false;
+            probedUrlsRef.current.clear();
+            timeout.clear();
+            for (const resolve of pendingSleepResolversRef.current) {
+                resolve();
+            }
+            pendingSleepResolversRef.current.clear();
+        };
+
+        if (isEnabled) {
+            return cancelProbe;
+        }
+
+        cancelProbe();
+        setProbedUrls(new Set());
+        setUnreachableUrls(new Set());
+        setState({
+            checked: 0,
+            completed: false,
+            isActive: false,
+            probeFailed: false,
+            total: 0,
+        });
+    }, [isEnabled, timeout]);
+
+    React.useEffect(() => {
+        if (!isEnabled || isRunningRef.current || hasFailedRef.current) {
+            return;
+        }
+        if (state.completed && !hasUnprobedUrls) {
             return;
         }
 
         const version = versionRef.current + 1;
         versionRef.current = version;
-
-        const pendingSleepResolvers = new Set<() => void>();
-        const probedUrls = new Set<string>();
+        isRunningRef.current = true;
 
         const sleep = (ms: number) =>
             new Promise<void>((resolve) => {
-                pendingSleepResolvers.add(resolve);
+                pendingSleepResolversRef.current.add(resolve);
                 timeout.start(ms, () => {
-                    pendingSleepResolvers.delete(resolve);
+                    pendingSleepResolversRef.current.delete(resolve);
                     resolve();
                 });
             });
@@ -1532,8 +1566,9 @@ function useUnreachableItemProbe({
             results: readonly UrlHealthResult[]
         ) => {
             for (const { url } of batch) {
-                probedUrls.add(url);
+                probedUrlsRef.current.add(url);
             }
+            setProbedUrls(new Set(probedUrlsRef.current));
             setUnreachableUrls((previous) =>
                 mergeUnreachableProbeResults(previous, results)
             );
@@ -1545,7 +1580,10 @@ function useUnreachableItemProbe({
             while (versionRef.current === version) {
                 const currentItems = itemsRef.current;
                 const { batch, checked, totalProbeable } =
-                    getUnreachableProbeBatch(currentItems, probedUrls);
+                    getUnreachableProbeBatch(
+                        currentItems,
+                        probedUrlsRef.current
+                    );
                 const hasBatch = batch.length > 0;
                 setState({
                     checked,
@@ -1576,6 +1614,7 @@ function useUnreachableItemProbe({
                     log.error(result.logMessage, result.logDetails);
                     consecutiveFailures += 1;
                     if (consecutiveFailures > LINK_CHECK_MAX_RETRIES) {
+                        hasFailedRef.current = true;
                         setState({
                             checked,
                             completed: false,
@@ -1599,31 +1638,36 @@ function useUnreachableItemProbe({
             }
         };
 
-        run().catch((error) => {
-            log.error("Link reachability probe loop failed", error);
-            if (versionRef.current === version) {
-                setState((previous) => ({
-                    ...previous,
-                    completed: false,
-                    isActive: false,
-                    probeFailed: true,
-                }));
-            }
-        });
+        run()
+            .catch((error) => {
+                log.error("Link reachability probe loop failed", error);
+                if (versionRef.current === version) {
+                    hasFailedRef.current = true;
+                    setState((previous) => ({
+                        ...previous,
+                        completed: false,
+                        isActive: false,
+                        probeFailed: true,
+                    }));
+                }
+            })
+            .finally(() => {
+                if (versionRef.current === version) {
+                    isRunningRef.current = false;
+                }
+            });
+    }, [hasUnprobedUrls, isEnabled, itemsRef, state.completed, timeout]);
 
-        return () => {
-            versionRef.current += 1;
-            timeout.clear();
-            for (const resolve of pendingSleepResolvers) {
-                resolve();
-            }
-        };
-    }, [isEnabled, itemsRef, timeout]);
-
-    return { ...state, unreachableUrls };
+    return {
+        ...state,
+        checked: currentProbe?.checked ?? state.checked,
+        completed: state.completed && !hasUnprobedUrls,
+        total: currentProbe?.totalProbeable ?? state.total,
+        unreachableUrls,
+    };
 }
 
-function getAssistantUnreachableProbeStatus(
+function getUnreachableProbeStatus(
     isEnabled: boolean,
     progress: UnreachableProbeProgress
 ): AssistantRequest["visibleContext"]["viewScope"]["unreachableProbeStatus"] {
@@ -1830,24 +1874,6 @@ function useDuplicateRemoval({
     };
 }
 
-function resolveAgentViewDisplayItems(
-    items: ArtifactWithCollections[],
-    agentView: AgentViewPage | null
-): ArtifactWithCollections[] {
-    if (!agentView) {
-        return [];
-    }
-    const itemsById = keyBy(items, (item) => item.id);
-    const resolved: ArtifactWithCollections[] = [];
-    for (const id of agentView.itemIds) {
-        const item = itemsById.get(id);
-        if (item) {
-            resolved.push(item);
-        }
-    }
-    return resolved;
-}
-
 function filterItemsToAgentView(
     items: ArtifactWithCollections[],
     agentView: AgentViewPage | null
@@ -1857,13 +1883,6 @@ function filterItemsToAgentView(
     }
     const ids = new Set(agentView.itemIds);
     return items.filter((item) => ids.has(item.id));
-}
-
-function countAgentViewMissingIds(
-    agentView: AgentViewPage | null,
-    resolvedItems: ArtifactWithCollections[]
-): number {
-    return (agentView?.itemIds.length ?? 0) - resolvedItems.length;
 }
 
 function getAgentViewCollectionDialogName(
@@ -2084,21 +2103,6 @@ function filterItems(
     items: ArtifactWithCollections[],
     input: FilterItemsInput
 ): ArtifactWithCollections[] {
-    if (
-        !hasActiveComposerFilters({
-            collectionMembershipFilter: input.collectionMembershipFilter,
-            domainFilters: input.domainFilters,
-            duplicatesFilterEnabled: input.duplicatesFilterEnabled,
-            lastVisitedFilterEnabled: input.lastVisitedItemIds.length > 0,
-            searchTerms: input.searchTerms,
-            selectedCollectionIds: input.selectedCollectionIds,
-            hostFilters: input.hostFilters,
-            unreachableFilterEnabled: input.unreachableFilterEnabled,
-        })
-    ) {
-        return items;
-    }
-
     let filteredItems = items;
 
     if (input.lastVisitedItemIds.length > 0) {
@@ -2115,8 +2119,8 @@ function filterItems(
     }
 
     if (input.unreachableFilterEnabled) {
-        filteredItems = filteredItems.filter((item) =>
-            input.unreachableItemIds.has(item.id)
+        filteredItems = filteredItems.filter(
+            (item) => item.url !== null && input.unreachableUrls.has(item.url)
         );
     }
 
@@ -2163,13 +2167,6 @@ function filterItems(
                 )
             );
         });
-    }
-
-    if (input.hostFilters.length > 0) {
-        const hostFilterSet = new Set(input.hostFilters);
-        filteredItems = filteredItems.filter((item) =>
-            hostFilterSet.has(item.host)
-        );
     }
 
     if (input.domainFilters.length > 0) {
@@ -2306,6 +2303,9 @@ function buildItemsGroups(
     sortMode: SortMode,
     collections?: LibraryCollectionSummary[]
 ): ItemsGroup[] {
+    if (sortedItems.length === 0) {
+        return [];
+    }
     if (groupBy === "none") {
         return [
             {
@@ -2379,24 +2379,6 @@ async function saveLibraryNoteDraft({
             status: "ERROR",
         };
     }
-}
-
-function buildSimilarItemFilterState(
-    state: SimilarItemFilterState,
-    options: SimilarItemFilterOptions
-): SimilarItemFilterState {
-    const shouldUseDomainFilter =
-        options.host === "other" &&
-        options.domain !== UNSPECIFIC_LIBRARY_DOMAIN;
-
-    return {
-        ...state,
-        collectionMembershipFilter: DEFAULT_COLLECTION_MEMBERSHIP_FILTER,
-        domainFilters: shouldUseDomainFilter ? [options.domain] : [],
-        searchTerms: [],
-        selectedCollectionIds: [],
-        hostFilters: shouldUseDomainFilter ? [] : [options.host],
-    };
 }
 
 function getArtifactDomain(url: string | null): string {
@@ -2546,22 +2528,25 @@ function getItemGroupKeys(
         if (item.collections.length === 0) {
             return [UNCATEGORIZED_GROUP_KEY];
         }
-        return [...new Set(item.collections.map(({ id }) => id))];
+        return unique(item.collections.map(({ id }) => id));
     }
     return [getItemGroupKey(item, groupBy)];
 }
 
-function countItemGroupKeys(
+function hasMultipleItemGroups(
     items: ArtifactWithCollections[],
     groupBy: Exclude<EffectiveGroupByMode, "none">
-): number {
-    const keys = new Set<string>();
+): boolean {
+    let firstKey: string | undefined;
     for (const item of items) {
         for (const key of getItemGroupKeys(item, groupBy)) {
-            keys.add(key);
+            firstKey ??= key;
+            if (key !== firstKey) {
+                return true;
+            }
         }
     }
-    return keys.size;
+    return false;
 }
 
 interface UseVisibleCommandsProps {
@@ -2586,13 +2571,10 @@ function useVisibleCommands({
     for (const group of groups) {
         const rankedItems: RankedComposerCommand[] = [];
 
-        for (const [index, item] of group.items.entries()) {
+        for (const item of group.items) {
             const score = getComposerCommandScore(filter, item, lowerQuery);
             if (score !== null) {
-                rankedItems.push({
-                    item,
-                    rank: { index, score },
-                });
+                rankedItems.push({ item, score });
             }
         }
 
@@ -2600,11 +2582,7 @@ function useVisibleCommands({
             continue;
         }
 
-        rankedItems.sort(
-            (first, second) =>
-                first.rank.score - second.rank.score ||
-                first.rank.index - second.rank.index
-        );
+        rankedItems.sort((first, second) => first.score - second.score);
 
         visibleCommandGroups.push({
             ...group,
@@ -2615,26 +2593,12 @@ function useVisibleCommands({
     return visibleCommandGroups;
 }
 
-function getComposerCommandSearchFields(
-    item: ComposerCommand
-): ComposerCommandSearchFields {
-    const lowerLabel = item.label.trim().toLowerCase();
-    return {
-        lowerDescription: (item.description ?? "").toLowerCase(),
-        lowerLabel,
-        lowerValue: item.value.toLowerCase(),
-        words: lowerLabel.split(MATCH_WORD_SEPARATOR_PATTERN),
-    };
-}
-
 function getComposerCommandScore(
     filter: ReturnType<typeof useAutocompleteFilter>,
     item: ComposerCommand,
     lowerQuery: string
 ): number | null {
-    const { lowerDescription, lowerLabel, lowerValue, words } =
-        getComposerCommandSearchFields(item);
-
+    const lowerLabel = item.label.trim().toLowerCase();
     if (lowerLabel === lowerQuery) {
         return 0;
     }
@@ -2642,13 +2606,14 @@ function getComposerCommandScore(
         return 1;
     }
     if (filter.contains(lowerLabel, lowerQuery)) {
-        for (const word of words) {
+        for (const word of lowerLabel.split(MATCH_WORD_SEPARATOR_PATTERN)) {
             if (filter.startsWith(word, lowerQuery)) {
                 return 2;
             }
         }
         return 3;
     }
+    const lowerValue = item.value.toLowerCase();
     if (filter.startsWith(lowerValue, lowerQuery)) {
         return 4;
     }
@@ -2656,8 +2621,8 @@ function getComposerCommandScore(
         return 5;
     }
     if (
-        lowerDescription !== "" &&
-        filter.contains(lowerDescription, lowerQuery)
+        item.description &&
+        filter.contains(item.description.toLowerCase(), lowerQuery)
     ) {
         return 6;
     }
@@ -2816,6 +2781,7 @@ function buildComposerSuggestions({
     collections,
     domainFilters,
     effectiveGroupBy,
+    facets,
     groupBy,
     hasAnyRefinements,
     isEmpty,
@@ -2846,8 +2812,7 @@ function buildComposerSuggestions({
     const collectionNames = new Map(
         collections.map((collection) => [collection.id, collection.name])
     );
-    const { collectionCounts, domainCounts, hostCounts } =
-        countItemFacets(items);
+    const { collectionCounts, domainCounts, hostCounts } = facets;
     const topCollection = pickTopFacet(
         collectionCounts,
         (collectionId) => !selectedCollectionIds.includes(collectionId),
@@ -2869,10 +2834,6 @@ function buildComposerSuggestions({
     const nextGroupBy = isGroupingLocked
         ? null
         : findNextGroupBy(items, groupBy, hostFilters, domainFilters);
-    const groupKeyCount =
-        effectiveGroupBy === "none"
-            ? 0
-            : countItemGroupKeys(items, effectiveGroupBy);
 
     // Undo actions for active data filters rank first, because a narrowed or
     // empty result set must offer a way back before new refinements take
@@ -2944,7 +2905,11 @@ function buildComposerSuggestions({
         suggestions.push(resetFilters);
     }
 
-    if (groupKeyCount > 1 && sortMode !== "count-desc") {
+    if (
+        sortMode !== "count-desc" &&
+        effectiveGroupBy !== "none" &&
+        hasMultipleItemGroups(items, effectiveGroupBy)
+    ) {
         suggestions.push({
             icon: <ArrowDownWideNarrow className={SUGGESTION_ICON_CLASS} />,
             id: "sort-groups-by-size",
@@ -3126,7 +3091,7 @@ function findNextGroupBy(
             (mode) =>
                 mode !== "none" &&
                 mode !== currentGroupBy &&
-                countItemGroupKeys(items, mode) > 1
+                hasMultipleItemGroups(items, mode)
         ) ?? null
     );
 }
@@ -4032,6 +3997,7 @@ export function ItemsList({
         searchTerms,
         setCollectionMembershipFilter,
         setColumnCountMode,
+        setComposerFilters,
         setDomainFilters,
         setDuplicatesFilterEnabled,
         setGroupBy,
@@ -4062,11 +4028,11 @@ export function ItemsList({
         null
     );
 
-    const [openPickerItemId, setOpenPickerItemId] = React.useState<
-        string | null
-    >(null);
-    const hoveredItemIdRef = React.useRef<string | null>(null);
-    const hoverPinnedItemIdRef = React.useRef<string | null>(null);
+    const openPickerTargetStore = useRefWithInit(
+        createOpenPickerTargetStore
+    ).current;
+    const hoveredCardRef = React.useRef<ItemCardTarget | null>(null);
+    const pinnedCardRef = React.useRef<ItemCardTarget | null>(null);
 
     const [isCreateResultsDialogOpen, setIsCreateResultsDialogOpen] =
         React.useState(false);
@@ -4096,6 +4062,7 @@ export function ItemsList({
         handleOpenInNewTab,
         handleRequestDelete,
         pendingDeleteItem,
+        pendingDeleteItemIdStore,
     } = useItemActions({
         onDeleteStarted: markDeletedItems,
         onDeleteSuccess: mergeCollectionSummaries,
@@ -4111,8 +4078,13 @@ export function ItemsList({
 
     const unreachableProbe = useUnreachableItemProbe({
         isEnabled: unreachableFilterEnabled,
+        items,
         itemsRef,
     });
+    const probeStatus = getUnreachableProbeStatus(
+        unreachableFilterEnabled,
+        unreachableProbe
+    );
 
     const prevSearchTermsRef = React.useRef<string[]>([]);
     React.useEffect(() => {
@@ -4149,26 +4121,13 @@ export function ItemsList({
 
     const duplicateItemIds = collectDuplicateArtifactLinkIds(items);
 
-    const unreachableItemIds = (() => {
-        const ids = new Set<string>();
-        for (const item of items) {
-            if (
-                item.url !== null &&
-                unreachableProbe.unreachableUrls.has(item.url)
-            ) {
-                ids.add(item.id);
-            }
-        }
-        return ids;
-    })();
-
     const domainOptions = buildDomainPaletteOptions(items);
 
     const activeLastVisitedItemIds = lastVisitedFilterEnabled
         ? lastVisitedItemIds
         : [];
 
-    const filterItemsInput = {
+    const filters: FilterItemsInput = {
         collectionMembershipFilter,
         domainFilters,
         duplicateItemIds,
@@ -4177,18 +4136,15 @@ export function ItemsList({
         searchTerms,
         selectedCollectionIds,
         unreachableFilterEnabled,
-        unreachableItemIds,
+        unreachableUrls: unreachableProbe.unreachableUrls,
     };
-    const baseFilteredItems = filterItems(items, {
-        ...filterItemsInput,
-        hostFilters,
-    });
-    const filteredItems = filterItemsToAgentView(baseFilteredItems, agentView);
-    const hostBreakdown = buildHostBreakdown(
-        filterItemsToAgentView(
-            filterItems(items, { ...filterItemsInput, hostFilters: [] }),
-            agentView
-        )
+    const matchingItems = filterItems(items, filters);
+    const { filteredItems, hostBreakdown, summary } = buildArtifactSummary(
+        filterItemsToAgentView(matchingItems, agentView),
+        {
+            duplicateItemIds,
+            hostFilters,
+        }
     );
 
     // `groups` projects this list into sections and repeats items that belong to
@@ -4237,10 +4193,7 @@ export function ItemsList({
                     duplicatesOnly: duplicatesFilterEnabled,
                     loadedItemCount: items.length,
                     recentlyVisitedOnly: activeLastVisitedItemIds.length > 0,
-                    unreachableProbeStatus: getAssistantUnreachableProbeStatus(
-                        unreachableFilterEnabled,
-                        unreachableProbe
-                    ),
+                    unreachableProbeStatus: probeStatus,
                 },
                 totalItemCount,
                 visibleItems: buildAssistantVisibleItems(sortedItems),
@@ -4254,27 +4207,16 @@ export function ItemsList({
                 clearLibraryPalette();
             }
 
-            if (patch.searchTerms) {
-                setSearchTerms(patch.searchTerms);
-            }
-            if (patch.hostFilters) {
-                setHostFilters(patch.hostFilters);
-            }
-            if (patch.domainFilters) {
-                setDomainFilters(patch.domainFilters);
-            }
-            if (patch.collectionMembershipFilter) {
-                setCollectionMembershipFilter(patch.collectionMembershipFilter);
-            }
-            if (patch.groupBy) {
-                setGroupBy(patch.groupBy);
-            }
-            if (patch.sortMode) {
-                setSortMode(patch.sortMode);
-            }
-            if (patch.columnCountMode) {
-                setColumnCountMode(patch.columnCountMode);
-            }
+            setComposerFilters({
+                searchTerms: patch.searchTerms,
+                hostFilters: patch.hostFilters,
+                domainFilters: patch.domainFilters,
+                collectionMembershipFilter: patch.collectionMembershipFilter,
+                groupBy: patch.groupBy,
+                sortMode: patch.sortMode,
+                columnCountMode: patch.columnCountMode,
+            });
+
             if (patch.selectedCollectionIds !== undefined) {
                 onClearCollectionFilters();
                 for (const collectionId of patch.selectedCollectionIds) {
@@ -4521,12 +4463,24 @@ export function ItemsList({
         query,
     });
 
+    const duplicatePreview = previewDuplicateRemoval(
+        items,
+        filteredItems,
+        duplicateItemIds
+    );
     const removableDuplicateIds = buildRemovableDuplicateItemIds({
         allItems: items,
         duplicatesFilterEnabled,
         filteredItems,
     });
-    const duplicateRemoval = useDuplicateRemoval({
+    const {
+        count: duplicateRemovalCount,
+        isOpen: isRemoveDuplicatesOpen,
+        isRemoving: isRemovingDuplicates,
+        onConfirm: handleConfirmRemoveDuplicates,
+        onOpenChange: handleRemoveDuplicatesOpenChange,
+        onRequestRemoval: handleRequestRemoveDuplicates,
+    } = useDuplicateRemoval({
         mergeCollectionSummaries,
         markDeletedItems,
         removableItemIds: removableDuplicateIds,
@@ -4562,16 +4516,7 @@ export function ItemsList({
         columnCountMode !== DEFAULT_COLUMN_COUNT_MODE ||
         hostFilters.length > 0;
 
-    const shouldShowEmptyLibraryPeek =
-        items.length === 0 && filteredItems.length === 0 && !hasActiveFilters;
-
-    const isUnreachableProbePending =
-        unreachableFilterEnabled && unreachableProbe.isActive;
-
-    const shouldShowNoFilteredResults =
-        filteredItems.length === 0 &&
-        !shouldShowEmptyLibraryPeek &&
-        !isUnreachableProbePending;
+    const shouldShowEmptyLibraryPeek = items.length === 0 && !hasActiveFilters;
 
     const {
         collapseAllSections,
@@ -4583,8 +4528,6 @@ export function ItemsList({
         groupBy: effectiveGroupBy,
         groups,
         hasActiveFilters,
-        shouldShowEmptyLibraryPeek,
-        shouldShowNoFilteredResults,
     });
 
     const resolvedColumnCount =
@@ -4613,14 +4556,8 @@ export function ItemsList({
                 : gt("Checking links…");
     }
 
-    const resolvedAgentViewItems = resolveAgentViewDisplayItems(
-        items,
-        agentView
-    );
-    const agentViewMissingCount = countAgentViewMissingIds(
-        agentView,
-        resolvedAgentViewItems
-    );
+    const resolvedAgentViewCount =
+        agentView?.itemIds.filter((id) => itemsById.has(id)).length ?? 0;
 
     const handleAppendAgentViewPage = useStableCallback(
         (
@@ -4636,8 +4573,10 @@ export function ItemsList({
     const shouldShowLockedPreview =
         isPreviewOnly && !hasActiveFilters && effectiveGroupBy === "none";
 
-    const canClear =
-        (hasActiveFilters || hasNonDefaultView) && !shouldShowEmptyLibraryPeek;
+    const hasAnyRefinements = hasActiveFilters || hasNonDefaultView;
+    const canClear = hasAnyRefinements && !shouldShowEmptyLibraryPeek;
+
+    const facets = countItemFacets(filteredItems);
 
     const suggestions = buildComposerSuggestions({
         clearLibraryPalette,
@@ -4645,8 +4584,9 @@ export function ItemsList({
         collections: collectionSummaries,
         domainFilters,
         effectiveGroupBy,
+        facets,
         groupBy,
-        hasAnyRefinements: hasActiveFilters || hasNonDefaultView,
+        hasAnyRefinements,
         isEmpty: filteredItems.length === 0,
         isExtensionInstalled,
         items: filteredItems,
@@ -4733,10 +4673,10 @@ export function ItemsList({
                 if (hoverHotkeySurface.isClaimed()) {
                     return;
                 }
-                const id = hoveredItemIdRef.current;
-                if (id) {
+                const hovered = hoveredCardRef.current;
+                if (hovered && hovered.itemId !== pendingDeleteItemId) {
                     event.preventDefault();
-                    setOpenPickerItemId(id);
+                    openPickerTargetStore.set(hovered);
                 }
                 return;
             }
@@ -4952,7 +4892,7 @@ export function ItemsList({
     );
 
     useItemHoverHotkeys({
-        hoveredItemIdRef,
+        hoveredCardRef,
         hoverHotkeySurface,
         itemsById,
         onDelete: handleRequestDelete,
@@ -4962,26 +4902,19 @@ export function ItemsList({
 
     const handleFindSimilar = useStableCallback(
         (item: ArtifactWithCollections) => {
-            const similarDomain = getArtifactDomain(item.url);
-            const nextFilters = buildSimilarItemFilterState(
-                {
-                    collectionMembershipFilter,
-                    domainFilters,
-                    searchTerms,
-                    selectedCollectionIds,
-                    hostFilters,
-                },
-                { domain: similarDomain, host: item.host }
-            );
+            const domain = getArtifactDomain(item.url);
+            const shouldUseDomain =
+                item.host === "other" && domain !== UNSPECIFIC_LIBRARY_DOMAIN;
 
             setQuery("");
             setPaletteSection("search");
-            setSearchTerms(nextFilters.searchTerms);
-            setHostFilters(nextFilters.hostFilters);
-            setDomainFilters(nextFilters.domainFilters);
-            setCollectionMembershipFilter(
-                nextFilters.collectionMembershipFilter
-            );
+            setComposerFilters({
+                searchTerms: [],
+                hostFilters: shouldUseDomain ? [] : [item.host],
+                domainFilters: shouldUseDomain ? [domain] : [],
+                collectionMembershipFilter:
+                    DEFAULT_COLLECTION_MEMBERSHIP_FILTER,
+            });
             onClearCollectionFilters();
         }
     );
@@ -5067,27 +5000,30 @@ export function ItemsList({
         onUpdateItemCollections: handleUpdateItemCollections,
     };
 
+    const itemCardEnvironment: ItemCardEnvironmentContext = {
+        hoveredCardRef,
+        markVisited,
+        openPickerTargetStore,
+        pendingDeleteItemIdStore,
+        pinnedCardRef,
+    };
+
+    const renderGroupItem = createItemsListCardRenderer(
+        duplicatesFilterEnabled,
+        duplicatePreview.unmatchedIds
+    );
+
     const itemsListContextValue: ItemsListContext = {
         clearLibraryPalette,
         collapsedSectionKeys,
-        collections: collectionSummaries,
         columnCount: resolvedColumnCount,
         enableSectionCollapse,
-        hoveredItemIdRef,
-        hoverPinnedItemIdRef,
-        markVisited,
         onCollapseAllSections: collapseAllSections,
         onCreateCollectionFromResults: handleOpenCreateResultsDialog,
         onExpandAllSections: expandAllSections,
         onExportSectionResults: handleExportSectionResults,
         onToggleSection: toggleSection,
-        openPickerItemId,
-        setOpenPickerItemId,
-        shouldShowEmptyLibraryPeek,
         shouldShowLockedPreview,
-        shouldShowNoFilteredResults,
-        shouldShowUnreachableProbePending:
-            isUnreachableProbePending && filteredItems.length === 0,
     };
 
     return (
@@ -5157,75 +5093,25 @@ export function ItemsList({
                                                         group: ComposerCommandGroup,
                                                         index: number
                                                     ) => (
-                                                        <AutocompleteGroup
-                                                            items={group.items}
+                                                        <ComposerCommandSection
+                                                            group={group}
                                                             key={
                                                                 group.label ??
                                                                 `composer-group-${index}`
                                                             }
-                                                        >
-                                                            {group.label ? (
-                                                                <AutocompleteGroupLabel>
-                                                                    {
-                                                                        group.label
-                                                                    }
-                                                                </AutocompleteGroupLabel>
-                                                            ) : null}
-                                                            {group.layout ===
-                                                            "horizontal" ? (
-                                                                <div className="grid grid-cols-2 gap-2 pt-1 pr-2 pb-4 md:grid-cols-3 lg:grid-cols-4">
-                                                                    <AutocompleteCollection>
-                                                                        {(
-                                                                            item: ComposerCommand
-                                                                        ) => (
-                                                                            <ComposerCollectionCommandCard
-                                                                                item={
-                                                                                    item
-                                                                                }
-                                                                                key={
-                                                                                    item.value
-                                                                                }
-                                                                            />
-                                                                        )}
-                                                                    </AutocompleteCollection>
-                                                                </div>
-                                                            ) : (
-                                                                <AutocompleteCollection>
-                                                                    {(
-                                                                        item: ComposerCommand
-                                                                    ) => (
-                                                                        <ComposerCommandRow
-                                                                            item={
-                                                                                item
-                                                                            }
-                                                                            key={
-                                                                                item.value
-                                                                            }
-                                                                        />
-                                                                    )}
-                                                                </AutocompleteCollection>
-                                                            )}
-                                                        </AutocompleteGroup>
+                                                        />
                                                     )}
                                                 </AutocompleteList>
                                             </AutocompletePopup>
-                                            {/* Option descendants are presentational, so keep this announcer outside them. */}
                                             <AssistantResponseAnnouncement
                                                 response={assistantResponse}
                                             />
-                                            <ComposerActionsList
-                                                duplicatesFilterEnabled={
-                                                    duplicatesFilterEnabled
-                                                }
-                                                onCreateNote={handleCreateNote}
-                                                onRemoveDuplicates={
-                                                    duplicateRemoval.onRequestRemoval
-                                                }
-                                                removableDuplicateCount={
-                                                    removableDuplicateIds.length
-                                                }
-                                            >
-                                                <PaletteActionNew />
+                                            <ComposerActionsList>
+                                                <PaletteActionNew
+                                                    onCreateNote={
+                                                        handleCreateNote
+                                                    }
+                                                />
                                                 <Summary>
                                                     <SummaryTrigger
                                                         render={
@@ -5246,9 +5132,13 @@ export function ItemsList({
                                                         }
                                                     />
                                                     <SummaryPopup>
-                                                        <SummaryDataList
+                                                        <SummaryPopupContent
                                                             activeHosts={
                                                                 hostFilters
+                                                            }
+                                                            canClear={canClear}
+                                                            duplicatePreview={
+                                                                duplicatePreview
                                                             }
                                                             hasLibraryItems={
                                                                 items.length > 0
@@ -5262,30 +5152,17 @@ export function ItemsList({
                                                             linkCheckStatus={
                                                                 linkCheckStatus
                                                             }
+                                                            onClear={
+                                                                clearLibraryPalette
+                                                            }
                                                             onToggleDuplicates={
                                                                 handleToggleDuplicatesFilter
                                                             }
                                                             onToggleHost={
                                                                 handleToggleHostFilter
                                                             }
-                                                            summary={buildArtifactSummary(
-                                                                filteredItems,
-                                                                duplicateItemIds
-                                                            )}
-                                                        >
-                                                            {canClear ? (
-                                                                <SummaryDataListTrigger
-                                                                    onClick={
-                                                                        clearLibraryPalette
-                                                                    }
-                                                                >
-                                                                    <T>
-                                                                        Reset
-                                                                        filters
-                                                                    </T>
-                                                                </SummaryDataListTrigger>
-                                                            ) : null}
-                                                        </SummaryDataList>
+                                                            summary={summary}
+                                                        />
                                                     </SummaryPopup>
                                                 </Summary>
                                                 <OnboardingMenu
@@ -5326,7 +5203,16 @@ export function ItemsList({
                                                         )}
                                                     </OnboardingMenuList>
                                                 </OnboardingMenu>
-                                                <PaletteActionRemoveDuplicates />
+                                                {duplicatesFilterEnabled ? (
+                                                    <PaletteActionRemoveDuplicates
+                                                        onRemoveDuplicates={
+                                                            handleRequestRemoveDuplicates
+                                                        }
+                                                        removableDuplicateCount={
+                                                            removableDuplicateIds.length
+                                                        }
+                                                    />
+                                                ) : null}
                                             </ComposerActionsList>
                                         </ComposerInput>
                                     </div>
@@ -5348,62 +5234,45 @@ export function ItemsList({
                                             ? getAgentViewKey(agentView)
                                             : "no-view"
                                     }
-                                    missingCount={agentViewMissingCount}
                                     onAppendPage={handleAppendAgentViewPage}
-                                    resolvedCount={
-                                        resolvedAgentViewItems.length
-                                    }
+                                    resolvedCount={resolvedAgentViewCount}
                                     view={agentView}
                                 />
-                                <ItemsListEmpty />
-                                <ItemsListFilteredEmpty />
-                                <ItemsListLinkCheckPending />
-                                <ItemsGroupList groups={groups}>
-                                    {(group) => (
-                                        <ItemsGroup>
-                                            {enableSectionCollapse ? (
-                                                <>
-                                                    <ItemsGroupResults />
-                                                    {group.title ? null : (
-                                                        <ItemsGroupOverview>
-                                                            <ItemsGroupOverviewContent />
-                                                        </ItemsGroupOverview>
-                                                    )}
-                                                    <ItemsGroupEmpty>
-                                                        No items were found in
-                                                        this section.
-                                                    </ItemsGroupEmpty>
-                                                </>
-                                            ) : null}
-                                            <ItemCardProvider>
-                                                <ItemsMasonry>
-                                                    {(item) => (
-                                                        <MasonryItem
-                                                            key={item.id}
-                                                        >
-                                                            <ItemCard
-                                                                isDeletePending={
-                                                                    pendingDeleteItem?.id ===
-                                                                    item.id
-                                                                }
-                                                                isPickerOpen={
-                                                                    openPickerItemId ===
-                                                                    item.id
-                                                                }
-                                                                value={item}
-                                                            >
-                                                                <ItemCardSurface>
-                                                                    <ItemCardTrigger />
-                                                                    <ItemCardControls />
-                                                                </ItemCardSurface>
-                                                            </ItemCard>
-                                                        </MasonryItem>
-                                                    )}
-                                                </ItemsMasonry>
-                                            </ItemCardProvider>
-                                        </ItemsGroup>
-                                    )}
-                                </ItemsGroupList>
+                                <ItemCardEnvironmentContext
+                                    value={itemCardEnvironment}
+                                >
+                                    <ItemsListContent
+                                        groups={groups}
+                                        probeStatus={
+                                            items.length > 0
+                                                ? probeStatus
+                                                : "off"
+                                        }
+                                        showWelcome={shouldShowEmptyLibraryPeek}
+                                    >
+                                        {(group) => (
+                                            <ItemsListGroup
+                                                group={group}
+                                                key={group.key}
+                                            >
+                                                {enableSectionCollapse ? (
+                                                    <>
+                                                        <ItemsListGroupHeader>
+                                                            <ItemsListGroupTrigger />
+                                                            <ItemsListGroupMenu />
+                                                        </ItemsListGroupHeader>
+                                                        <ItemsListGroupOverview>
+                                                            <ItemsListGroupOverviewContent />
+                                                        </ItemsListGroupOverview>
+                                                    </>
+                                                ) : null}
+                                                <ItemsListGroupMasonry>
+                                                    {renderGroupItem}
+                                                </ItemsListGroupMasonry>
+                                            </ItemsListGroup>
+                                        )}
+                                    </ItemsListContent>
+                                </ItemCardEnvironmentContext>
                                 <ItemsListLocked
                                     length={totalItemCount}
                                     lockedItemCount={lockedItemCount}
@@ -5420,11 +5289,11 @@ export function ItemsList({
                             pendingDeleteItem={pendingDeleteItem}
                         />
                         <RemoveDuplicatesDialog
-                            count={duplicateRemoval.count}
-                            isRemoving={duplicateRemoval.isRemoving}
-                            onConfirm={duplicateRemoval.onConfirm}
-                            onOpenChange={duplicateRemoval.onOpenChange}
-                            open={duplicateRemoval.isOpen}
+                            count={duplicateRemovalCount}
+                            isRemoving={isRemovingDuplicates}
+                            onConfirm={handleConfirmRemoveDuplicates}
+                            onOpenChange={handleRemoveDuplicatesOpenChange}
+                            open={isRemoveDuplicatesOpen}
                         />
                         <CreateFromResultsCollectionDialog
                             initialName={getAgentViewCollectionDialogName(
@@ -5449,16 +5318,47 @@ export function ItemsList({
     );
 }
 
-function ItemsListEmpty() {
-    const { shouldShowEmptyLibraryPeek } = useItemsListContext();
+interface ItemsListContentProps {
+    children: (group: ItemsGroup) => React.ReactNode;
+    groups: ItemsGroup[];
+    probeStatus: ReturnType<typeof getUnreachableProbeStatus>;
+    showWelcome: boolean;
+}
 
-    if (!shouldShowEmptyLibraryPeek) {
-        return null;
+function ItemsListContent({
+    children,
+    groups,
+    probeStatus,
+    showWelcome,
+}: ItemsListContentProps) {
+    // Partial matches are useful even if the remaining links are pending or failed.
+    if (groups.length > 0) {
+        return groups.map(children);
     }
+    if (showWelcome) {
+        return <ItemsListEmpty />;
+    }
+    if (probeStatus === "pending") {
+        return <ItemsListLinkCheckPending />;
+    }
+    if (probeStatus === "failed") {
+        return (
+            <ItemsListResultsNotice role="alert">
+                <T>Couldn't check links right now</T>
+            </ItemsListResultsNotice>
+        );
+    }
+    return (
+        <ItemsListResultsNotice>
+            <T>No saved items match the current search and filters.</T>
+        </ItemsListResultsNotice>
+    );
+}
 
+function ItemsListEmpty() {
     return (
         <>
-            <ItemsGroupHeader>
+            <ItemsListIntro>
                 <h3 className="text-foreground text-sm font-medium">
                     <GradientWaveText
                         ariaLabel="Welcome to your Cache"
@@ -5479,7 +5379,7 @@ function ItemsListEmpty() {
                         add, the smarter it gets.
                     </T>
                 </p>
-            </ItemsGroupHeader>
+            </ItemsListIntro>
             <MasonryRoot
                 gap={16}
                 items={EMPTY_PEEK_PLACEHOLDERS}
@@ -5487,7 +5387,10 @@ function ItemsListEmpty() {
             >
                 {(placeholder, index) => (
                     <MasonryItem key={placeholder.id}>
-                        <ItemCardSkeleton data={placeholder} index={index} />
+                        <ItemPreviewSkeleton
+                            aspect={placeholder.aspect}
+                            index={index}
+                        />
                     </MasonryItem>
                 )}
             </MasonryRoot>
@@ -5495,21 +5398,26 @@ function ItemsListEmpty() {
     );
 }
 
-function ItemsListFilteredEmpty() {
-    const { clearLibraryPalette, shouldShowNoFilteredResults } =
-        useItemsListContext();
-
-    if (!shouldShowNoFilteredResults) {
-        return null;
-    }
+function ItemsListResultsNotice({
+    children,
+    className,
+    ...props
+}: React.ComponentProps<"div">) {
+    const { clearLibraryPalette } = useItemsListContext();
 
     return (
-        <div className="border-border/70 bg-card/30 flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center">
+        <div
+            {...props}
+            className={cn(
+                "border-border/70 bg-card/30 flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center",
+                className
+            )}
+        >
             <p className="text-muted-foreground max-w-md text-sm leading-snug text-balance">
-                No saved items match the current search and filters.
+                {children}
             </p>
             <Button onClick={clearLibraryPalette} size="sm" variant="outline">
-                Reset filters
+                <T>Reset filters</T>
             </Button>
         </div>
     );
@@ -5538,11 +5446,11 @@ interface ItemsListLockedProps {
 function ItemsListLocked({ length, lockedItemCount }: ItemsListLockedProps) {
     const { columnCount, shouldShowLockedPreview } = useItemsListContext();
 
-    const placeholders = buildLockedPeekPlaceholders(lockedItemCount);
-
     if (!shouldShowLockedPreview) {
         return null;
     }
+
+    const placeholders = buildLockedPeekPlaceholders(lockedItemCount);
 
     return (
         <div className="flex flex-col gap-8">
@@ -5555,7 +5463,10 @@ function ItemsListLocked({ length, lockedItemCount }: ItemsListLockedProps) {
             >
                 {(placeholder, index) => (
                     <MasonryItem key={placeholder.id}>
-                        <ItemCardSkeleton data={placeholder} index={index} />
+                        <ItemPreviewSkeleton
+                            aspect={placeholder.aspect}
+                            index={index}
+                        />
                     </MasonryItem>
                 )}
             </MasonryRoot>
@@ -5564,12 +5475,6 @@ function ItemsListLocked({ length, lockedItemCount }: ItemsListLockedProps) {
 }
 
 function ItemsListLinkCheckPending() {
-    const { shouldShowUnreachableProbePending } = useItemsListContext();
-
-    if (!shouldShowUnreachableProbePending) {
-        return null;
-    }
-
     return (
         <div
             aria-live="polite"
@@ -5578,14 +5483,13 @@ function ItemsListLinkCheckPending() {
         >
             <Spinner aria-hidden className="text-muted-foreground size-5" />
             <p className="text-muted-foreground max-w-md text-sm leading-snug text-balance">
-                Checking which links fail to load…
+                <T>Checking which links fail to load…</T>
             </p>
         </div>
     );
 }
 
 interface AgentViewBarProps {
-    missingCount: number;
     onAppendPage: (
         page: Pick<
             AgentViewPage,
@@ -5597,7 +5501,6 @@ interface AgentViewBarProps {
 }
 
 function AgentViewBar({
-    missingCount,
     onAppendPage,
     resolvedCount,
     view,
@@ -5633,6 +5536,7 @@ function AgentViewBar({
         return null;
     }
 
+    const missingCount = view.itemIds.length - resolvedCount;
     const canLoadMore = view.nextOffset !== null;
 
     const partialNotes: string[] = [];
@@ -5681,58 +5585,39 @@ function AgentViewBar({
     );
 }
 
-function ItemsGroupList({
-    groups,
-    children,
-}: {
-    groups: ItemsGroup[];
-    children: (section: ItemsGroup) => React.ReactNode;
-}) {
-    return groups.map((group) => (
-        <ItemsGroupProvider key={group.key} section={group}>
-            {children(group)}
-        </ItemsGroupProvider>
-    ));
+interface ItemsListGroupProps extends React.ComponentProps<"section"> {
+    group: ItemsGroup;
 }
 
-function ItemsGroupProvider({
-    children,
-    section,
-}: React.PropsWithChildren<{ section: ItemsGroup }>) {
-    const { collapsedSectionKeys, onToggleSection } = useItemsListContext();
+function ItemsListGroup({ className, group, ...props }: ItemsListGroupProps) {
+    const { collapsedSectionKeys, enableSectionCollapse, onToggleSection } =
+        useItemsListContext();
+    const labelId = React.useId();
+    const contextValue: ItemsListGroupContext = {
+        accentKey: group.key,
+        collapsed: collapsedSectionKeys.has(group.key),
+        isMainResults: group.title === null,
+        items: group.items,
+        labelId,
+        onToggle: () => onToggleSection(group.key),
+        title: group.title ?? "Results",
+    };
 
     return (
-        <ItemsGroupContext
-            value={{
-                accentKey: section.key,
-                collapsed: collapsedSectionKeys.has(section.key),
-                isMainResults: section.title === null,
-                items: section.items,
-                onToggle: () => onToggleSection(section.key),
-                title: section.title ?? "Results",
-            }}
-        >
-            {children}
-        </ItemsGroupContext>
+        <ItemsListGroupContext value={contextValue}>
+            <section
+                aria-labelledby={enableSectionCollapse ? labelId : undefined}
+                {...props}
+                className={cn(
+                    "flex w-full flex-col gap-4 contain-layout contain-style",
+                    className
+                )}
+            />
+        </ItemsListGroupContext>
     );
 }
 
-function ItemsGroup({ className, ...props }: React.ComponentProps<"section">) {
-    return (
-        <section
-            {...props}
-            className={cn(
-                "flex w-full flex-col gap-4 contain-layout contain-style",
-                className
-            )}
-        />
-    );
-}
-
-function ItemsGroupHeader({
-    className,
-    ...props
-}: React.ComponentProps<"div">) {
+function ItemsListIntro({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
             {...props}
@@ -5744,11 +5629,11 @@ function ItemsGroupHeader({
     );
 }
 
-interface ItemsGroupHostIconsProps {
+interface ItemsListGroupHostIconsProps {
     items: ArtifactWithCollections[];
 }
 
-function ItemsGroupHostIcons({ items }: ItemsGroupHostIconsProps) {
+function ItemsListGroupHostIcons({ items }: ItemsListGroupHostIconsProps) {
     const seenHosts = new Set<ArtifactHost>();
     for (const item of items) {
         seenHosts.add(item.host);
@@ -5787,22 +5672,10 @@ function ItemsGroupHostIcons({ items }: ItemsGroupHostIconsProps) {
     );
 }
 
-function ItemsGroupResults() {
-    const group = useItemsGroupContext();
-    const {
-        enableSectionCollapse,
-        onCreateCollectionFromResults,
-        onExportSectionResults,
-        onExpandAllSections,
-        onCollapseAllSections,
-    } = useItemsListContext();
-
-    const hasItems = group.items.length > 0;
-    const canCreateCollectionFromResults = group.isMainResults;
-
-    const handleExportSectionResults = useStableCallback(() =>
-        onExportSectionResults(group.title, group.items)
-    );
+function ItemsListGroupHeader({ children }: React.PropsWithChildren) {
+    const group = useItemsListGroupContext();
+    const { onExpandAllSections, onCollapseAllSections } =
+        useItemsListContext();
 
     return (
         <ContextMenu>
@@ -5814,155 +5687,143 @@ function ItemsGroupResults() {
                         top: "var(--library-section-sticky-top)",
                     }}
                 >
-                    <div className="flex items-center">
-                        {enableSectionCollapse ? (
-                            <Button
-                                aria-expanded={!group.collapsed}
-                                className="group min-w-0 flex-1 justify-start rounded-xl"
-                                onClick={group.onToggle}
-                                size="lg"
-                                title={
-                                    group.collapsed
-                                        ? "Expand group"
-                                        : "Collapse group"
-                                }
-                                variant="ghost"
-                                {...(group.collapsed
-                                    ? {}
-                                    : { "data-panel-open": true })}
-                            >
-                                <ChevronDownFilledIcon aria-hidden />
-                                <span className="ml-1 truncate font-medium">
-                                    {group.title}
-                                </span>
-                            </Button>
-                        ) : (
-                            <h2 className="text-lg font-medium">
-                                {group.title}
-                            </h2>
-                        )}
-                        <span className="text-muted-foreground text-xs font-medium tabular-nums">
-                            {group.items.length}
-                        </span>
-                    </div>
-                    {hasItems ? (
-                        <Menu>
-                            <MenuTrigger
-                                render={
-                                    <Button
-                                        aria-label="Section menu"
-                                        size="icon-sm"
-                                        variant="ghost"
-                                    >
-                                        <Ellipsis className="size-3.5" />
-                                    </Button>
-                                }
-                            />
-                            <MenuPopup align="end">
-                                {enableSectionCollapse ? (
-                                    <>
-                                        <MenuItem
-                                            disabled={!group.collapsed}
-                                            onClick={group.onToggle}
-                                        >
-                                            Expand
-                                        </MenuItem>
-                                        <MenuItem onClick={onExpandAllSections}>
-                                            Expand all
-                                        </MenuItem>
-                                        <MenuSeparator />
-                                        <MenuItem
-                                            disabled={group.collapsed}
-                                            onClick={group.onToggle}
-                                        >
-                                            Collapse
-                                        </MenuItem>
-                                        <MenuItem
-                                            onClick={onCollapseAllSections}
-                                        >
-                                            Collapse all
-                                        </MenuItem>
-                                        <MenuSeparator />
-                                    </>
-                                ) : null}
-                                {canCreateCollectionFromResults ? (
-                                    <MenuItem
-                                        onClick={onCreateCollectionFromResults}
-                                    >
-                                        <CircleFadingPlus className="text-muted-foreground size-4.5" />
-                                        New collection with these results
-                                    </MenuItem>
-                                ) : null}
-                                {canCreateCollectionFromResults ? (
-                                    <MenuSeparator />
-                                ) : null}
-                                <MenuItem onClick={handleExportSectionResults}>
-                                    <FileSpreadsheetIcon className="text-muted-foreground size-4.5" />
-                                    Export to CSV
-                                </MenuItem>
-                            </MenuPopup>
-                        </Menu>
-                    ) : null}
+                    {children}
                 </div>
             </ContextMenuTrigger>
-            {enableSectionCollapse ? (
-                <ContextMenuPopup>
-                    <ContextMenuItem
-                        disabled={!group.collapsed}
-                        onClick={group.onToggle}
-                    >
-                        <ChevronDown className="text-muted-foreground size-4.5" />
-                        Expand
-                    </ContextMenuItem>
-                    <ContextMenuItem
-                        disabled={group.collapsed}
-                        onClick={group.onToggle}
-                    >
-                        <ChevronUp className="text-muted-foreground size-4.5" />
-                        Collapse
-                    </ContextMenuItem>
-                    <ContextMenuSeparator />
-                    <ContextMenuItem onClick={onExpandAllSections}>
-                        <ChevronsDown className="text-muted-foreground size-4.5" />
-                        Expand all
-                    </ContextMenuItem>
-                    <ContextMenuItem onClick={onCollapseAllSections}>
-                        <ChevronsUp className="text-muted-foreground size-4.5" />
-                        Collapse all
-                    </ContextMenuItem>
-                </ContextMenuPopup>
-            ) : null}
+            <ContextMenuPopup>
+                <ContextMenuItem
+                    disabled={!group.collapsed}
+                    onClick={group.onToggle}
+                >
+                    <ChevronDown className="text-muted-foreground size-4.5" />
+                    <T>Expand</T>
+                </ContextMenuItem>
+                <ContextMenuItem
+                    disabled={group.collapsed}
+                    onClick={group.onToggle}
+                >
+                    <ChevronUp className="text-muted-foreground size-4.5" />
+                    <T>Collapse</T>
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem onClick={onExpandAllSections}>
+                    <ChevronsDown className="text-muted-foreground size-4.5" />
+                    <T>Expand all</T>
+                </ContextMenuItem>
+                <ContextMenuItem onClick={onCollapseAllSections}>
+                    <ChevronsUp className="text-muted-foreground size-4.5" />
+                    <T>Collapse all</T>
+                </ContextMenuItem>
+            </ContextMenuPopup>
         </ContextMenu>
     );
 }
 
-function ItemsGroupEmpty({ className, ...props }: React.ComponentProps<"p">) {
-    const { collapsed, items } = useItemsGroupContext();
-
-    if (collapsed || items.length > 0) {
-        return null;
-    }
-
+function ItemsListGroupTrigger() {
+    const gt = useGT();
+    const { collapsed, items, labelId, onToggle, title } =
+        useItemsListGroupContext();
     return (
-        <p
-            {...props}
-            className={cn("text-muted-foreground text-sm", className)}
-        />
+        <div className="flex items-center">
+            <Button
+                aria-expanded={!collapsed}
+                className="group min-w-0 flex-1 justify-start rounded-xl"
+                data-panel-open={collapsed ? undefined : true}
+                onClick={onToggle}
+                size="lg"
+                title={collapsed ? gt("Expand group") : gt("Collapse group")}
+                variant="ghost"
+            >
+                <ChevronDownFilledIcon aria-hidden />
+                <span className="ml-1 truncate font-medium" id={labelId}>
+                    {title}
+                </span>
+            </Button>
+            <span className="text-muted-foreground text-xs font-medium tabular-nums">
+                {items.length}
+            </span>
+        </div>
     );
 }
 
-function ItemsGroupOverview({
+function ItemsListGroupMenu() {
+    const gt = useGT();
+    const { collapsed, isMainResults, items, onToggle, title } =
+        useItemsListGroupContext();
+    const {
+        onCreateCollectionFromResults,
+        onExportSectionResults,
+        onExpandAllSections,
+        onCollapseAllSections,
+    } = useItemsListContext();
+    const handleExportSectionResults = useStableCallback(() =>
+        onExportSectionResults(title, items)
+    );
+
+    return (
+        <Menu>
+            <MenuTrigger
+                render={
+                    <Button
+                        aria-label={gt("Section menu")}
+                        size="icon-sm"
+                        variant="ghost"
+                    >
+                        <Ellipsis aria-hidden className="size-3.5" />
+                    </Button>
+                }
+            />
+            <MenuPopup align="end">
+                <MenuItem disabled={!collapsed} onClick={onToggle}>
+                    <T>Expand</T>
+                </MenuItem>
+                <MenuItem onClick={onExpandAllSections}>
+                    <T>Expand all</T>
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem disabled={collapsed} onClick={onToggle}>
+                    <T>Collapse</T>
+                </MenuItem>
+                <MenuItem onClick={onCollapseAllSections}>
+                    <T>Collapse all</T>
+                </MenuItem>
+                <MenuSeparator />
+                {isMainResults ? (
+                    <>
+                        <MenuItem onClick={onCreateCollectionFromResults}>
+                            <CircleFadingPlus
+                                aria-hidden
+                                className="text-muted-foreground size-4.5"
+                            />
+                            <T>New collection with these results</T>
+                        </MenuItem>
+                        <MenuSeparator />
+                    </>
+                ) : null}
+                <MenuItem onClick={handleExportSectionResults}>
+                    <FileSpreadsheetIcon
+                        aria-hidden
+                        className="text-muted-foreground size-4.5"
+                    />
+                    <T>Export to CSV</T>
+                </MenuItem>
+            </MenuPopup>
+        </Menu>
+    );
+}
+
+function ItemsListGroupOverview({
     children,
     ...props
 }: React.ComponentProps<"div">) {
-    const { collapsed, items } = useItemsGroupContext();
+    const { collapsed, isMainResults, items } = useItemsListGroupContext();
 
-    if (collapsed) {
+    if (!isMainResults || collapsed) {
         return null;
     }
 
     return (
-        <ItemsGroupHeader {...props}>
+        <ItemsListIntro {...props}>
             <div className="flex items-center gap-1.5">
                 <Astroid
                     aria-hidden
@@ -5975,16 +5836,16 @@ function ItemsGroupOverview({
                 >
                     Overview
                 </GradientWaveText>
-                <ItemsGroupHostIcons items={items} />
+                <ItemsListGroupHostIcons items={items} />
             </div>
             {children}
-        </ItemsGroupHeader>
+        </ItemsListIntro>
     );
 }
 
-function ItemsGroupOverviewContent() {
+function ItemsListGroupOverviewContent() {
     const t = useGT();
-    const { collapsed, items, title } = useItemsGroupContext();
+    const { items, title } = useItemsListGroupContext();
     const [isExpanded, setIsExpanded] = React.useState(false);
     const contentId = React.useId();
 
@@ -6010,10 +5871,6 @@ function ItemsGroupOverviewContent() {
     const summary = error ? undefined : data?.summary.trim();
     const isPending = isLoading || isValidating;
 
-    if (collapsed) {
-        return null;
-    }
-
     return (
         <div
             aria-busy={isPending}
@@ -6025,6 +5882,7 @@ function ItemsGroupOverviewContent() {
                     "shimmer shimmer-duration-1000 text-muted-foreground":
                         isPending,
                 })}
+                math
                 mode="static"
             >
                 {summary ||
@@ -6055,20 +5913,55 @@ function ItemsGroupOverviewContent() {
     );
 }
 
-interface ItemsMasonryProps {
+function createItemsListCardRenderer(
+    duplicatesFilterEnabled: boolean,
+    duplicateUnmatchedIds: ReadonlySet<string>
+) {
+    const unmatchedDuplicateIds = duplicatesFilterEnabled
+        ? duplicateUnmatchedIds
+        : null;
+
+    const surface = (
+        <ItemCardSurface>
+            <ItemCardTrigger />
+            <ItemCardControls />
+        </ItemCardSurface>
+    );
+
+    return (
+        item: ArtifactWithCollections,
+        groupKey: string
+    ): React.ReactElement => (
+        <MasonryItem key={item.id}>
+            {unmatchedDuplicateIds?.has(item.id) ? (
+                <p className="text-muted-foreground mb-1 text-xs">
+                    <T>Favorite or collection won’t transfer</T>
+                </p>
+            ) : null}
+            <ItemCard groupKey={groupKey} value={item}>
+                {surface}
+            </ItemCard>
+        </MasonryItem>
+    );
+}
+
+interface ItemsListGroupMasonryProps {
     children: (
-        data: ArtifactWithCollections,
-        index: number
+        item: ArtifactWithCollections,
+        groupKey: string
     ) => React.ReactElement;
 }
 
-function ItemsMasonry({ children }: ItemsMasonryProps) {
-    const { collapsed, items } = useItemsGroupContext();
+function ItemsListGroupMasonry({ children }: ItemsListGroupMasonryProps) {
+    const { accentKey, collapsed, items } = useItemsListGroupContext();
     const { columnCount } = useItemsListContext();
 
-    if (collapsed || items.length === 0) {
+    if (collapsed) {
         return null;
     }
+
+    const renderItem = (item: ArtifactWithCollections) =>
+        children(item, accentKey);
 
     return (
         <div className="contain-layout contain-paint contain-style [overflow-clip-margin:0.5rem]">
@@ -6078,45 +5971,9 @@ function ItemsMasonry({ children }: ItemsMasonryProps) {
                 items={items}
                 maxColumnCount={7}
             >
-                {children}
+                {renderItem}
             </MasonryRoot>
         </div>
-    );
-}
-
-function ItemCardProvider({ children }: React.PropsWithChildren) {
-    const {
-        hoveredItemIdRef,
-        hoverPinnedItemIdRef,
-        markVisited,
-        setOpenPickerItemId,
-    } = useItemsListContext();
-    const {
-        onCopyLink,
-        onDelete,
-        onFindSimilar,
-        onItemFavoriteToggle,
-        onOpenInNewTab,
-        onOpenNote,
-    } = useItemsActionsContext();
-
-    const contextValue: ItemCardProviderContext = {
-        hoveredItemIdRef,
-        hoverPinnedItemIdRef,
-        markVisited,
-        onCopyLink,
-        onDelete,
-        onFindSimilar,
-        onItemFavoriteToggle,
-        onOpenInNewTab,
-        onOpenNote,
-        setOpenPickerItemId,
-    };
-
-    return (
-        <ItemCardProviderContext value={contextValue}>
-            {children}
-        </ItemCardProviderContext>
     );
 }
 
@@ -6193,6 +6050,8 @@ function RemoveDuplicatesDialog({
     onOpenChange,
     open,
 }: RemoveDuplicatesDialogProps) {
+    const gt = useGT();
+
     return (
         <Dialog onOpenChange={onOpenChange} open={open}>
             <DialogPopup>
@@ -6202,11 +6061,16 @@ function RemoveDuplicatesDialog({
                     </DialogTitle>
                     <DialogDescription>
                         <T>
-                            <Var>{count}</Var> duplicate bookmarks will be moved
-                            to Recently deleted. The oldest copy of each link
-                            stays in your library. You have 30 days to restore
-                            them before they're permanently deleted.
-                        </T>
+                            Favorites and collection memberships are not merged.
+                        </T>{" "}
+                        {count === 1
+                            ? gt(
+                                  "1 duplicate bookmark will be moved to Recently deleted. The oldest copy stays in your library. You have 30 days to restore the duplicate before it is permanently deleted."
+                              )
+                            : gt(
+                                  "{count, number} duplicate bookmarks will be moved to Recently deleted. The oldest copy of each link stays in your library. You have 30 days to restore them before they're permanently deleted.",
+                                  { count }
+                              )}
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
@@ -6451,7 +6315,9 @@ function AssistantResponseShell({
             {prompt ? (
                 <Bubble align="end" variant="muted">
                     <BubbleContent>
-                        <Markdown mode="static">{prompt}</Markdown>
+                        <Markdown math mode="static">
+                            {prompt}
+                        </Markdown>
                     </BubbleContent>
                 </Bubble>
             ) : null}
@@ -6475,6 +6341,7 @@ function AssistantResponseSuccessPanel({
                 <AssistantMessageBody>
                     <Markdown
                         className="text-sm leading-relaxed whitespace-pre-line"
+                        math
                         mode="static"
                     >
                         {markdown}
@@ -6500,12 +6367,17 @@ interface AssistantViewAttachmentProps {
 
 function AssistantViewAttachment({ view }: AssistantViewAttachmentProps) {
     const { items } = useItemsStateContext();
-    const resolvedItems = resolveAgentViewDisplayItems(items, view);
-    const previewItems = resolvedItems.slice(
-        0,
-        VIEW_ATTACHMENT_PREVIEW_ITEM_LIMIT
-    );
-    const hasUnloadedItems = countAgentViewMissingIds(view, resolvedItems) > 0;
+    const itemsById = keyBy(items, (item) => item.id);
+    const previewItems: ArtifactWithCollections[] = [];
+    let hasUnloadedItems = false;
+    for (const id of view.itemIds) {
+        const item = itemsById.get(id);
+        if (!item) {
+            hasUnloadedItems = true;
+        } else if (previewItems.length < VIEW_ATTACHMENT_PREVIEW_ITEM_LIMIT) {
+            previewItems.push(item);
+        }
+    }
 
     return (
         <Popover>
@@ -6701,14 +6573,12 @@ function AssistantResponsePanel({
     if (!response || response.status === "loading") {
         return (
             <AssistantResponseShell prompt={response?.prompt}>
-                <div className="flex min-w-0 flex-1 items-center gap-2 py-1">
-                    <Thinking className="text-xs">
-                        <ThinkingIndicator />
-                        <ThinkingValue>
-                            <T>Thinking…</T>
-                        </ThinkingValue>
-                    </Thinking>
-                </div>
+                <Thinking className="flex-1 py-1 text-xs">
+                    <ThinkingIndicator />
+                    <ThinkingValue>
+                        <T>Thinking…</T>
+                    </ThinkingValue>
+                </Thinking>
             </AssistantResponseShell>
         );
     }
@@ -6835,43 +6705,21 @@ function PaletteInputEndAddonShortcut({
     );
 }
 
-interface ComposerActionsListProps
-    extends React.ComponentProps<"div">,
-        ComposerActionsContext {}
-
-function ComposerActionsList({
-    className,
-    duplicatesFilterEnabled,
-    onCreateNote,
-    onRemoveDuplicates,
-    removableDuplicateCount,
-    ...props
-}: ComposerActionsListProps) {
-    const contextValue: ComposerActionsContext = {
-        duplicatesFilterEnabled,
-        onCreateNote,
-        onRemoveDuplicates,
-        removableDuplicateCount,
-    };
-
+function ComposerActionsList({ children }: React.PropsWithChildren) {
     return (
-        <ComposerActionsContext value={contextValue}>
-            <ScrollArea className="h-fit">
-                <div
-                    {...props}
-                    className={cn(
-                        "flex items-center gap-2 px-3 text-nowrap",
-                        className
-                    )}
-                />
-            </ScrollArea>
-        </ComposerActionsContext>
+        <ScrollArea className="h-fit">
+            <div className="flex items-center gap-2 px-3 text-nowrap">
+                {children}
+            </div>
+        </ScrollArea>
     );
 }
 
-function PaletteActionNew() {
-    const { onCreateNote } = usePaletteActionsContext();
+interface PaletteActionNewProps {
+    onCreateNote: () => void;
+}
 
+function PaletteActionNew({ onCreateNote }: PaletteActionNewProps) {
     return (
         <Button
             onClick={onCreateNote}
@@ -6885,18 +6733,16 @@ function PaletteActionNew() {
     );
 }
 
-function PaletteActionRemoveDuplicates() {
-    const {
-        duplicatesFilterEnabled,
-        onRemoveDuplicates,
-        removableDuplicateCount,
-    } = usePaletteActionsContext();
+interface PaletteActionRemoveDuplicatesProps {
+    onRemoveDuplicates: () => void;
+    removableDuplicateCount: number;
+}
 
+function PaletteActionRemoveDuplicates({
+    onRemoveDuplicates,
+    removableDuplicateCount,
+}: PaletteActionRemoveDuplicatesProps) {
     const canRemove = removableDuplicateCount > 0;
-
-    if (!duplicatesFilterEnabled) {
-        return null;
-    }
 
     return (
         <Button
@@ -6916,30 +6762,79 @@ function PaletteActionRemoveDuplicates() {
     );
 }
 
+interface ComposerCommandSectionProps {
+    group: ComposerCommandGroup;
+}
+
+function ComposerCommandSection({ group }: ComposerCommandSectionProps) {
+    const isHorizontal = group.layout === "horizontal";
+    const collection = (
+        <AutocompleteCollection>
+            {(item: ComposerCommand) => (
+                <ComposerCommandRow
+                    className={
+                        isHorizontal
+                            ? "group squircle bg-accent text-accent-foreground relative flex-1 overflow-hidden rounded-xl shadow-xs"
+                            : undefined
+                    }
+                    item={item}
+                    key={item.value}
+                />
+            )}
+        </AutocompleteCollection>
+    );
+
+    return (
+        <AutocompleteGroup items={group.items}>
+            {group.label ? (
+                <AutocompleteGroupLabel>{group.label}</AutocompleteGroupLabel>
+            ) : null}
+            {isHorizontal ? (
+                <div className="grid grid-cols-2 gap-2 pt-1 pr-2 pb-4 md:grid-cols-3 lg:grid-cols-4">
+                    {collection}
+                </div>
+            ) : (
+                collection
+            )}
+        </AutocompleteGroup>
+    );
+}
+
 interface ComposerCommandRowProps {
+    className?: string;
     item: ComposerCommand;
 }
 
-function useComposerCommandSelect(item: ComposerCommand) {
-    return useStableCallback((event: BaseUIEvent<React.MouseEvent>) => {
-        try {
-            const result = item.onSelect(event);
-            if (result) {
-                result.catch((error: unknown) => {
-                    log.error("ComposerCommandRow selection failed", error, {
-                        value: item.value,
-                    });
+function ComposerCommandRow({ className, item }: ComposerCommandRowProps) {
+    const handleSelect = useStableCallback(
+        async (event: BaseUIEvent<React.MouseEvent>) => {
+            try {
+                await item.onSelect(event);
+            } catch (error) {
+                log.error("ComposerCommandRow selection failed", error, {
+                    value: item.value,
                 });
             }
-        } catch (error) {
-            log.error("ComposerCommandRow selection failed", error, {
-                value: item.value,
-            });
         }
-    });
+    );
+
+    return (
+        <AutocompleteItem
+            className={className}
+            disabled={item.disabled}
+            onClick={handleSelect}
+            value={item.value}
+        >
+            <ComposerCommandContent item={item} />
+        </AutocompleteItem>
+    );
 }
 
-function ComposerCommandContent({ item }: { item: ComposerCommand }) {
+interface ComposerCommandContentProps {
+    item: ComposerCommand;
+}
+
+function ComposerCommandContent({ item }: ComposerCommandContentProps) {
     if (item.children) {
         return item.children;
     }
@@ -6957,35 +6852,6 @@ function ComposerCommandContent({ item }: { item: ComposerCommand }) {
                 <AutocompleteShortcut>{item.shortcut}</AutocompleteShortcut>
             ) : null}
         </div>
-    );
-}
-
-function ComposerCommandRow({ item }: ComposerCommandRowProps) {
-    const handleSelect = useComposerCommandSelect(item);
-
-    return (
-        <AutocompleteItem
-            disabled={item.disabled}
-            onClick={handleSelect}
-            value={item.value}
-        >
-            <ComposerCommandContent item={item} />
-        </AutocompleteItem>
-    );
-}
-
-function ComposerCollectionCommandCard({ item }: ComposerCommandRowProps) {
-    const handleSelect = useComposerCommandSelect(item);
-
-    return (
-        <AutocompleteItem
-            className="group squircle bg-accent text-accent-foreground relative flex-1 overflow-hidden rounded-xl shadow-xs"
-            disabled={item.disabled}
-            onClick={handleSelect}
-            value={item.value}
-        >
-            <ComposerCommandContent item={item} />
-        </AutocompleteItem>
     );
 }
 

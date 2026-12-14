@@ -5,6 +5,67 @@ export function getArtifactLinkDuplicateKey(url: string | null): string | null {
     return canonicalLinkUrl(url, { includeFragment: true });
 }
 
+interface DuplicateLinkItem {
+    collections: readonly { id: string }[];
+    createdAt: Date | string;
+    favoritedAt: Date | string | null;
+    id: string;
+    url: string | null;
+}
+
+export interface DuplicateRemovalPreview {
+    extraCount: number;
+    unmatchedIds: ReadonlySet<string>;
+}
+
+// Reuse the removal policy across the loaded Library; a hidden oldest copy
+// must not make a newer visible bookmark look like the one that stays.
+export function previewDuplicateRemoval(
+    items: readonly DuplicateLinkItem[],
+    results: readonly DuplicateLinkItem[],
+    duplicateItemIds: ReadonlySet<string>
+): DuplicateRemovalPreview {
+    const unmatchedIds = new Set<string>();
+    if (duplicateItemIds.size === 0 || results.length === 0) {
+        return { extraCount: 0, unmatchedIds };
+    }
+
+    const copies = items.filter(({ id }) => duplicateItemIds.has(id));
+    const extraIds = new Set(collectExcessArtifactLinkIds(copies));
+    const keepers = new Map<string, DuplicateLinkItem>();
+    for (const copy of copies) {
+        if (extraIds.has(copy.id)) {
+            continue;
+        }
+        const key = getArtifactLinkDuplicateKey(copy.url);
+        if (key !== null) {
+            keepers.set(key, copy);
+        }
+    }
+
+    let extraCount = 0;
+    for (const copy of results) {
+        if (!extraIds.has(copy.id)) {
+            continue;
+        }
+        extraCount += 1;
+        const key = getArtifactLinkDuplicateKey(copy.url);
+        const keeper = key === null ? null : keepers.get(key);
+        if (!keeper) {
+            throw new Error("Missing oldest copy for a duplicate link");
+        }
+        if (
+            (copy.favoritedAt !== null && keeper.favoritedAt === null) ||
+            copy.collections.some(
+                ({ id }) => !keeper.collections.some((kept) => kept.id === id)
+            )
+        ) {
+            unmatchedIds.add(copy.id);
+        }
+    }
+    return { extraCount, unmatchedIds };
+}
+
 export function collectDuplicateArtifactLinkIds(
     items: readonly { id: string; url: string | null }[]
 ): Set<string> {

@@ -2,10 +2,14 @@ import * as z from "zod";
 import { ARTIFACT_HOSTS } from "@/lib/artifacts/host";
 import { AI_INPUT_MAX_LENGTH } from "../ai/constants";
 import {
+    COLLECTION_MEMBERSHIP_FILTER_VALUES,
+    COLUMN_COUNT_MODE_VALUES,
     DEFAULT_COLLECTION_MEMBERSHIP_FILTER,
     DEFAULT_COLUMN_COUNT_MODE,
     DEFAULT_GROUP_BY_MODE,
     DEFAULT_SORT_MODE,
+    GROUP_BY_MODE_VALUES,
+    SORT_MODE_VALUES,
 } from "../composer/defaults";
 
 export const ASSISTANT_DOMAIN_FILTER_MAX_LENGTH = 120;
@@ -25,43 +29,6 @@ export const ASSISTANT_OPERATION_LIMIT = 8;
 const ASSISTANT_LOCALE_MAX_LENGTH = 64;
 const ASSISTANT_TIME_ZONE_MAX_LENGTH = 64;
 
-const ASSISTANT_GROUP_BY_VALUES = [
-    "none",
-    "host",
-    "domain",
-    "collection",
-    "month-added",
-    "year-added",
-    "month-created",
-    "year-created",
-] as const;
-
-const ASSISTANT_SORT_MODE_VALUES = [
-    "added-newest",
-    "added-oldest",
-    "created-newest",
-    "created-oldest",
-    "count-desc",
-    "host",
-    "title",
-    "domain",
-] as const;
-
-const ASSISTANT_COLUMN_COUNT_VALUES = [
-    "auto",
-    "2",
-    "3",
-    "4",
-    "5",
-    "6",
-] as const;
-
-const ASSISTANT_COLLECTION_MEMBERSHIP_FILTER_VALUES = [
-    "all",
-    "in-collections",
-    "not-in-collections",
-] as const;
-
 const AssistantTextSchema = z
     .string()
     .trim()
@@ -71,35 +38,33 @@ const AssistantTextSchema = z
 const AssistantCollectionIdSchema = z.string().trim().min(1).max(128);
 
 const AssistantComposerStateSchema = z.strictObject({
-    collectionMembershipFilter: z.enum(
-        ASSISTANT_COLLECTION_MEMBERSHIP_FILTER_VALUES
-    ),
-    columnCountMode: z.enum(ASSISTANT_COLUMN_COUNT_VALUES),
+    collectionMembershipFilter: z.enum(COLLECTION_MEMBERSHIP_FILTER_VALUES),
+    columnCountMode: z.enum(COLUMN_COUNT_MODE_VALUES),
     domainFilters: z
         .array(z.string().trim().min(1).max(ASSISTANT_DOMAIN_FILTER_MAX_LENGTH))
         .max(ASSISTANT_DOMAIN_FILTER_COUNT_MAX),
-    groupBy: z.enum(ASSISTANT_GROUP_BY_VALUES),
+    groupBy: z.enum(GROUP_BY_MODE_VALUES),
     searchTerms: z
         .array(AssistantTextSchema)
         .max(ASSISTANT_SEARCH_TERM_COUNT_MAX),
     selectedCollectionIds: z.array(AssistantCollectionIdSchema).max(50),
-    sortMode: z.enum(ASSISTANT_SORT_MODE_VALUES),
+    sortMode: z.enum(SORT_MODE_VALUES),
     hostFilters: z.array(z.enum(ARTIFACT_HOSTS)).max(ARTIFACT_HOSTS.length),
 });
 
 const AssistantComposerPatchSchema = z
     .strictObject({
         collectionMembershipFilter: z
-            .enum(ASSISTANT_COLLECTION_MEMBERSHIP_FILTER_VALUES)
+            .enum(COLLECTION_MEMBERSHIP_FILTER_VALUES)
             .optional(),
-        columnCountMode: z.enum(ASSISTANT_COLUMN_COUNT_VALUES).optional(),
+        columnCountMode: z.enum(COLUMN_COUNT_MODE_VALUES).optional(),
         domainFilters: z
             .array(
                 z.string().trim().min(1).max(ASSISTANT_DOMAIN_FILTER_MAX_LENGTH)
             )
             .max(ASSISTANT_DOMAIN_FILTER_COUNT_MAX)
             .optional(),
-        groupBy: z.enum(ASSISTANT_GROUP_BY_VALUES).optional(),
+        groupBy: z.enum(GROUP_BY_MODE_VALUES).optional(),
         reset: z.boolean().optional(),
         searchTerms: z
             .array(AssistantTextSchema)
@@ -109,7 +74,7 @@ const AssistantComposerPatchSchema = z
             .array(AssistantCollectionIdSchema)
             .max(50)
             .optional(),
-        sortMode: z.enum(ASSISTANT_SORT_MODE_VALUES).optional(),
+        sortMode: z.enum(SORT_MODE_VALUES).optional(),
         hostFilters: z
             .array(z.enum(ARTIFACT_HOSTS))
             .max(ARTIFACT_HOSTS.length)
@@ -244,9 +209,7 @@ const AgentViewQuerySchema = z.strictObject({
         .optional(),
     favoritedOnly: z.boolean().optional(),
     kind: z.enum(["link", "document"]).optional(),
-    membership: z
-        .enum(ASSISTANT_COLLECTION_MEMBERSHIP_FILTER_VALUES)
-        .optional(),
+    membership: z.enum(COLLECTION_MEMBERSHIP_FILTER_VALUES).optional(),
     hostFilters: z
         .array(z.enum(ARTIFACT_HOSTS))
         .max(ARTIFACT_HOSTS.length)

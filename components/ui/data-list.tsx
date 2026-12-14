@@ -3,7 +3,8 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cn } from "cn";
-import { ChevronDown } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -75,14 +76,17 @@ export function DataListSection({
     );
 }
 
+interface DataListSectionTriggerProps
+    extends React.ComponentProps<typeof CollapsibleTrigger> {
+    trailing?: React.ReactNode;
+}
+
 export function DataListSectionTrigger({
     children,
     className,
-    endAddon = null,
+    trailing = null,
     ...props
-}: React.ComponentProps<typeof CollapsibleTrigger> & {
-    endAddon?: React.ReactNode;
-}) {
+}: DataListSectionTriggerProps) {
     return (
         <CollapsibleTrigger
             {...props}
@@ -98,7 +102,7 @@ export function DataListSectionTrigger({
                 className="size-3.5 -rotate-90 transition-transform group-data-open/collapsible:rotate-0 group-data-open/collapsible:opacity-0 group-data-open/collapsible:group-hover:opacity-100"
                 focusable="false"
             />
-            {endAddon}
+            {trailing}
         </CollapsibleTrigger>
     );
 }
@@ -151,8 +155,11 @@ export function DataListItem({
     segmentKey,
     ...props
 }: DataListItemProps) {
-    const hoverContext = useDataListContext();
-    const activeSegmentKey = hoverContext?.activeSegmentKey ?? null;
+    const context = useDataListContext();
+
+    const activeSegmentKey = context?.activeSegmentKey ?? null;
+    const setActiveSegmentKey = context?.setActiveSegmentKey;
+
     const defaultProps = {
         children: (
             <dl className="col-span-2 grid grid-cols-subgrid items-center gap-x-3 text-sm sm:text-xs">
@@ -176,14 +183,14 @@ export function DataListItem({
         "data-slot": "data-list-item",
         onPointerEnter: () => {
             if (segmentKey !== undefined) {
-                hoverContext?.setActiveSegmentKey(segmentKey);
+                setActiveSegmentKey?.(segmentKey);
             }
         },
         onPointerLeave: () => {
             if (segmentKey === undefined) {
                 return;
             }
-            hoverContext?.setActiveSegmentKey((activeKey) =>
+            setActiveSegmentKey?.((activeKey) =>
                 activeKey === segmentKey ? null : activeKey
             );
         },
@@ -233,6 +240,86 @@ export function DataListValue({
         props: mergeProps<"dd">(defaultProps, props),
         render,
     });
+}
+
+interface DataListShareValueProps {
+    total: number;
+    value: number;
+}
+
+export function DataListShareValue({ total, value }: DataListShareValueProps) {
+    if (total <= 0) {
+        return value;
+    }
+
+    return (
+        <>
+            {value}
+            <span className="text-muted-foreground/80 tabular-nums">
+                {" "}
+                · {formatSharePercent(value, total)}
+            </span>
+        </>
+    );
+}
+
+interface DataListEmptyProps extends React.ComponentProps<"div"> {
+    icon: LucideIcon;
+}
+
+export function DataListEmpty({
+    children,
+    className,
+    icon: Icon,
+    ...props
+}: DataListEmptyProps) {
+    return (
+        <div
+            {...props}
+            className={cn(
+                "col-span-full flex flex-col items-center gap-2 px-2 py-6 text-center",
+                className
+            )}
+            data-slot="data-list-empty"
+        >
+            <span className="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-full">
+                <Icon aria-hidden className="size-4" />
+            </span>
+            <div className="text-muted-foreground max-w-55 text-xs leading-snug text-balance">
+                {children}
+            </div>
+        </div>
+    );
+}
+
+interface DataListActionProps extends React.ComponentProps<"button"> {
+    isActive?: boolean;
+}
+
+export function DataListAction({
+    children,
+    className,
+    isActive = false,
+    type = "button",
+    ...props
+}: DataListActionProps) {
+    return (
+        <button
+            aria-pressed={isActive}
+            data-slot="data-list-action"
+            type={type}
+            {...props}
+            className={cn(
+                "focus-visible:after:ring-ring inline-flex max-w-full cursor-pointer items-center gap-1 text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 disabled:cursor-default disabled:opacity-50",
+                className
+            )}
+        >
+            {children}
+            {isActive ? (
+                <Check aria-hidden className="size-3 shrink-0" />
+            ) : null}
+        </button>
+    );
 }
 
 export function DataListItemButton({
@@ -310,6 +397,7 @@ export function DataListBarChart({
     const hoverContext = useDataListContext();
 
     const activeSegmentKey = hoverContext?.activeSegmentKey ?? null;
+    const setActiveSegmentKey = hoverContext?.setActiveSegmentKey;
 
     function handlePointerOver(event: React.PointerEvent<HTMLDivElement>) {
         const target = event.target;
@@ -317,11 +405,11 @@ export function DataListBarChart({
             target instanceof HTMLElement
                 ? target.dataset.segmentKey
                 : undefined;
-        hoverContext?.setActiveSegmentKey(segmentKey ?? null);
+        setActiveSegmentKey?.(segmentKey ?? null);
     }
 
     function handlePointerLeave() {
-        hoverContext?.setActiveSegmentKey(null);
+        setActiveSegmentKey?.(null);
     }
 
     const chartProps = mergeProps<"div">(

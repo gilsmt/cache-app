@@ -195,24 +195,18 @@ export function canonicalLinkUrl(
 
     const pathname = normalizePathname(parsed.pathname || "/");
 
-    const keptParams = [...parsed.searchParams.entries()]
-        .filter(([name]) => !isTrackingQueryParam(name))
-        .sort(([aName, aValue], [bName, bValue]) => {
-            if (aName < bName) {
-                return -1;
-            }
-            if (aName > bName) {
-                return 1;
-            }
-            if (aValue < bValue) {
-                return -1;
-            }
-            return aValue > bValue ? 1 : 0;
-        });
+    const keptParams = new URLSearchParams();
+    for (const [name, value] of parsed.searchParams) {
+        if (!isTrackingQueryParam(name)) {
+            keptParams.append(name, value);
+        }
+    }
 
+    // Sort by name only. Repeated values can encode an ordered route.
+    keptParams.sort();
+    const query = keptParams.toString();
     let canonical = `${host}${pathname}`;
-    if (keptParams.length > 0) {
-        const query = new URLSearchParams(keptParams).toString();
+    if (query) {
         canonical = `${canonical}?${query}`;
     }
 

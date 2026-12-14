@@ -3,8 +3,9 @@ import type {
     LibraryCollectionSummary,
 } from "@/lib/collections/utils";
 import type { Dayjs } from "@/lib/common/dayjs";
+import { dayjs } from "@/lib/common/dayjs";
 
-export interface CollectionGrouping<TGroupId extends string = string> {
+interface CollectionGrouping<TGroupId extends string = string> {
     /** Group ids in display order; empty groups are omitted from output. */
     groupIds: readonly TGroupId[];
     resolveGroupId: (
@@ -24,11 +25,7 @@ const LAST_7_DAYS_MAX_AGE_MS = 7 * MS_PER_DAY;
 const LAST_30_DAYS_MAX_AGE_MS = 30 * MS_PER_DAY;
 
 export type RelativeDateGroupId =
-    | "today"
-    | "last-3-days"
-    | "last-7-days"
-    | "last-30-days"
-    | "older";
+    "today" | "last-3-days" | "last-7-days" | "last-30-days" | "older";
 
 export const RELATIVE_DATE_GROUP_IDS: readonly RelativeDateGroupId[] = [
     "today",
@@ -46,9 +43,6 @@ export function resolveRelativeDateGroupId(
         return "today";
     }
     const ageMs = now.valueOf() - timestamp.valueOf();
-    if (ageMs < 0) {
-        return "last-3-days";
-    }
     if (ageMs < LAST_3_DAYS_MAX_AGE_MS) {
         return "last-3-days";
     }
@@ -87,6 +81,7 @@ function groupCollectionsByGrouping(
         collections: [] as LibraryCollectionSummary[],
         groupId,
     }));
+
     const sectionByGroupId = new Map<string, CollectionSection>(
         sections.map((section): [string, CollectionSection] => [
             section.groupId,
@@ -110,15 +105,14 @@ function groupCollectionsByGrouping(
 
 export function groupCollectionsBySortField(
     collections: readonly LibraryCollectionSummary[],
-    sortField: CollectionSortField,
-    now: Dayjs
+    sortField: CollectionSortField
 ): CollectionSection[] | null {
     const grouping = GROUPING_BY_SORT_FIELD[sortField];
     if (!grouping) {
         return null;
     }
 
-    return groupCollectionsByGrouping(collections, grouping, now).filter(
+    return groupCollectionsByGrouping(collections, grouping, dayjs()).filter(
         (section) => section.collections.length > 0
     );
 }

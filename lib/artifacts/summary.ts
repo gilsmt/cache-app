@@ -28,13 +28,22 @@ export interface ArtifactSummary {
 interface SummaryItem {
     createdAt: Date | string;
     favoritedAt: Date | string | null;
+    host: ArtifactHost;
     id: string;
 }
 
-export function buildArtifactSummary(
-    items: readonly SummaryItem[],
-    duplicateItemIds: ReadonlySet<string>
-): ArtifactSummary {
+interface SummaryFilters {
+    duplicateItemIds: ReadonlySet<string>;
+    hostFilters: readonly ArtifactHost[];
+}
+
+export function buildArtifactSummary<T extends SummaryItem>(
+    items: T[],
+    { duplicateItemIds, hostFilters }: SummaryFilters
+) {
+    const selectedHosts = new Set(hostFilters);
+    const matches: T[] | null = selectedHosts.size > 0 ? [] : null;
+    const hostCounts = new Map<ArtifactHost, number>();
     const addedCountsByDate = new Map<string, number>();
     const nowMs = Date.now();
     let addedInLast30DaysCount = 0;
@@ -42,30 +51,31 @@ export function buildArtifactSummary(
     let duplicateCount = 0;
 
     for (const item of items) {
+        hostCounts.set(item.host, (hostCounts.get(item.host) ?? 0) + 1);
+        if (selectedHosts.size > 0 && !selectedHosts.has(item.host)) {
+            continue;
+        }
+
+        matches?.push(item);
+        const addedAt = parseDate(item.createdAt);
+        const isNotFuture = addedAt !== null && addedAt.getTime() <= nowMs;
+        if (addedAt !== null && isNotFuture) {
+            const date = toLocalDateKey(addedAt);
+            addedCountsByDate.set(date, (addedCountsByDate.get(date) ?? 0) + 1);
+            if (nowMs - addedAt.getTime() < RECENT_ITEM_WINDOW_MS) {
+                addedInLast30DaysCount += 1;
+            }
+        }
         if (duplicateItemIds.has(item.id)) {
             duplicateCount += 1;
         }
         if (item.favoritedAt !== null) {
             favoriteCount += 1;
         }
-
-        const addedAt = parseDate(item.createdAt);
-        if (!addedAt) {
-            continue;
-        }
-        const ageMs = nowMs - addedAt.getTime();
-        if (ageMs < 0) {
-            continue;
-        }
-        if (ageMs < RECENT_ITEM_WINDOW_MS) {
-            addedInLast30DaysCount += 1;
-        }
-
-        const date = toLocalDateKey(addedAt);
-        addedCountsByDate.set(date, (addedCountsByDate.get(date) ?? 0) + 1);
     }
 
-    return {
+    const filteredItems = matches ?? items;
+    const summary: ArtifactSummary = {
         addedActivity: Array.from(addedCountsByDate, ([date, count]) => ({
             count,
             date,
@@ -73,18 +83,19 @@ export function buildArtifactSummary(
         addedInLast30DaysCount,
         duplicateCount,
         favoriteCount,
-        itemCount: items.length,
+        itemCount: filteredItems.length,
+    };
+    return {
+        filteredItems,
+        hostBreakdown: buildHostBreakdown(hostCounts, items.length),
+        summary,
     };
 }
 
-export function buildHostBreakdown(
-    items: readonly { host: ArtifactHost }[]
+function buildHostBreakdown(
+    hostCounts: ReadonlyMap<ArtifactHost, number>,
+    itemCount: number
 ): HostBreakdown {
-    const hostCounts = new Map<ArtifactHost, number>();
-    for (const item of items) {
-        hostCounts.set(item.host, (hostCounts.get(item.host) ?? 0) + 1);
-    }
-
     const colorsByHost = getChartColorsFromKeys([...hostCounts.keys()]);
     const segments: HostSegment[] = [];
     for (const [host, value] of hostCounts) {
@@ -103,5 +114,5 @@ export function buildHostBreakdown(
             first.label.localeCompare(second.label)
     );
 
-    return { itemCount: items.length, segments };
+    return { itemCount, segments };
 }
