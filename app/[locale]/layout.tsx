@@ -15,6 +15,7 @@ import {
 } from "@/app/metadata";
 import { ConsoleBanner } from "@/components/ui/console-banner";
 import { ShortcutsProvider } from "@/components/ui/shortcuts";
+import { TailwindIndicator } from "@/components/ui/tailwind-indicator";
 import { ThemeRuntime } from "@/components/ui/theme";
 import { APP_NAME, BASE_URL } from "@/lib/common/constants";
 import { KEYBOARD_PLATFORM_SCRIPT } from "@/lib/common/keyboard";
@@ -151,6 +152,7 @@ export default async function LocaleLayout(props: React.PropsWithChildren) {
                 <div aria-hidden="true" className="edge-top" />
                 <div aria-hidden="true" className="edge-bottom" />
                 <ConsoleBanner />
+                <TailwindIndicator />
                 <div className="pointer-events-none fixed inset-x-0 top-0 z-50 mt-4 flex justify-center select-none not-has-focus-visible:sr-only">
                     <a
                         className="bg-background text-foreground focus-visible:outline-ring pointer-events-auto rounded-2xl px-4 py-2 text-base outline-2 outline-offset-2 focus-visible:outline print:hidden"
