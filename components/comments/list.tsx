@@ -102,18 +102,23 @@ function CommentsListEmpty() {
     );
 }
 
-const CommentsListItemContext = React.createContext<ItemCommentWithItem | null>(
-    null
-);
+interface CommentsListItemContext {
+    comment: ItemCommentWithItem;
+}
 
-function useCommentsListItemContext() {
-    const comment = React.use(CommentsListItemContext);
+const CommentsListItemContext =
+    React.createContext<CommentsListItemContext | null>(null);
 
-    if (!comment) {
-        throw new Error("Comments list item parts require a CommentsListItem.");
+function useCommentsListItemContext(): CommentsListItemContext {
+    const context = React.use(CommentsListItemContext);
+
+    if (!context) {
+        throw new Error(
+            "CommentsListItem compound components must be used within CommentsListItem."
+        );
     }
 
-    return comment;
+    return context;
 }
 
 interface CommentsListItemProps {
@@ -126,8 +131,10 @@ function CommentsListItem({ children, comment }: CommentsListItemProps) {
     const href =
         item.kind === ITEM_KIND_DOCUMENT ? FALLBACK_URL : toValidUrl(item.url);
 
+    const contextValue: CommentsListItemContext = { comment };
+
     return (
-        <CommentsListItemContext value={comment}>
+        <CommentsListItemContext value={contextValue}>
             <li className="bg-muted/60 list-none rounded-2xl">
                 {href === FALLBACK_URL ? (
                     <div className="flex items-start gap-4 p-4">{children}</div>
@@ -147,9 +154,9 @@ function CommentsListItem({ children, comment }: CommentsListItemProps) {
 }
 
 function CommentsListItemIcon() {
-    const { item } = useCommentsListItemContext();
+    const { comment } = useCommentsListItemContext();
 
-    const HostIcon = getHostIcon(item.host) ?? MessageSquare;
+    const HostIcon = getHostIcon(comment.item.host) ?? MessageSquare;
 
     return (
         <div className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-lg">
@@ -171,7 +178,8 @@ function CommentsListItemValue({
 }
 
 function CommentsListItemHeader() {
-    const { item } = useCommentsListItemContext();
+    const { comment } = useCommentsListItemContext();
+    const { item } = comment;
 
     const displayUrl = getArtifactDisplayUrl(item);
     const title =
@@ -209,7 +217,9 @@ function CommentsListItemBody({
 }
 
 function CommentsListItemTimestamp() {
-    const { updatedAt } = useCommentsListItemContext();
+    const { comment } = useCommentsListItemContext();
+
+    const { updatedAt } = comment;
 
     return (
         <time
