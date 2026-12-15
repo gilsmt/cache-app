@@ -1,4 +1,3 @@
-import "server-only";
 import type { EmailAdapter } from "@opencoredev/email-sdk";
 import { createEmailClient } from "@opencoredev/email-sdk";
 import { resend } from "@opencoredev/email-sdk/resend";

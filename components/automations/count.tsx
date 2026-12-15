@@ -1,5 +1,3 @@
-import "server-only";
-
 import { getSessionUserId } from "@/lib/auth/session";
 import { countEnabledAutomations } from "@/lib/session/automations/service";
 

@@ -1,5 +1,3 @@
-import "server-only";
-
 /**
  * Shared HTTP adapter for the extension ingest endpoints. This module is
  * not a Next.js route; only `app/api/.../route.ts` files define routes.

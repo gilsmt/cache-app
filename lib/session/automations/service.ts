@@ -1,5 +1,3 @@
-import "server-only";
-
 import { randomUUID } from "node:crypto";
 import { getRun } from "workflow/api";
 import { userHasProAccess } from "@/lib/billing/service";

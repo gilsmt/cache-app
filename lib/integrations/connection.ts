@@ -1,5 +1,3 @@
-import "server-only";
-
 import { prisma } from "@/prisma";
 import { accountHasOAuthScope } from "./provider";
 import type { IntegrationConnectionContext } from "./registry";

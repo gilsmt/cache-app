@@ -1,5 +1,3 @@
-import "server-only";
-
 import { Buffer } from "node:buffer";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";

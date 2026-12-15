@@ -1,5 +1,3 @@
-import "server-only";
-
 import { isAPIError } from "better-auth/api";
 import type { AccountErrorCode } from "@/lib/accounts/error";
 import { AccountError } from "@/lib/accounts/error";

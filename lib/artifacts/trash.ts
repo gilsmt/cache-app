@@ -1,5 +1,3 @@
-import "server-only";
-
 import { findCollectionSummariesOwnedByIds } from "@/lib/collections/service";
 import type { LibraryCollectionSummary } from "@/lib/collections/utils";
 import {

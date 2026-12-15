@@ -1,5 +1,3 @@
-import "server-only";
-
 import { getSessionUserId } from "@/lib/auth/session";
 import { countCommentsForUser } from "@/lib/comments/service";
 

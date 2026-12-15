@@ -1,5 +1,3 @@
-import "server-only";
-
 import * as z from "zod";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { truncateText } from "@/lib/common/string";

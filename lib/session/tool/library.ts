@@ -63,7 +63,7 @@ const InputSchema = z.object({
 /**
  * The library search tool shared by every agent surface that can inspect the
  * user's saved items. The database client loads lazily so workflow
- * definitions can import this module without server-only code.
+ * definitions can import this module without loading the database client.
  */
 export function buildLibrarySearchTool(args: { userId: string }) {
     return tool({

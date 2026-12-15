@@ -1,5 +1,3 @@
-import "server-only";
-
 import { getArtifactNotePreview } from "@/lib/artifacts/display";
 import { getArtifactHost } from "@/lib/artifacts/host";
 import { resolveArtifactPageQuery } from "@/lib/artifacts/search";

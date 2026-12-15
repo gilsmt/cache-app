@@ -1,5 +1,3 @@
-import "server-only";
-
 import { requireRouteAuth } from "@/lib/auth/session";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {

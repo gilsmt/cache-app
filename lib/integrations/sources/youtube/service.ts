@@ -1,5 +1,3 @@
-import "server-only";
-
 import * as z from "zod";
 import { importArtifactLinks } from "@/lib/artifacts/import";
 import { parseDate } from "@/lib/common/date";

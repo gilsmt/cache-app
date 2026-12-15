@@ -1,5 +1,3 @@
-import "server-only";
-
 import type Stripe from "stripe";
 import { serverEnv } from "@/env/server";
 import { withStripe } from "@/lib/billing/client";

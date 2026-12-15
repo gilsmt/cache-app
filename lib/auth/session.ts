@@ -1,5 +1,3 @@
-import "server-only";
-
 import { getSessionCookie } from "better-auth/cookies";
 import { headers } from "next/headers";
 import { cache } from "react";

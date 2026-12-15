@@ -1,5 +1,3 @@
-import "server-only";
-
 import { isAbortError } from "@/lib/common/abort";
 import { mapConcurrent } from "@/lib/common/array";
 import { createLogger } from "@/lib/common/logs/console/logger";

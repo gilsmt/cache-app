@@ -1,5 +1,3 @@
-import "server-only";
-
 import { createId, verifyId } from "legid";
 import { userHasProAccess } from "@/lib/billing/service";
 import {

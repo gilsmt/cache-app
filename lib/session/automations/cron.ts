@@ -1,5 +1,3 @@
-import "server-only";
-
 import { prisma } from "@/prisma";
 import { AUTOMATION_RUNNING_TIMEOUT_MS } from "./constants";
 

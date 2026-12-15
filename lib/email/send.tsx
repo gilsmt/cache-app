@@ -1,4 +1,3 @@
-import "server-only";
 import type { EmailAttachment } from "@opencoredev/email-sdk";
 import { renderEmail } from "@opencoredev/email-sdk/react";
 import type * as React from "react";

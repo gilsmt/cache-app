@@ -1,5 +1,3 @@
-import "server-only";
-
 import * as z from "zod";
 import type { ArtifactImportInput } from "@/lib/artifacts/import";
 import { isAbortError } from "@/lib/common/abort";

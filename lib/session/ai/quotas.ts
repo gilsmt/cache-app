@@ -1,5 +1,3 @@
-import "server-only";
-
 import type { ArcjetDecision, ArcjetNextRequest } from "@arcjet/next";
 import arcjet, { tokenBucket } from "@arcjet/next";
 import { serverEnv } from "@/env/server";

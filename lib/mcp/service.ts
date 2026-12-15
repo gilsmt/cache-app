@@ -1,5 +1,3 @@
-import "server-only";
-
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import type * as z from "zod";
 import { getArtifactNotePreview } from "@/lib/artifacts/display";

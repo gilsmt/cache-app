@@ -1,4 +1,3 @@
-import "server-only";
 import type { CollectionTemplateOption } from "@/lib/collections/templates";
 import { TEMPLATES } from "@/lib/collections/templates";
 import { normalizeCollectionName } from "@/lib/common/string";

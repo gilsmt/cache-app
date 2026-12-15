@@ -1,5 +1,3 @@
-import "server-only";
-
 import * as z from "zod";
 import { isAbortError } from "@/lib/common/abort";
 import { readResponseJson } from "@/lib/common/http";

@@ -1,4 +1,3 @@
-import "server-only";
 import type { FilePart, LanguageModel, TextPart } from "ai";
 import { APICallError, generateText, LoadAPIKeyError, Output } from "ai";
 import type * as z from "zod";

@@ -1,5 +1,3 @@
-import "server-only";
-
 import * as z from "zod";
 import { getArtifactHost, getHostLabel } from "@/lib/artifacts/host";
 import { getUserSmartCollectionsPreference } from "@/lib/collections/service";

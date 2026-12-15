@@ -1,5 +1,3 @@
-import "server-only";
-
 import { importArtifactLinks } from "@/lib/artifacts/import";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getXAuthenticatedUser, listXBookmarks } from "./api";

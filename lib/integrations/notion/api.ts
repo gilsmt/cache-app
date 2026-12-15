@@ -1,5 +1,3 @@
-import "server-only";
-
 import * as z from "zod";
 import { TaggedError } from "@/lib/common/error";
 import { readResponseJson } from "@/lib/common/http";

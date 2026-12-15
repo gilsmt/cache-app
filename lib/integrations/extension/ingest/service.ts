@@ -1,5 +1,3 @@
-import "server-only";
-
 import { nanoid } from "nanoid";
 import { prisma } from "@/prisma";
 

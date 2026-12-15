@@ -1,5 +1,3 @@
-import "server-only";
-
 import { importArtifactLinks } from "@/lib/artifacts/import";
 import { parseDate } from "@/lib/common/date";
 import { createLogger } from "@/lib/common/logs/console/logger";

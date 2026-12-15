@@ -1,5 +1,3 @@
-import "server-only";
-
 import { ArtifactError } from "@/lib/artifacts/error";
 import { saveArtifactLink } from "@/lib/artifacts/service";
 import { LibraryCollectionError } from "@/lib/collections/error";

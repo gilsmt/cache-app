@@ -1,5 +1,3 @@
-import "server-only";
-
 import { Parser } from "htmlparser2";
 import { MIME_TYPES, USER_AGENT } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";

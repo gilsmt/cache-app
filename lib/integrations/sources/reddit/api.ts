@@ -1,5 +1,3 @@
-import "server-only";
-
 import * as z from "zod";
 import { SITE_DOMAIN } from "@/lib/common/constants";
 import { isHttpUrl } from "@/lib/common/url";

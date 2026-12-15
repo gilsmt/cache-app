@@ -1,7 +1,5 @@
 // biome-ignore-all lint/security/noDangerouslySetInnerHtml: JSON-LD structured data is rendered server-side and sanitized per Next.js docs.
 
-import "server-only";
-
 interface JsonLdScriptProps {
     data: Record<string, unknown>;
 }

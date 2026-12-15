@@ -1,5 +1,3 @@
-import "server-only";
-
 import type { UIMessage } from "ai";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { normalizeWhitespace, truncateText } from "@/lib/common/string";

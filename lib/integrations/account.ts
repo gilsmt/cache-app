@@ -1,5 +1,3 @@
-import "server-only";
-
 import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth/server";
 import { createLogger } from "@/lib/common/logs/console/logger";

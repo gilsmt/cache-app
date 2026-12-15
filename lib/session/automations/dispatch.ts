@@ -1,4 +1,3 @@
-import "server-only";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { withRetry } from "@/lib/common/retry";
 import { attachWorkflowRunId, markAutomationRunStartFailed } from "./service";

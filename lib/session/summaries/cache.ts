@@ -1,5 +1,3 @@
-import "server-only";
-
 import { cacheLife } from "next/cache";
 import { GenAiGenerationError, GenAiProtectionError } from "../ai/error";
 import type { OverviewRequest } from "./schema";

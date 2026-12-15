@@ -1,5 +1,3 @@
-import "server-only";
-
 import { importArtifactLinks } from "@/lib/artifacts/import";
 import { mapConcurrent } from "@/lib/common/array";
 import { createLogger } from "@/lib/common/logs/console/logger";

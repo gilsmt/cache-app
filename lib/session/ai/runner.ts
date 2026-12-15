@@ -1,5 +1,3 @@
-import "server-only";
-
 import type { ArcjetNextRequest } from "@arcjet/next";
 import type { LanguageModel, ToolSet } from "ai";
 import { isStepCount, ToolLoopAgent } from "ai";

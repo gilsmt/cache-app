@@ -1,4 +1,3 @@
-import "server-only";
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import {
     ARTIFACT_COLLECTIONS_INCLUDE,

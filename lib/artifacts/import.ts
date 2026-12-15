@@ -1,5 +1,3 @@
-import "server-only";
-
 import { ARTIFACT_LINK_URL_BYTES_MAX } from "@/lib/artifacts/link";
 import { buildRecoverableArtifactFilter } from "@/lib/artifacts/trash";
 import { chunk } from "@/lib/common/array";

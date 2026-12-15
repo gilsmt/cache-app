@@ -1,5 +1,3 @@
-import "server-only";
-
 import { createId } from "@paralleldrive/cuid2";
 import {
     connectNewItemCollections,

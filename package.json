@@ -107,7 +107,6 @@
         "remark-gfm": "4.0.1",
         "remark-parse": "11.0.0",
         "remark-stringify": "11.0.0",
-        "server-only": "0.0.1",
         "shadcn": "4.24.1",
         "stan-js": "1.9.1",
         "stripe": "23.3.0",

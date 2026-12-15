@@ -1,4 +1,3 @@
-import "server-only";
 import type { Nodes, PhrasingContent } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";

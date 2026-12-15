@@ -1,5 +1,3 @@
-import "server-only";
-
 import { toArtifact } from "@/lib/artifacts/record";
 import { mapMembershipRelations } from "@/lib/collections/utils";
 import { createLogger } from "@/lib/common/logs/console/logger";
