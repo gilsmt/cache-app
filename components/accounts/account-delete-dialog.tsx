@@ -5,12 +5,14 @@ import { T, useGT } from "gt-next";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
     Dialog,
     DialogClose,
     DialogDescription,
     DialogFooter,
     DialogHeader,
+    DialogPanel,
     DialogPopup,
     DialogTitle,
     DialogTrigger,
@@ -43,13 +45,15 @@ export function AccountDeleteDialogTrigger(
 ) {
     const gt = useGT();
     const router = useRouter();
+    const confirmCheckboxId = React.useId();
     const [isOpen, setIsOpen] = React.useState(false);
+    const [isConfirmed, setIsConfirmed] = React.useState(false);
     const [isPending, startTransition] = React.useTransition();
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
     const deleteSubmissionPendingRef = React.useRef(false);
 
     const handleConfirm = useStableCallback(() => {
-        if (deleteSubmissionPendingRef.current) {
+        if (!isConfirmed || deleteSubmissionPendingRef.current) {
             return;
         }
         setErrorMessage(null);
@@ -81,6 +85,7 @@ export function AccountDeleteDialogTrigger(
         if (nextOpen || !deleteSubmissionPendingRef.current) {
             setIsOpen(nextOpen);
             if (!nextOpen) {
+                setIsConfirmed(false);
                 setErrorMessage(null);
             }
         }
@@ -104,6 +109,25 @@ export function AccountDeleteDialogTrigger(
                         </T>
                     </DialogDescription>
                 </DialogHeader>
+                <DialogPanel>
+                    <label
+                        className="text-foreground flex cursor-pointer items-center gap-2.5 text-sm leading-snug select-none has-data-disabled:cursor-not-allowed has-data-disabled:opacity-64"
+                        htmlFor={confirmCheckboxId}
+                    >
+                        <Checkbox
+                            checked={isConfirmed}
+                            disabled={isPending}
+                            id={confirmCheckboxId}
+                            onCheckedChange={setIsConfirmed}
+                        />
+                        <span>
+                            <T context="Delete account confirmation checkbox label">
+                                I acknowledge that my account will be
+                                permanently deleted and want to proceed.
+                            </T>
+                        </span>
+                    </label>
+                </DialogPanel>
                 <DialogFooter>
                     <DialogClose
                         disabled={isPending}
@@ -112,6 +136,7 @@ export function AccountDeleteDialogTrigger(
                         <T context="Cancel button">Cancel</T>
                     </DialogClose>
                     <Button
+                        disabled={!isConfirmed}
                         isLoading={isPending}
                         onClick={handleConfirm}
                         variant="destructive"
