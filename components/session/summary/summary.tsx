@@ -24,12 +24,16 @@ import { SummaryHostsSection } from "./hosts";
 import { SummaryLibrarySection } from "./library";
 
 function formatSummaryLabel(
+    hasLibraryItems: boolean,
     results: string,
     sectionCount: number,
     showSectionCount: boolean,
     locale: string,
     gt: ReturnType<typeof useGT>
 ): string {
+    if (!hasLibraryItems) {
+        return gt("No saved items yet");
+    }
     if (!showSectionCount) {
         return gt("Showing {results}", { results });
     }
@@ -46,24 +50,31 @@ export function Summary(props: React.ComponentProps<typeof Popover>) {
     return <Popover {...props} />;
 }
 
-interface SummaryTriggerProps
-    extends React.ComponentProps<typeof PopoverTrigger> {
+export function SummaryTrigger({
+    openOnHover = true,
+    ...props
+}: React.ComponentProps<typeof PopoverTrigger>) {
+    return <PopoverTrigger {...props} openOnHover={openOnHover} />;
+}
+
+interface SummaryTriggerValueProps {
+    hasLibraryItems: boolean;
     resultsSummary: string;
     sectionCount: number;
     showSectionCount: boolean;
 }
 
-export function SummaryTrigger({
+export function SummaryTriggerValue({
+    hasLibraryItems,
     resultsSummary,
     sectionCount,
     showSectionCount,
-    openOnHover = true,
-    ...props
-}: SummaryTriggerProps) {
+}: SummaryTriggerValueProps) {
     const gt = useGT();
     const locale = useLocale();
 
     const label = formatSummaryLabel(
+        hasLibraryItems,
         resultsSummary,
         sectionCount,
         showSectionCount,
@@ -72,12 +83,12 @@ export function SummaryTrigger({
     );
 
     return (
-        <PopoverTrigger {...props} openOnHover={openOnHover}>
+        <>
             <Grid2x2 aria-hidden className="inline-block size-3.5 shrink-0" />
             <span className="ms-1 min-w-0 truncate">
                 <TextMorph>{label}</TextMorph>
             </span>
-        </PopoverTrigger>
+        </>
     );
 }
 

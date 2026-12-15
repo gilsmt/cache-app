@@ -120,6 +120,7 @@ import {
     SummaryPopup,
     SummaryPopupContent,
     SummaryTrigger,
+    SummaryTriggerValue,
 } from "@/components/session/summary/summary";
 import {
     AssistantMessageActions,
@@ -5118,17 +5119,23 @@ export function ItemsList({
                                                                 variant="ghost"
                                                             />
                                                         }
-                                                        resultsSummary={
-                                                            resultsSummary
-                                                        }
-                                                        sectionCount={
-                                                            groups.length
-                                                        }
-                                                        showSectionCount={
-                                                            effectiveGroupBy !==
-                                                            "none"
-                                                        }
-                                                    />
+                                                    >
+                                                        <SummaryTriggerValue
+                                                            hasLibraryItems={
+                                                                items.length > 0
+                                                            }
+                                                            resultsSummary={
+                                                                resultsSummary
+                                                            }
+                                                            sectionCount={
+                                                                groups.length
+                                                            }
+                                                            showSectionCount={
+                                                                effectiveGroupBy !==
+                                                                "none"
+                                                            }
+                                                        />
+                                                    </SummaryTrigger>
                                                     <SummaryPopup>
                                                         <SummaryPopupContent
                                                             activeHosts={
