@@ -100,7 +100,7 @@ export function ComboboxInput({
                         shouldShowClear &&
                             (size === "sm" ? "inset-e-7" : "inset-e-8.5")
                     )}
-                    data-slot="combobox-end-addon"
+                    data-slot="combobox-trailing"
                 >
                     {trailing}
                 </div>
