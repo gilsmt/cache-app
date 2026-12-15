@@ -128,13 +128,13 @@ import {
 import {
     AutocompleteCollection,
     AutocompleteEmpty,
-    AutocompleteEndAddon,
     AutocompleteGroup,
     AutocompleteGroupLabel,
     AutocompleteItem,
     AutocompleteList,
     AutocompletePopup,
     AutocompleteShortcut,
+    AutocompleteTrailing,
     useAutocompleteFilter,
 } from "@/components/ui/autocomplete";
 import { Badge } from "@/components/ui/badge";
@@ -5076,12 +5076,12 @@ export function ItemsList({
                                                 />
                                             }
                                         >
-                                            <AutocompleteEndAddon>
-                                                <PaletteInputEndAddon
+                                            <AutocompleteTrailing>
+                                                <PaletteInputTrailing
                                                     hasQuery={query.length > 0}
                                                     stackEntries={stackEntries}
                                                 />
-                                            </AutocompleteEndAddon>
+                                            </AutocompleteTrailing>
                                             <AutocompletePopup>
                                                 <AutocompleteEmpty>
                                                     <T>No matching commands</T>
@@ -6634,18 +6634,18 @@ function PaletteStackEntryChip({ entry }: PaletteStackEntryChipProps) {
     return <ComposerChip label={entry.label} onRemove={entry.onRemove} />;
 }
 
-interface PaletteInputEndAddonProps {
+interface PaletteInputTrailingProps {
     hasQuery: boolean;
     stackEntries: ComposerStackEntry[];
 }
 
-function PaletteInputEndAddon({
+function PaletteInputTrailing({
     hasQuery,
     stackEntries,
-}: PaletteInputEndAddonProps) {
+}: PaletteInputTrailingProps) {
     return (
         <>
-            <PaletteInputEndAddonShortcut
+            <PaletteInputTrailingShortcut
                 hasQuery={stackEntries.length !== 0 || hasQuery}
             />
             <div className="flex items-center gap-0.5">
@@ -6669,13 +6669,13 @@ function PaletteInputEndAddon({
     );
 }
 
-interface PaletteInputEndAddonShortcutProps {
+interface PaletteInputTrailingShortcutProps {
     hasQuery: boolean;
 }
 
-function PaletteInputEndAddonShortcut({
+function PaletteInputTrailingShortcut({
     hasQuery,
-}: PaletteInputEndAddonShortcutProps) {
+}: PaletteInputTrailingShortcutProps) {
     return hasQuery ? null : (
         <>
             <Kbd className="text-muted-foreground border-none opacity-50 group-data-popup-open/input:opacity-0">

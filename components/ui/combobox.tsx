@@ -37,18 +37,18 @@ export function Combobox<
 interface ComboboxInputProps
     extends Omit<ComboboxPrimitive.Input.Props, "size"> {
     clearProps?: ComboboxPrimitive.Clear.Props;
-    endAddon?: React.ReactNode;
     ref?: React.Ref<HTMLInputElement>;
     shouldShowClear?: boolean;
     size?: InputSize;
     startAddon?: React.ReactNode;
+    trailing?: React.ReactNode;
 }
 
 export function ComboboxInput({
     className,
     shouldShowClear = false,
     startAddon,
-    endAddon,
+    trailing,
     size = "default",
     clearProps,
     ...props
@@ -72,9 +72,9 @@ export function ComboboxInput({
                 className={cn(
                     startAddon &&
                         "[&>[data-slot=input]]:ps-[calc(--spacing(8.5)-1px)] data-[size=sm]:[&>[data-slot=input]]:ps-[calc(--spacing(7.5)-1px)] sm:[&>[data-slot=input]]:ps-[calc(--spacing(8)-1px)] sm:data-[size=sm]:[&>[data-slot=input]]:ps-[calc(--spacing(7)-1px)]",
-                    endAddon &&
+                    trailing &&
                         "[&>[data-slot=input]]:pe-[calc(--spacing(8.5)-1px)] data-[size=sm]:[&>[data-slot=input]]:pe-[calc(--spacing(7.5)-1px)] sm:[&>[data-slot=input]]:pe-[calc(--spacing(8)-1px)] sm:data-[size=sm]:[&>[data-slot=input]]:pe-[calc(--spacing(7)-1px)]",
-                    endAddon &&
+                    trailing &&
                         shouldShowClear &&
                         "[&>[data-slot=input]]:pe-[calc(--spacing(14.5)-1px)] data-[size=sm]:[&>[data-slot=input]]:pe-[calc(--spacing(13.5)-1px)] sm:[&>[data-slot=input]]:pe-[calc(--spacing(13.5)-1px)] sm:data-[size=sm]:[&>[data-slot=input]]:pe-[calc(--spacing(12.5)-1px)]",
                     size === "sm"
@@ -92,7 +92,7 @@ export function ComboboxInput({
                     />
                 }
             />
-            {endAddon ? (
+            {trailing ? (
                 <div
                     aria-hidden
                     className={cn(
@@ -102,7 +102,7 @@ export function ComboboxInput({
                     )}
                     data-slot="combobox-end-addon"
                 >
-                    {endAddon}
+                    {trailing}
                 </div>
             ) : null}
             {shouldShowClear ? (

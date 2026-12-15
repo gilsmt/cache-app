@@ -3447,12 +3447,12 @@ function CollectionsListCombobox({
             >
                 <ComboboxInput
                     aria-label="Search or filter collections"
-                    endAddon={
+                    placeholder="Search or filter…"
+                    trailing={
                         <Kbd>
                             <CmdKbd />F
                         </Kbd>
                     }
-                    placeholder="Search or filter…"
                 />
                 <ComboboxEmpty>No matching options</ComboboxEmpty>
                 <ComboboxList>
@@ -4081,12 +4081,12 @@ function CollectionsListItemPriorityCombobox() {
             >
                 <ComboboxInput
                     aria-label="Search priorities"
-                    endAddon={<Kbd>P</Kbd>}
                     placeholder={
                         collection.priority === "none"
                             ? "Set priority to…"
                             : "Change priority to…"
                     }
+                    trailing={<Kbd>P</Kbd>}
                 />
                 <ComboboxEmpty>No matching priorities</ComboboxEmpty>
                 <ComboboxList>
@@ -4947,8 +4947,8 @@ export function ItemCollectionsCombobox({
             <ComboboxPopup aria-label={gt("Assign collections")}>
                 <ComboboxInput
                     aria-label="Search collections"
-                    endAddon={<Kbd>S</Kbd>}
                     placeholder="Assign collections…"
+                    trailing={<Kbd>S</Kbd>}
                 />
                 <ComboboxStatus>
                     {archivedAssignedCollectionCount > 0

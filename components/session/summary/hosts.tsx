@@ -38,7 +38,7 @@ export function SummaryHostsSection({
     const activeHostSet = new Set(activeHosts);
 
     const hasHostSegments = segments.length > 0;
-    const endAddon = hasHostSegments ? (
+    const trailing = hasHostSegments ? (
         <DataListBarChart
             className="ml-auto max-w-1/3 group-data-open/collapsible:hidden"
             isDecorative
@@ -48,7 +48,7 @@ export function SummaryHostsSection({
 
     return (
         <DataListSection defaultOpen>
-            <DataListSectionTrigger trailing={endAddon}>
+            <DataListSectionTrigger trailing={trailing}>
                 <T>Summary</T>
             </DataListSectionTrigger>
             <DataListSectionContent>

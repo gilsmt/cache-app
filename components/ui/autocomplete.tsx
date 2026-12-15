@@ -61,7 +61,7 @@ export function AutocompleteStartAddon({
     );
 }
 
-export function AutocompleteEndAddon({
+export function AutocompleteTrailing({
     className,
     ...props
 }: React.ComponentProps<"div">) {
