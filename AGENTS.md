@@ -1,16 +1,16 @@
 # AGENTS.md
 
-This file is the entry point for AI agents working in this repo.
+Instructions for AI agents working with this codebase.
 
-[README.md](README.md) for the product overview.
+See [README.md](README.md) for the product overview.
 
 ## Priorities and scope
 
 Correctness and safety come first. Preserve user data, enforce access controls, maintain type safety and protect existing work. Among safe, correct designs, prefer local coherence, then YAGNI, then style. Naming, file layout and control flow conventions are defaults.
 
-Solve the current problem at its source with the smallest coherent change. Avoid technical debt by fixing design flaws the change would introduce or depend on. Simplify adjacent code when it materially improves the solution. Keep unrelated cleanup and speculative features out of scope. Explain consequential tradeoffs.
+Solve the current problem at its source with the smallest coherent change. Avoid technical debt by fixing design flaws the change would introduce or depend on, do not preserve complexity just because it already exists. Simplify adjacent code when it materially improves the solution. Explain consequential tradeoffs.
 
-If a request is unsafe or cannot work, explain the constraint and offer a viable alternative. If there is a materially better approach, suggest it once, then respect the user's choice. Raise conflicts with mandatory requirements before proceeding. Ask for explicit confirmation when a decision changes scope, risks data loss or requires an authorized exception. Follow explicit user preferences on conventions without reconfirming. Always follow [Git safety](#git-safety).
+If a request is unsafe or cannot work, explain the constraint and offer a viable alternative. If there is a materially better approach, suggest it once. Raise conflicts with mandatory requirements before proceeding. Ask for explicit confirmation when a decision changes scope, risks data loss or requires an authorized exception. Follow explicit user preferences on conventions without reconfirming. Always follow [Git safety](#git-safety).
 
 ## Investigation and verification
 
@@ -24,25 +24,21 @@ Run the relevant tests, type checks and lint checks (`bun run test`, `bun run ty
 
 Simplicity is not the first attempt. It is the hardest revision. It takes thought, multiple passes, and the willingness to throw work away. The goal is to find the idea that solves multiple problems at once.
 
-Follow the rationale that each function should have a single, named responsibility. Keep functions small enough to reason about in isolation such that it is understandable and verifiable as a logical unit (self-contained). If you need to trace external state to understand it, it's too large or too coupled, step back and consider whether it should be broken up.
+Give each function a single clear responsibility and keep it small enough to reason about in isolation. Keep logic inline by default; extract a helper only when it is reused across modules for the same reason to change, hides a complex boundary, or moves noisy validation or supporting details out of a main function so the happy path reads cleanly. Keep private helpers close to the code they support.
 
 Strive for writing fully functional bug-free code by using best practices and minimizing room for error by, for example, making illegal states unrepresentable.
 
-Prohibit over-encapsulation and over-abstraction of code.
-
-Avoid unnecessary code indirection. Extract when the same reason to change applies in two or more modules and the name is obvious; similar code with different futures may stay duplicated. Extracting a className string into a constant just because it is used twice is not justified. Keep logic in one function unless composable or reusable. Do not extract single-use helpers preemptively; inline at the call site unless reused, hiding a genuinely complex boundary, or carrying a clear independent name that improves the caller.
+Avoid unnecessary abstraction and indirection. Similar code with different futures may stay duplicated; don't extract a constant (such as a `className` string) or a wrapper solely because it appears twice.
 
 Follow YAGNI. Prefer the smallest clear unit, not the fewest lines — one-liners only for pure expressions with no branching, I/O, or error paths.
 
 Prefer guard clauses and early returns to reduce nesting. Use `else` when it makes two mutually exclusive paths easier to follow.
 
-Identify the bottleneck before optimizing. Measure the effect on the relevant outcome, such as interaction latency, query count or peak memory. Chain array methods when they express the transformation clearly. Prefer a single pass when equally clear or when repeated scans or allocations are costly.
-
 Handle errors at the appropriate scopes. Never silently swallow exceptions. If you think an error cannot happen, assert that assumption explicitly.
 
-Never compromise type safety: avoid `any`, `!` (non-null assertion), and `as Type` casting as they usually indicate wrong assumptions or bad implementation. A cast is allowed only at a trust boundary (SDK, ORM, framework) when the invariant is runtime-checked or guaranteed by a typed wrapper one layer in. Prefer narrowing (`zod`, predicates, exhaustiveness). If you need a cast deeper than the boundary, fix the model. Validate unknown values once at the boundary that owns them. Pass typed values inward instead of repeating `typeof value === "object"` and property-existence checks. Do not defensively revalidate values already guaranteed by a schema, constructor, or internal type.
+Never compromise type safety: avoid `as Type` casting as it usually indicates wrong assumptions or bad implementation. A cast is allowed only at a trust boundary (SDK, ORM, framework) when the invariant is runtime-checked or guaranteed by a typed wrapper one layer in. Prefer narrowing (`zod`, predicates, exhaustiveness). If you need a cast deeper than the boundary, fix the model. Validate unknown values once at the boundary that owns them. Pass typed values inward instead of repeating `typeof value === "object"` and property-existence checks. Do not defensively revalidate values already guaranteed by a schema, constructor, or internal type.
 
-Use `if (value)` for a truthiness check and `!!value` when you need a boolean value. Check explicitly for `null` or `undefined` when `0`, `false` or `""` is valid. Use `.filter(Boolean)` only to discard all falsy values. To remove missing values and narrow the result type, use an explicit predicate such as `.filter(value => value !== null && value !== undefined)`.
+Use an explicit nullish predicate (e.g., `.filter(value => value !== null && value !== undefined)`) instead of `.filter(Boolean)` when narrowing out missing values while keeping valid falsy values (`0`, `false`, `""`).
 
 Declare variables at the smallest possible scope. Minimize the number of variables in play at any point. This reduces the probability of using the wrong variable and makes code easier to reason about. Calculate or check variables close to where they are used. Do not introduce variables before they are needed or leave them around when they are not.
 
@@ -50,11 +46,9 @@ Use ordinary modules by default. Introduce a plugin boundary when the product ne
 
 Minimize risk by anticipating what’s most likely to fail (platforms, language changes, hardware, people...) and insulating your system from those points of failure.
 
-When a function has several validation branches or supporting details, make the main function read as the happy path and move supporting details into small helpers below it. Keep helpers close to the code they support, below the main export when that improves readability.
-
 Inline single-use values when the expression is obvious in place. Keep a name when it encodes units, domain meaning, or a non-obvious intermediate — even if used once.
 
-Great names capture what a thing actually is or does. Append qualifiers to names. Units, bounds, and modifiers come at the end. This groups related variables together and makes scanning easier. The adequate variables should also follow a regular prefix convention, such as `is`, `has`, `can`, `should`, `allow`... Use the same vocabulary for same domain methods.
+Append qualifiers (units, bounds, modifiers) to the end of names to group related variables, and use consistent vocabulary for domain methods.
 
 Constants are module-level and UPPER_SNAKE_CASE: Physics constants, selectors, and thresholds are declared at the top of the file, never inside the component.
 
@@ -84,51 +78,39 @@ Match safeguards to impact and reversibility. Prefer undo or recovery for low-ri
 
 ### Component organization
 
-Use this order by default. Keep tightly related definitions together.
-
-1. Imports
-2. Module-level constants (UPPER_SNAKE_CASE)
-3. Module-level types/interfaces that are not component props or state (e.g., TouchScrollState)
-4. Module-level stateless objects (e.g., stateAttributesMapping, contexts from `React.createContext`)
-5. Hooks and helper functions. Keep a context reader with its `createContext` and a hook's private helpers with that hook.
-6. Component prop/state interfaces, directly above their component. Only interfaces named `*Props`/`*State` that a JSX function references in its params qualify — hook state types like `TouchScrollState` stay in step 3
-7. Component definitions (exported, PascalCase), in original file order
-8. Private sub-components, at the bottom after the components, in original file order, each preceded by its props interface
-
-Inside component functions, group related hooks and logic in a predictable sequence.
+Order component files top-down: imports, module-level constants/types/contexts (keep each context reader next to its `createContext`), exported components (each preceded by its `*Props` interface), and private sub-components at the bottom. Keep private helpers close to the code they support.
 
 ## Tech stack
 
 Runtime & Package Manager: Node.js 26.x (see `.nvmrc`) and Bun (API docs is in `node_modules/bun-types/docs/**.mdx` if necessary)
-Framework: Next.js 16 (App Router). Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+Framework: Next.js 16 (App Router). If relevant, read the relevant guide in `node_modules/next/dist/docs/`. Heed deprecation notices.
 UI: [React 19](https://react.dev/llms.txt), Base-UI ([@base-ui/react](https://base-ui.com/llms.txt), @base-ui/utils), [motion (previously framer motion)](https://motion.dev/llms.txt)
 React Compiler: enabled via Next.js `reactCompiler: true`. It automatically memoizes components and values, such as render-time derived values. Do not add manual `useMemo` or `useCallback`;
 Styling: Tailwind CSS v4
 Rich Text: [Lexical](https://lexical.dev)
 Markdown: [@pierre/words](https://diffs.com/docs#words) ([llms.txt](https://diffs.com/llms.txt), [llms-full.txt](https://diffs.com/llms-full.txt), [agent skill](https://github.com/pierrecomputer/pierre/tree/main/skills/words), local docs in `node_modules/@pierre/words/README.md`)
 Internationalization: [gt-next](https://generaltranslation.com/llms.txt)
-Validation: [Zod v4.5](https://zod.dev/llms.txt) schemas
+Validation: [Zod](https://zod.dev/llms.txt)
 Database: PostgreSQL via [Prisma ORM v7](https://www.prisma.io/docs/llms.txt)
 AI: [Vercel AI SDK](https://ai-sdk.dev/llms.txt) + [Workflow SDK](https://workflow-sdk.dev/llms.txt) for durable AI orchestration
 Auth: [better-auth](https://better-auth.com/llms.txt) with @better-auth/stripe
-Email: [Resend](https://resend.com/llms.txt)
 Security: [Arcjet](https://arcjet.com/llms.txt) for rate limiting and PII redaction
-Tooling: TypeScript v7 (strict typing), Biome via Ultracite (via `bun lint` or `bun lint:fix` for writing)
+Tooling: TypeScript v7 (strict typing), Biome via [Ultracite](https://www.ultracite.ai/llms.txt) ([llms-full.txt](https://www.ultracite.ai/llms-full.txt), [agent skill](https://www.ultracite.ai/.well-known/agent-skills/ultracite.tar.gz), [agent rules](https://www.ultracite.ai/docs/ai/rules), local skill in `node_modules/ultracite/skills/ultracite/SKILL.md`) (via `bun lint` or `bun lint:fix` for writing)
 
 ## Mutations and data integrity
 
-Model mutations around what the user expects to save together. Send only the intended changes. Commit related writes atomically when partial success would violate that expectation or a domain rule. For example, [`createCollectionFromItems`](lib/collections/service.ts) creates a collection and its memberships in one transaction. Split operations when each can succeed or fail independently.
+Model mutations around what the user expects to save together. Send only the intended changes. Commit related writes atomically when partial success would violate that expectation or a domain rule. Split operations when each can succeed or fail independently.
 
-Make retries safe. Prefer idempotent writes and prevent duplicate side effects. Reject or reconcile conflicting edits to protect newer user data. For example, [`updateArtifactNote`](lib/artifacts/service.ts) checks `expectedUpdatedAt` before writing. When effects span systems, define how to recover from partial failure.
+Make retries safe. Prefer idempotent writes and prevent duplicate side effects. Reject or reconcile conflicting edits to protect newer user data. When effects span systems, define how to recover from partial failure.
 
-## Server Actions, Route Handlers and services
+## Server Actions, Route Handlers and domain modules (I/O)
 
-Keep services framework-independent. They accept validated data, enforce domain rules and resource ownership, coordinate database transactions and external calls, and return typed results. Keep calculations and decisions pure where practical. Make I/O and transaction boundaries explicit.
+Organize domain logic in `lib/{domain}/` as independent modules named after the cohesive capability they own. Avoid both catch-all files and one-function-per-file splits. Domain modules accept validated data, enforce domain rules and resource ownership, coordinate database transactions and external calls, and return typed results. Keep calculations and decisions pure where practical, and make I/O and transaction boundaries explicit.
 
 Choose the entry point based on the operation.
 
 - Prefer Server Actions in `lib/{module}/actions.ts` for app mutations. Invoke them from forms or event handlers and keep their inferred input and result types.
-- In Server Components, read directly from the service or server-side data layer with the appropriate access checks.
+- In Server Components, read directly from domain modules or the server-side data layer with the appropriate access checks.
 - For independent client reads, prefer a Route Handler with a small [SWR](https://swr.vercel.app/llms.txt) fetcher, as in [`useOembed`](components/hooks/queries/use-oembed.ts). Next.js [dispatches Server Actions sequentially per client](https://nextjs.org/docs/app/guides/server-actions#sequential-dispatch-on-the-client). A slow read through an action can delay unrelated work in that queue.
 - Use Route Handlers for HTTP contracts such as browser extension requests, public endpoints (`/mcp/prompt`), integration sync routes and binary or streaming resources (`/api/preview`).
 
@@ -136,7 +118,7 @@ Keep both actions and handlers thin. Validate untrusted input, authenticate and 
 
 ## Logging and error handling pattern
 
-Instrument critical paths. Log errors with context. Emit metrics for failure rates. Trace requests across service boundaries.
+Instrument critical paths and log errors with structured context (never PII or credentials).
 
 Logging module lives at `lib/common/logs/console/logger.ts`:
 `createLogger(module)` returns a scoped logger with `.debug/.info/.warn/.error` and a `.time()` helper for spans.
@@ -144,7 +126,7 @@ Logging module lives at `lib/common/logs/console/logger.ts`:
 Tagged error module lives at `lib/common/error.ts`:
 `TaggedError.create("SomeDomainError", z.object({...}))` creates a typed error class with a stable `name`. Payload schemas must be plain data that parsing does not change (no defaults or transforms). Construction assigns `data` without parsing it; use `isInstance` to validate an error's payload of unknown origin.
 
-Use these in services and actions to propagate domain failures with structured metadata (e.g., `{ operation, message, ... }`).
+Use these in domain modules and actions to propagate domain failures with structured metadata (e.g., `{ operation, message, ... }`).
 
 ## Git safety
 
