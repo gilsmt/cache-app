@@ -650,9 +650,12 @@ function ThreadsListContent({ children }: ThreadsListContentProps) {
                         >
                             {THREADS_LIST_GROUP_LABELS[group.groupId]}
                         </ThreadsListGroupLabel>
-                        <div className="relative flex w-full min-w-0 flex-col gap-1 ps-1.25">
+                        <CollapsibleListVertical
+                            className="ps-1.25"
+                            maxVisible={10}
+                        >
                             {group.threads.map(children)}
-                        </div>
+                        </CollapsibleListVertical>
                     </ThreadsListGroup>
                 );
             })}
@@ -664,7 +667,10 @@ function ThreadsListContent({ children }: ThreadsListContentProps) {
                     >
                         <T>Archived</T>
                     </ThreadsListGroupLabel>
-                    <CollapsibleListVertical className="ps-1.25" maxVisible={5}>
+                    <CollapsibleListVertical
+                        className="ps-1.25"
+                        maxVisible={10}
+                    >
                         {archivedThreads.map(children)}
                     </CollapsibleListVertical>
                 </ThreadsListGroup>
@@ -743,7 +749,7 @@ function ThreadsListEmpty({
         <div
             {...props}
             className={cn(
-                "border-border/30 flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-7 text-center",
+                "border-border/30 text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-7 text-center italic",
                 className
             )}
         >
