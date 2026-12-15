@@ -73,7 +73,7 @@ export function AccountDeleteDialogTrigger(
             } catch (error) {
                 log.error("deleteAccountAction failed", error);
                 setErrorMessage(
-                    gt("We couldn't delete your account. Please try again.")
+                    gt("We couldn't delete your account. Try again.")
                 );
             } finally {
                 deleteSubmissionPendingRef.current = false;
@@ -122,8 +122,8 @@ export function AccountDeleteDialogTrigger(
                         />
                         <span>
                             <T context="Delete account confirmation checkbox label">
-                                I acknowledge that my account will be
-                                permanently deleted and want to proceed.
+                                I acknowledge that this permanently deletes my
+                                account and want to proceed.
                             </T>
                         </span>
                     </label>

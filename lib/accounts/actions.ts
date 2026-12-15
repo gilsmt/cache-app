@@ -10,14 +10,14 @@ import { createLogger } from "@/lib/common/logs/console/logger";
 const log = createLogger("accounts:actions");
 
 const DELETE_ACCOUNT_ERROR_MESSAGE =
-    "We couldn't delete your account. Please try again.";
+    "We couldn't delete your account. Try again.";
 
 const DELETE_ACCOUNT_ERROR_MESSAGES: Record<AccountErrorCode, string> = {
     deletion_disabled:
-        "Account deletion is not available right now. Please contact support.",
+        "Account deletion is not available right now. Contact support.",
     session_expired:
-        "For your security, please sign in again before deleting your account.",
-    unauthenticated: "Please sign in again to delete your account.",
+        "For your security, sign in again before deleting your account.",
+    unauthenticated: "Sign in again to delete your account.",
 };
 
 type DeleteAccountActionResult =

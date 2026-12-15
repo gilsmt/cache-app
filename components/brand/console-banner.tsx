@@ -33,7 +33,7 @@ function logConsoleBanner(version: string): void {
     console.log(`%c${ASCII_ART}  v${version}`, ART_STYLE);
     console.log(`%c${TAGLINE}`, MUTED_STYLE);
     console.log(
-        `%cGITHUB:    %c${GITHUB_URL}\n%cCHANGELOG: %c${CHANGELOG_URL}`,
+        `%cGitHub:    %c${GITHUB_URL}\n%cChangelog: %c${CHANGELOG_URL}`,
         LABEL_STYLE,
         LINK_STYLE,
         LABEL_STYLE,

@@ -10,7 +10,7 @@ function messageForGitHubApiError(error: IntegrationApiError): string {
         return "GitHub denied access to your starred repositories. Reconnect GitHub and try again.";
     }
     if (error.data.status === 429) {
-        return "GitHub rate-limited the stars import. Please try again shortly.";
+        return "GitHub rate-limited the stars import. Try again shortly.";
     }
     return error.message;
 }

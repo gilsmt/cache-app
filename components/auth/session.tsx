@@ -187,7 +187,7 @@ export function SessionStatus({ serverSession }: SessionStatusProps) {
                     size="xs"
                     variant="link"
                 >
-                    <T context="User Sign out of the app">Log out</T>
+                    <T context="User Sign out of the app">Sign out</T>
                 </Button>
             </div>
         </div>

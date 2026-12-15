@@ -10,7 +10,7 @@ export function OfflineBadge() {
     const gt = useGT();
 
     const label = gt(
-        "You are offline. Any changes you make may be lost until you regain connectivity. Please check your connection and try again."
+        "You appear to be offline. You may lose changes you make until you reconnect. Check your connection and try again."
     );
 
     return (

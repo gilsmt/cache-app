@@ -24,7 +24,7 @@ export function InlinePaywallBanner() {
     return (
         <CloudHostOnly>
             <Alert className="grid-cols-[calc(var(--spacing)*10)_1fr_auto]">
-                <Badge>PRO</Badge>
+                <Badge>Pro</Badge>
                 <AlertTitle className="inline-flex items-center text-sm">
                     <T>Upgrade for full access to Cache and all integrations</T>
                     &nbsp;—&nbsp;
@@ -60,8 +60,8 @@ export function BlockPaywallBanner({ length }: BlockPaywallBannerProps) {
                             </h1>
                             <T>
                                 <p className="text-muted-foreground max-w-xl text-sm text-balance sm:text-base">
-                                    Keep exploring the whole library, unlock
-                                    full browsing &amp; pro features from{" "}
+                                    Keep exploring the whole library with full
+                                    browsing and Pro features from{" "}
                                     <span className="text-foreground font-semibold">
                                         8€/month
                                     </span>{" "}
@@ -74,7 +74,7 @@ export function BlockPaywallBanner({ length }: BlockPaywallBannerProps) {
                                     className="mx-auto w-fit rounded-full"
                                     size="xl"
                                 >
-                                    <T>Get Pro Monthly</T>
+                                    <T>Get Pro monthly</T>
                                     <ArrowUpRight className="text-muted-foreground ml-auto inline-block size-4 shrink-0" />
                                 </SubscriptionUpgradeButton>
                                 <SubscriptionUpgradeButton
@@ -83,7 +83,7 @@ export function BlockPaywallBanner({ length }: BlockPaywallBannerProps) {
                                     size="sm"
                                     variant="link"
                                 >
-                                    <T>or save with yearly billing</T>
+                                    <T>Or save with yearly billing</T>
                                 </SubscriptionUpgradeButton>
                             </div>
                         </div>

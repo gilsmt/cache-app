@@ -537,7 +537,7 @@ function getThreadStreamFailureMessage(operationSummaries: string[]): string {
     if (operationSummaries.length > 0) {
         return "The assistant stopped after making confirmed changes to your Library. Check the Library before retrying.";
     }
-    return "Something went wrong. Please try again.";
+    return "Something went wrong. Try again.";
 }
 
 /**

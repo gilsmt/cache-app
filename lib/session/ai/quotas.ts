@@ -39,9 +39,9 @@ function denialReason(decision: ArcjetDecision) {
 function denialMessage(reason: ReturnType<typeof denialReason>): string {
     switch (reason) {
         case "quota_exceeded":
-            return "Your AI usage quota has been reached. Please try again later.";
+            return "Your AI usage quota has been reached. Try again later.";
         default:
-            return "The AI request was blocked.";
+            return "We blocked this AI request.";
     }
 }
 

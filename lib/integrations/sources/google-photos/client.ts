@@ -65,7 +65,7 @@ async function createPickerSessionRequest(): Promise<SessionCreateResponse> {
             cause: raw,
             message: getErrorMessage(
                 raw,
-                "Could not start Google Photos Picker. Please reconnect Google and try again."
+                "Could not start Google Photos Picker. Reconnect Google and try again."
             ),
             operation: "createPickerSessionRequest",
             status: response.status,
@@ -102,7 +102,7 @@ async function pollUntilMediaSelected(
                 cause: raw,
                 message: getErrorMessage(
                     raw,
-                    "Could not read picker status. Please try again."
+                    "Could not read picker status. Try again."
                 ),
                 operation: "pollUntilMediaSelected",
                 status: response.status,
@@ -164,7 +164,7 @@ export async function executeGooglePhotosPickerFlow(): Promise<{
     if (!createPayload.pickerUri) {
         throw createGooglePhotosApiError({
             cause: createPayload,
-            message: "Picker URL is missing. Please try again.",
+            message: "Picker URL is missing. Try again.",
             operation: "executeGooglePhotosPickerFlow",
             status: 502,
         });

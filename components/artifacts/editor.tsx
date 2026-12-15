@@ -947,7 +947,7 @@ function EditorExportControls() {
 
             if (result.status === "SUCCESS") {
                 setNotionStatus({
-                    message: gt("Sent to Notion."),
+                    message: gt("Sent to Notion"),
                     tone: "success",
                 });
                 openExternalUrl(result.pageUrl);

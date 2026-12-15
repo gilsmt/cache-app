@@ -97,7 +97,7 @@ export async function runAssistant(
             createdArtifactIds: [...state.createdArtifactIds],
             ...(failure.status === "ERROR" && {
                 markdown:
-                    "The assistant could not complete that request. Please try again.",
+                    "The assistant could not complete that request. Try again.",
             }),
         };
     } finally {

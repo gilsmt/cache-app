@@ -223,7 +223,7 @@ function useIntegrationActions({
                 showActionStatus({
                     message: getErrorMessage(
                         error,
-                        gt("Could not complete this integration action.")
+                        gt("We couldn't complete this action. Try again.")
                     ),
                     tone: "error",
                 });
@@ -776,7 +776,7 @@ function IntegrationsListDisclaimer() {
                         rel="noopener noreferrer"
                         target="_blank"
                     >
-                        <T>Cache Privacy</T>
+                        <T>Cache privacy</T>
                         <ArrowUpRight
                             aria-hidden
                             className="text-muted-foreground inline-block size-3 shrink-0"

@@ -51,7 +51,7 @@ function classifyGenerationError(
         const message = error.message.toLowerCase();
         if (message.includes("timeout") || message.includes("abort")) {
             return {
-                message: "Request timed out. Please try again.",
+                message: "Request timed out. Try again.",
                 status: 408,
             };
         }
@@ -77,7 +77,7 @@ function classifyProviderError(
     }
     if (statusCode === 429 || message.includes("quota")) {
         return {
-            message: "AI service quota exceeded. Please try again later.",
+            message: "AI service quota exceeded. Try again later.",
             status: 429,
         };
     }
@@ -87,7 +87,7 @@ function classifyProviderError(
         message.includes("deadline")
     ) {
         return {
-            message: "Request timed out. Please try again.",
+            message: "Request timed out. Try again.",
             status: 408,
         };
     }

@@ -420,7 +420,7 @@ export function AutomationComposerDialog({
                     log.error("Automation submit action failed", error);
                     updateFormState({
                         errorMessage: gt(
-                            "We couldn't save this automation. Please try again."
+                            "We couldn't save this automation. Try again."
                         ),
                     });
                 } finally {
@@ -434,7 +434,7 @@ export function AutomationComposerDialog({
         <Dialog onOpenChange={handleOpenChange} open={isOpen}>
             {shouldRenderTrigger ? (
                 <DialogTrigger render={trigger ?? <Button size="sm" />}>
-                    {children ?? "New Automation"}
+                    {children ?? "New automation"}
                 </DialogTrigger>
             ) : null}
             <DialogPopup>

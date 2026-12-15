@@ -149,7 +149,7 @@ export function ShortcutsDialog({ children }: React.PropsWithChildren) {
                 >
                     <DialogHeader className="p-5">
                         <DialogTitle className="text-base">
-                            <T>Keyboard Shortcuts</T>
+                            <T>Keyboard shortcuts</T>
                         </DialogTitle>
                     </DialogHeader>
                     <DialogPanel

@@ -579,7 +579,7 @@ function PopupPanel({
             setClipError(
                 error instanceof Error
                     ? error.message
-                    : "Save failed. Please try again."
+                    : "We couldn't save this. Try again."
             );
         } finally {
             setIsClipping(false);

@@ -163,7 +163,7 @@ export async function generateMcpSetupPrompt(
 
 Cache (https://www.cachd.app) unifies bookmarks from Chrome, Instagram, TikTok, YouTube, X/Twitter, GitHub, Pinterest, and more into a single searchable library with AI-powered collections, summaries, and automations.
 
-Please configure yourself as an MCP client with this server:
+Configure yourself as an MCP client with this server:
 
 Endpoint: ${endpoint}
 Authentication: Bearer ${token}

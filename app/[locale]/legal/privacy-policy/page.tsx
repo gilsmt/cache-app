@@ -475,7 +475,7 @@ export default function PrivacyPolicyPage() {
                 <p>
                     Cache is not directed to children under 13, and we do not
                     knowingly collect personal data from children under 13. If
-                    you believe a child has provided personal data to us, please
+                    you believe a child has provided personal data to us,
                     contact{" "}
                     <LinkText href={`mailto:${NOTICES_ADDRESS}`}>
                         {NOTICES_ADDRESS}

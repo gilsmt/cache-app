@@ -478,10 +478,10 @@ const PALETTE_GROUP_OPTIONS = [
     { label: "Host", value: "host" },
     { label: "Domain", value: "domain" },
     { label: "Collection", value: "collection" },
-    { label: "Year Added", value: "year-added" },
-    { label: "Year Created", value: "year-created" },
-    { label: "Month Added", value: "month-added" },
-    { label: "Month Created", value: "month-created" },
+    { label: "Year added", value: "year-added" },
+    { label: "Year created", value: "year-created" },
+    { label: "Month added", value: "month-added" },
+    { label: "Month created", value: "month-created" },
 ] satisfies readonly { label: string; value: GroupByMode }[];
 
 const PALETTE_COLUMN_OPTIONS = [
@@ -6007,10 +6007,10 @@ function DeleteItemDialog({
                                     64
                                 )}
                             </Var>{" "}
-                            will be moved to Recently deleted. You have 30 days
-                            to restore it before it's permanently deleted. This
-                            only removes it from your library, not from the
-                            original platform.
+                            will move to Recently deleted. Restore it within 30
+                            days, before permanent deletion. This only removes
+                            it from your library, not from the original
+                            platform.
                         </T>
                     </DialogDescription>
                     {deleteErrorMessage ? (
@@ -6058,14 +6058,15 @@ function RemoveDuplicatesDialog({
                     </DialogTitle>
                     <DialogDescription>
                         <T>
-                            Favorites and collection memberships are not merged.
+                            Removing a duplicate does not merge its favorites or
+                            collection memberships into the oldest copy.
                         </T>{" "}
                         {count === 1
                             ? gt(
-                                  "1 duplicate bookmark will be moved to Recently deleted. The oldest copy stays in your library. You have 30 days to restore the duplicate before it is permanently deleted."
+                                  "1 duplicate bookmark will move to Recently deleted. The oldest copy stays in your library. Restore the duplicate within 30 days, before permanent deletion."
                               )
                             : gt(
-                                  "{count, number} duplicate bookmarks will be moved to Recently deleted. The oldest copy of each link stays in your library. You have 30 days to restore them before they're permanently deleted.",
+                                  "{count, number} duplicate bookmarks will move to Recently deleted. The oldest copy of each link stays in your library. Restore them within 30 days, before permanent deletion.",
                                   { count }
                               )}
                     </DialogDescription>
@@ -7052,7 +7053,7 @@ function ContinueInThreadButton({
                 size="xs"
                 variant="secondary"
             >
-                <T>Continue in Chat</T>
+                <T>Continue in chat</T>
                 <ArrowUpRight className="size-3.5 shrink-0" />
             </Button>
         </span>

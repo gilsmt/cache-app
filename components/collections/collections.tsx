@@ -2964,7 +2964,7 @@ function CollectionsListFavoritesItem({
     const previewVideoUrl = getVideoPreviewUrl(item.url);
     const noteExcerpt = normalizeAndTruncateText(item.contentText);
     const label = getArtifactLabel(item) || gt("Saved item");
-    const removeFavoriteLabel = gt("Remove from favorites");
+    const removeFavoriteLabel = gt("Remove from Favorites");
 
     const [isPointerOver, setIsPointerOver] = React.useState(false);
 
@@ -5433,7 +5433,7 @@ function CollectionsCreateDialog() {
                                     Collections keep your best saves and content
                                     in one place. Use them for ongoing goals, or
                                     just to keep things tidy. Smart Collections
-                                    can auto-assign matching entries to it – no
+                                    can auto-assign matching entries to it — no
                                     extra work for you.{" "}
                                     {isEnabled === false ? (
                                         <Button
@@ -5470,11 +5470,11 @@ function CollectionsCreateDialog() {
                                     aria-hidden
                                     className="mr-0.5! size-4"
                                 />
-                                <T>Explore Templates</T>
+                                <T>Explore templates</T>
                             </ComboboxTrigger>
                             <ComboboxPopup
                                 align="start"
-                                aria-label={gt("Explore Templates")}
+                                aria-label={gt("Explore templates")}
                                 className="max-w-80"
                             >
                                 <ComboboxInput

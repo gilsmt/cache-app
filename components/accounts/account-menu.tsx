@@ -624,7 +624,7 @@ function AccountActionsSubMenu(
                         <T>Changelog</T>
                     </AccountActionsLinkItem>
                     <AccountActionsLinkItem href={STATUS_URL}>
-                        <T>Status Page</T>
+                        <T>Status page</T>
                     </AccountActionsLinkItem>
                     <AccountActionsLinkItem href={GITHUB_URL}>
                         <T>GitHub repository</T>

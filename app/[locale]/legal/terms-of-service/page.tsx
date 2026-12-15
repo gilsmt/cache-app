@@ -61,7 +61,7 @@ export default function TermsOfServicePage() {
                     conditions.
                 </p>
                 <p>
-                    <strong>Your Privacy:</strong> Please see our{" "}
+                    <strong>Your Privacy:</strong> See our{" "}
                     <Link
                         className="text-foreground underline underline-offset-4"
                         href="/legal/privacy-policy"
@@ -415,7 +415,7 @@ export default function TermsOfServicePage() {
                 </h2>
                 <p>
                     If you have any questions about these Terms of Service,
-                    please contact us at:
+                    contact us at:
                 </p>
                 <p>Email: {NOTICES_ADDRESS}</p>
             </section>

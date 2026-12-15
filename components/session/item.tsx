@@ -1124,7 +1124,7 @@ function ItemCardColorSwatch({ name, value }: ItemCardColorSwatchProps) {
                 <>
                     <Check className="text-foreground size-3" />
                     <span className="bg-background text-success-foreground absolute -bottom-4 rounded-xl text-[11px] text-nowrap">
-                        Copied!
+                        Copied
                     </span>
                 </>
             ) : null}
@@ -1376,7 +1376,7 @@ function ItemCardOpenLinkAction({ surface }: ItemCardActionProps) {
             ) : (
                 <ExternalLinkIcon className="text-muted-foreground size-4.5" />
             )}
-            Open in New Tab
+            Open in new tab
             <ArrowUpRight className="text-muted-foreground ml-auto size-4" />
         </ItemCardActionItem>
     );
@@ -1595,7 +1595,7 @@ function ItemCardDownloadProvider({ children }: React.PropsWithChildren) {
                     className="text-destructive mt-1 px-1 text-xs leading-tight"
                     role="alert"
                 >
-                    <T>Couldn't download this media. Please try again.</T>
+                    <T>Couldn't download this media. Try again.</T>
                 </p>
             ) : null}
         </>

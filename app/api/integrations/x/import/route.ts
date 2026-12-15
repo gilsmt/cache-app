@@ -7,7 +7,7 @@ function messageForXApiError(error: IntegrationApiError): string {
         return "X asked us to reconnect your account before importing bookmarks.";
     }
     if (error.data.status === 429) {
-        return "X rate-limited the bookmark import. Please try again shortly.";
+        return "X rate-limited the bookmark import. Try again shortly.";
     }
     return error.message;
 }

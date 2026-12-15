@@ -10,7 +10,7 @@ function messageForRedditApiError(error: IntegrationApiError): string {
         return "Reddit denied access to your saved posts. Reconnect Reddit and allow access to your saved history, then try again.";
     }
     if (error.data.status === 429) {
-        return "Reddit rate-limited the saved posts import. Please try again shortly.";
+        return "Reddit rate-limited the saved posts import. Try again shortly.";
     }
     return error.message;
 }
