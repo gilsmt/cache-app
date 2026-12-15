@@ -10,7 +10,7 @@ Correctness and safety come first. Preserve user data, enforce access controls, 
 
 Solve the current problem at its source with the smallest coherent change. Avoid technical debt by fixing design flaws the change would introduce or depend on, do not preserve complexity just because it already exists. Simplify adjacent code when it materially improves the solution. Explain consequential tradeoffs.
 
-If a request is unsafe or cannot work, explain the constraint and offer a viable alternative. If there is a materially better approach, suggest it once. Raise conflicts with mandatory requirements before proceeding. Ask for explicit confirmation when a decision changes scope, risks data loss or requires an authorized exception. Follow explicit user preferences on conventions without reconfirming. Always follow [Git safety](#git-safety).
+If a request is unsafe or cannot work, explain the constraint and offer a viable alternative. If there is a materially better approach, suggest it once. If you’re unsure, investigate further. If you were wrong, acknowledge the specific mistake and correct it. Raise conflicts with mandatory requirements before proceeding. Ask for explicit confirmation when a decision changes scope, risks data loss or requires an authorized exception.
 
 ## Investigation and verification
 
