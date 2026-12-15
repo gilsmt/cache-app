@@ -74,6 +74,11 @@ import {
     getMatchingAutomationTemplate,
 } from "@/lib/session/automations/constants";
 import type { AutomationListItem } from "@/lib/session/automations/service";
+import type {
+    AutomationCadence,
+    AutomationRunStatus,
+    AutomationTemplateKey,
+} from "@/prisma/client/enums";
 
 const DEFAULT_WEEK_DAY = 1;
 const WEEK_DAY_LABELS = [
@@ -86,12 +91,8 @@ const WEEK_DAY_LABELS = [
     "Saturday",
 ] as const;
 
-type AutomationTemplateKey = NonNullable<AutomationListItem["templateKey"]>;
-
-type AutomationRunStatus = AutomationListItem["recentRuns"][number]["status"];
-
 interface AutomationSchedule {
-    cadence: NonNullable<AutomationListItem["cadence"]>;
+    cadence: AutomationCadence;
     timeOfDayMinutes: number;
     timezone: string;
 }
