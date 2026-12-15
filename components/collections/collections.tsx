@@ -657,7 +657,7 @@ export function useCollectionsContext(): CollectionsContext {
     const context = React.use(CollectionsContext);
     if (!context) {
         throw new Error(
-            "Collections context is required for collection controls."
+            "Collections compound components must be used within CollectionsProvider."
         );
     }
     return context;
@@ -670,7 +670,7 @@ function useCollectionsListStateContext(): CollectionsListStateContext {
     const context = React.use(CollectionsListStateContext);
     if (!context) {
         throw new Error(
-            "Collections list state must be read within a CollectionsListProvider."
+            "CollectionsListState compound components must be used within CollectionsListProvider."
         );
     }
     return context;
@@ -683,7 +683,7 @@ function useCollectionsListActionsContext(): CollectionsListActionsContext {
     const context = React.use(CollectionsListActionsContext);
     if (!context) {
         throw new Error(
-            "Collections list actions must be used within a CollectionsListProvider."
+            "CollectionsListActions compound components must be used within CollectionsListProvider."
         );
     }
     return context;
@@ -696,7 +696,7 @@ function useCollectionsListHoverContext(): CollectionsListHoverContext {
     const context = React.use(CollectionsListHoverContext);
     if (!context) {
         throw new Error(
-            "Collections list hover state must be read within a CollectionsListProvider."
+            "CollectionsListHover compound components must be used within CollectionsListProvider."
         );
     }
     return context;
@@ -735,7 +735,7 @@ function useCollectionsPendingActionsContext(): CollectionsPendingActionsContext
     const context = React.use(CollectionsPendingActionsContext);
     if (!context) {
         throw new Error(
-            "Pending collection actions must be read within a CollectionsProvider."
+            "CollectionsPendingActions compound components must be used within CollectionsProvider."
         );
     }
     return context;
@@ -2400,7 +2400,9 @@ export function Collections() {
                             >
                                 <CollectionsListItemPriorityCombobox />
                                 <CollectionsListItemTrigger>
-                                    <CollectionsListItemValue />
+                                    <CollectionsListItemValue>
+                                        {collection.name}
+                                    </CollectionsListItemValue>
                                 </CollectionsListItemTrigger>
                                 <CollectionsListItemControls>
                                     <CollectionsListItemMeta>
@@ -2443,7 +2445,9 @@ export function Collections() {
                             >
                                 <CollectionsListItemPriorityCombobox />
                                 <CollectionsListItemTrigger>
-                                    <CollectionsListItemValue />
+                                    <CollectionsListItemValue>
+                                        {collection.name}
+                                    </CollectionsListItemValue>
                                 </CollectionsListItemTrigger>
                                 <CollectionsListItemControls>
                                     <CollectionsListItemMeta>
@@ -4010,19 +4014,20 @@ function CollectionsListItemPreview({
     );
 }
 
-function CollectionsListItemValue() {
+interface CollectionsListItemValueProps {
+    children: string;
+}
+
+function CollectionsListItemValue({ children }: CollectionsListItemValueProps) {
     const { textMatchQuery } = useCollectionsListStore();
-    const { collection } = useCollectionsListItemContext();
 
     return (
         <div className="flex min-w-0 flex-1 items-center gap-3">
             <span
                 className="max-w-full shrink-0 truncate text-sm font-medium tracking-tight"
-                title={collection.name}
+                title={children}
             >
-                <HighlightMark query={textMatchQuery}>
-                    {collection.name}
-                </HighlightMark>
+                <HighlightMark query={textMatchQuery}>{children}</HighlightMark>
             </span>
             <CollectionsListItemHosts />
         </div>
