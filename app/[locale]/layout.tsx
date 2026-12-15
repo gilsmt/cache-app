@@ -13,7 +13,7 @@ import {
     DEFAULT_OG_IMAGE_ALT,
     toOpenGraphLocale,
 } from "@/app/metadata";
-import { ConsoleBanner } from "@/components/ui/console-banner";
+import { ConsoleBanner } from "@/components/brand/console-banner";
 import { ShortcutsProvider } from "@/components/ui/shortcuts";
 import { TailwindIndicator } from "@/components/ui/tailwind-indicator";
 import { ThemeRuntime } from "@/components/ui/theme";

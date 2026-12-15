@@ -2,17 +2,16 @@
 
 import { T, Var } from "gt-next";
 import Link from "gt-next/link";
-import { BrandLogo } from "@/components/ui/brand-logo";
+import { BrandLogo } from "@/components/brand/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { PageShell } from "@/components/ui/page-shell";
 import { APP_NAME } from "@/lib/common/constants";
-import LogoIconImage from "@/public/cache-app-icon.png";
 
 export function NotFoundContent() {
     return (
         <PageShell>
             <div className="mx-auto flex h-svh max-w-md flex-col items-center justify-center gap-5 text-center">
-                <BrandLogo className="scale-80" src={LogoIconImage} />
+                <BrandLogo className="scale-80" />
                 <h1 className="text-foreground text-lg font-medium">
                     <T>Page not found</T>
                 </h1>

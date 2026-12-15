@@ -4,12 +4,12 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { DEFAULT_OG_IMAGE, DEFAULT_OG_IMAGE_ALT } from "@/app/metadata";
+import { BrandLogo } from "@/components/brand/logo";
 import type { PublicShareGridItem } from "@/components/share/list";
 import {
     PublicShareGrid,
     PublicShareGridSkeleton,
 } from "@/components/share/list";
-import { BrandLogo } from "@/components/ui/brand-logo";
 import {
     getPublicCollectionShareById,
     getPublicCollectionShareMetadataById,
@@ -18,7 +18,6 @@ import { FALLBACK_URL, ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
 import { normalizeAndTruncateText } from "@/lib/common/string";
 import { normalizeURL } from "@/lib/common/url";
 import { buildPreviewUrl } from "@/lib/preview/url";
-import LogoIconImage from "@/public/cache-app-icon.png";
 
 export const instant = false;
 
@@ -162,11 +161,7 @@ async function CollectionShareBody(props: CollectionSharePageProps) {
 export default function CollectionSharePage(props: CollectionSharePageProps) {
     return (
         <div className="flex w-full flex-1 flex-col justify-stretch gap-6 p-2 sm:px-4 sm:py-4">
-            <BrandLogo
-                className="mx-auto my-3 scale-80"
-                href="/library"
-                src={LogoIconImage}
-            />
+            <BrandLogo className="mx-auto my-3 scale-80" href="/library" />
             <Suspense fallback={<PublicShareGridSkeleton />}>
                 <CollectionShareBody {...props} />
             </Suspense>

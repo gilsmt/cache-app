@@ -24,7 +24,8 @@ import {
     SessionStatus,
 } from "@/components/auth/session";
 import { SignInButton } from "@/components/auth/sign-in";
-import { BrandLogo } from "@/components/ui/brand-logo";
+import { BrandIcon } from "@/components/brand/icon";
+import { BrandLogo } from "@/components/brand/logo";
 import { ButtonLink } from "@/components/ui/button";
 import {
     Carousel,
@@ -72,8 +73,6 @@ import { INTEGRATION_DEFINITIONS } from "@/lib/integrations/registry";
 import { getIntegrationIcon } from "@/lib/integrations/resolver";
 import AiSectionLifestyleImage from "@/public/ai-section-lifestyle.webp";
 import AiSectionTravelImage from "@/public/ai-section-travel.webp";
-import LogoIconImage from "@/public/cache-app-icon.png";
-import IconSmallImage from "@/public/cache-icon-small.png";
 import CollectionsSectionImage from "@/public/collections-section-image.webp";
 import LibrarySectionImage from "@/public/library-section.webp";
 import OrganizeSectionImage from "@/public/organize-section.webp";
@@ -209,7 +208,7 @@ export default async function Home() {
             <article className="flex flex-1 flex-col gap-8 lg:flex-row lg:justify-between">
                 <Sidebar>
                     <SidebarContent>
-                        <BrandLogo href="/library" src={LogoIconImage} />
+                        <BrandLogo href="/library" />
                         <T context="'Cache' is the product's name">
                             <h1 className="text-[3rem] leading-[98%] font-medium tracking-[-0.2rem] md:text-[4rem]">
                                 <GradientWaveText
@@ -442,11 +441,9 @@ export default async function Home() {
                                             className="size-16 border-black/20 shadow-xl shadow-black/10"
                                             isCenter
                                         >
-                                            <Image
-                                                alt="Cache App"
+                                            <BrandIcon
                                                 className="size-9"
                                                 height={32}
-                                                src={IconSmallImage}
                                                 width={32}
                                             />
                                         </IntegrationCard>

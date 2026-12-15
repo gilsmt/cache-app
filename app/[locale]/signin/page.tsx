@@ -2,18 +2,16 @@ import { T } from "gt-next";
 import Link from "gt-next/link";
 import { getGT, getLocale } from "gt-next/server";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { buildPageMetadata } from "@/app/metadata";
 import { SignInButton } from "@/components/auth/sign-in";
+import { BrandIcon } from "@/components/brand/icon";
 import { PageShell } from "@/components/ui/page-shell";
 import { getServerSession } from "@/lib/auth/session";
 import {
-    APP_NAME,
     CHANGELOG_URL,
     GITHUB_URL,
     SUPPORT_ADDRESS,
 } from "@/lib/common/constants";
-import AppIconSmall from "@/public/cache-icon-small.png";
 
 export const instant = false;
 
@@ -42,13 +40,7 @@ export default async function SignInPage() {
         <PageShell>
             <div className="flex flex-1 items-center justify-center">
                 <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5">
-                    <Image
-                        alt={APP_NAME}
-                        className="h-auto w-10 select-none"
-                        draggable="false"
-                        fetchPriority="high"
-                        src={AppIconSmall}
-                    />
+                    <BrandIcon className="h-auto w-10" fetchPriority="high" />
                     <div className="flex w-full flex-col gap-2">
                         <h1 className="text-foreground text-2xl font-medium tracking-tight">
                             Cache App

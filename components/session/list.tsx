@@ -42,7 +42,6 @@ import {
     SquarePen,
     Tags,
 } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -65,6 +64,7 @@ import {
 } from "@/components/billing/paywall";
 import { useSubscriptionAccess } from "@/components/billing/subscription";
 import { SuccessfulUpgradeDialog } from "@/components/billing/success";
+import { BrandBadge } from "@/components/brand/badge";
 import {
     ItemCollectionsCombobox,
     reconcileCollectionTags,
@@ -308,7 +308,6 @@ import {
     ASSISTANT_VISIBLE_ITEM_LIMIT,
     ASSISTANT_VISIBLE_ITEM_URL_MAX_LENGTH,
 } from "@/lib/session/tool/composer";
-import AppIconSmall from "@/public/cache-icon-small.png";
 
 const VIEW_ATTACHMENT_PREVIEW_ITEM_LIMIT = 4;
 const VIEW_ATTACHMENT_TRIGGER_PREVIEW_LIMIT = 3;
@@ -6201,15 +6200,7 @@ function CreateFromResultsCollectionDialog({
                 <form className="contents" onSubmit={handleResultsFormSubmit}>
                     <DialogHeader>
                         <div className="flex items-center gap-1">
-                            <Badge size="lg" variant="outline">
-                                <Image
-                                    alt=""
-                                    height={12}
-                                    src={AppIconSmall}
-                                    width={12}
-                                />
-                                Cache
-                            </Badge>
+                            <BrandBadge />
                             <ChevronRight className="inline-block size-3.5 shrink-0" />
                             <DialogTitle className="text-sm font-medium">
                                 New collection with {resultItems.length} current

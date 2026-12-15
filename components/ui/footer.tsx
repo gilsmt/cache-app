@@ -1,5 +1,7 @@
 import { LocaleSelector, T } from "gt-next";
 import Link from "gt-next/link";
+import { BrandCopyright } from "@/components/brand/copyright";
+import { BrandMark } from "@/components/brand/mark";
 import { GDPRIcon } from "@/components/ui/icons";
 import {
     CHANGELOG_URL,
@@ -95,9 +97,7 @@ export function Footer() {
                                     <p>GitHub</p>
                                 </Link>
                             </div>
-                            <p className="opacity-50">
-                                <T>&copy; Cache App. All rights reserved.</T>
-                            </p>
+                            <BrandCopyright className="opacity-50" />
                             <GDPRIcon className="opacity-50" />
                         </div>
                     </div>
@@ -116,46 +116,7 @@ export function Footer() {
                             </T>
                         </span>
                         <div className="relative inset-x-0 h-25 w-full overflow-clip sm:h-25 md:h-50">
-                            <svg
-                                aria-hidden="true"
-                                className="mx-auto flex h-auto w-full justify-center overflow-clip mask-[linear-gradient(to_top,transparent_50%,rgba(0,0,0,0.5)_65%,black_140%)]"
-                                fill="none"
-                                height="200"
-                                viewBox="0 0 426 200"
-                                width="426"
-                            >
-                                <rect
-                                    className="fill-foreground origin-top transition-transform duration-300 hover:scale-95"
-                                    height="100"
-                                    rx="30"
-                                    width="100"
-                                    y="50"
-                                />
-                                <rect
-                                    className="fill-foreground origin-top transition-transform duration-300 hover:scale-95"
-                                    height="100"
-                                    rx="48"
-                                    width="100"
-                                    x="108.667"
-                                    y="50"
-                                />
-                                <rect
-                                    className="fill-foreground origin-top transition-transform duration-300 hover:scale-95"
-                                    height="100"
-                                    rx="28"
-                                    width="100"
-                                    x="217.333"
-                                    y="50"
-                                />
-                                <rect
-                                    className="fill-foreground origin-top transition-transform duration-300 hover:scale-95"
-                                    height="100"
-                                    rx="38"
-                                    width="100"
-                                    x="326"
-                                    y="50"
-                                />
-                            </svg>
+                            <BrandMark className="mx-auto flex justify-center overflow-clip mask-[linear-gradient(to_top,transparent_50%,rgba(0,0,0,0.5)_65%,black_140%)]" />
                         </div>
                     </div>
                 </div>

@@ -20,6 +20,7 @@ import { APP_NAME, IMAGE_MIME_TYPES } from "@/lib/common/constants";
 import { saveFile } from "@/lib/common/file";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { fetchWithTimeout } from "@/lib/common/timeout";
+import LogoIconImage from "@/public/cache-app-icon.png";
 
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -27,7 +28,7 @@ const QUERY_OR_HASH_PATTERN = /[?#]/u;
 
 type ImageFileExtension = keyof typeof IMAGE_MIME_TYPES;
 
-const log = createLogger("ui:brand-logo");
+const log = createLogger("brand:logo");
 
 function isImageFileExtension(value: string): value is ImageFileExtension {
     return value in IMAGE_MIME_TYPES;
@@ -61,12 +62,17 @@ async function fetchLogo(url: string, signal: AbortSignal): Promise<Blob> {
     return response.blob();
 }
 
-interface BrandLogoProps extends Omit<LinkProps, "href"> {
+export interface BrandLogoProps extends Omit<LinkProps, "href"> {
     href?: string;
-    src: StaticImageData;
+    src?: StaticImageData;
 }
 
-export function BrandLogo({ href, src, className, ...props }: BrandLogoProps) {
+export function BrandLogo({
+    href,
+    src = LogoIconImage,
+    className,
+    ...props
+}: BrandLogoProps) {
     const abortControllerRef = React.useRef<AbortController | null>(null);
 
     React.useEffect(() => () => abortControllerRef.current?.abort(), []);
