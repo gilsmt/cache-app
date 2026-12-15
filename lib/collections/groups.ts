@@ -39,10 +39,12 @@ export function resolveRelativeDateGroupId(
     timestamp: Date,
     now: Dayjs
 ): RelativeDateGroupId {
-    if (now.isSame(timestamp, "day")) {
+    const ageMs = now.valueOf() - timestamp.valueOf();
+    // Future timestamps (clock skew) are the most recent bucket, not the
+    // negative-age fallthrough into "last-3-days".
+    if (ageMs < 0 || now.isSame(timestamp, "day")) {
         return "today";
     }
-    const ageMs = now.valueOf() - timestamp.valueOf();
     if (ageMs < LAST_3_DAYS_MAX_AGE_MS) {
         return "last-3-days";
     }
