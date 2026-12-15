@@ -139,7 +139,7 @@ function useIntegrationsListContext(): IntegrationsListContext {
     const context = React.use(IntegrationsListContext);
     if (!context) {
         throw new Error(
-            "Integrations list parts must be used within IntegrationsListContent."
+            "IntegrationsList compound components must be used within IntegrationsListContent."
         );
     }
     return context;
@@ -152,7 +152,7 @@ function useIntegrationsListItemContext(): IntegrationsListItemContext {
     const context = React.use(IntegrationsListItemContext);
     if (!context) {
         throw new Error(
-            "Integration item parts must be used within IntegrationsListItem."
+            "IntegrationsListItem compound components must be used within IntegrationsListItem."
         );
     }
     return context;
@@ -160,9 +160,9 @@ function useIntegrationsListItemContext(): IntegrationsListItemContext {
 
 function useIntegrationActions({
     integration,
-    m,
-    isExtensionInstalled,
     isConnected,
+    isExtensionInstalled,
+    m,
 }: UseIntegrationActionsArgs): UseIntegrationActionsResult {
     const gt = useGT();
     const router = useRouter();
@@ -178,12 +178,14 @@ function useIntegrationActions({
 
     const statusDismissTimeout = useTimeout();
 
-    function showActionStatus(status: IntegrationActionStatus) {
-        statusDismissTimeout.start(ACTION_STATUS_DISMISS_MS, () =>
-            setActionStatus(null)
-        );
-        setActionStatus(status);
-    }
+    const showActionStatus = useStableCallback(
+        (status: IntegrationActionStatus) => {
+            statusDismissTimeout.start(ACTION_STATUS_DISMISS_MS, () =>
+                setActionStatus(null)
+            );
+            setActionStatus(status);
+        }
+    );
 
     const handleIntegrationAction = useStableCallback(
         async (action: IntegrationAction) => {
@@ -193,7 +195,7 @@ function useIntegrationActions({
             pendingActionRoles.add(action.role);
 
             setActionStatus(null);
-            setLoadingRoles((prev) => new Set(prev).add(action.role));
+            setLoadingRoles((current) => new Set(current).add(action.role));
 
             try {
                 const result = await executeIntegrationAction(
@@ -227,8 +229,8 @@ function useIntegrationActions({
                 });
             } finally {
                 pendingActionRoles.delete(action.role);
-                setLoadingRoles((prev) => {
-                    const nextRoles = new Set(prev);
+                setLoadingRoles((current) => {
+                    const nextRoles = new Set(current);
                     nextRoles.delete(action.role);
                     return nextRoles;
                 });
@@ -246,9 +248,9 @@ function useIntegrationActions({
             isLoading: loadingRoles.has(action.role),
             label: resolveActionLabel({
                 action,
-                m,
                 isConnected,
                 isExtensionInstalled,
+                m,
             }),
             onClick: () => handleIntegrationAction(action),
             onControlClick: (event) => {
@@ -271,9 +273,9 @@ interface ResolveActionLabelArgs {
 
 function resolveActionLabel({
     action,
-    m,
     isConnected,
     isExtensionInstalled,
+    m,
 }: ResolveActionLabelArgs) {
     const { role } = action;
 
@@ -309,13 +311,15 @@ function resolvePrimaryAction(
     );
 }
 
+interface ExecuteIntegrationActionArgs {
+    action: IntegrationAction;
+    integration: Integration;
+    isExtensionInstalled: boolean;
+    m: TranslateMessage;
+}
+
 async function executeIntegrationAction(
-    args: {
-        action: IntegrationAction;
-        integration: Integration;
-        isExtensionInstalled: boolean;
-        m: TranslateMessage;
-    },
+    args: ExecuteIntegrationActionArgs,
     gt: ReturnType<typeof useGT>
 ): Promise<IntegrationActionResult> {
     const { action, integration, isExtensionInstalled, m } = args;
@@ -363,7 +367,10 @@ interface IntegrationsProps {
 
 export function Integrations({ connectedIntegrations }: IntegrationsProps) {
     return (
-        <IntegrationsList data-sidebar-collapsible="">
+        <IntegrationsList
+            className="group/collapsible"
+            data-sidebar-collapsible=""
+        >
             <IntegrationsListTrigger>
                 <T>Integrations</T>
             </IntegrationsListTrigger>
@@ -392,19 +399,16 @@ export function Integrations({ connectedIntegrations }: IntegrationsProps) {
     );
 }
 
-function IntegrationsList({
-    className,
-    ...props
-}: React.ComponentProps<typeof Collapsible>) {
+function IntegrationsList(props: React.ComponentProps<typeof Collapsible>) {
     const gt = useGT();
     const { isIntegrationsListOpen, setIsIntegrationsListOpen } =
         useIntegrationsListStore();
 
-    const toggleIntegrationsList = useStableCallback(() => {
-        setIsIntegrationsListOpen((prev) => !prev);
+    const handleIntegrationsListShortcutPress = useStableCallback(() => {
+        setIsIntegrationsListOpen((current) => !current);
     });
 
-    useHotkeys("mod+shift+i", toggleIntegrationsList, {
+    useHotkeys("mod+shift+i", handleIntegrationsListShortcutPress, {
         description: gt("Toggle integrations panel"),
         preventDefault: true,
     });
@@ -412,7 +416,6 @@ function IntegrationsList({
     return (
         <Collapsible
             {...props}
-            className={cn("group/collapsible", className)}
             onOpenChange={setIsIntegrationsListOpen}
             open={isIntegrationsListOpen}
         />
@@ -520,7 +523,7 @@ function IntegrationsListContent({
                 {...props}
                 collapsedPreview={<IntegrationsListOverflowPreview />}
                 maxVisible={INTEGRATIONS_LIST_MAX_VISIBLE}
-                triggerProps={{ className: "ml-1.25" }}
+                triggerProps={{ className: "ms-1.25" }}
             >
                 {INTEGRATION_DEFINITIONS.map(children)}
             </CollapsibleListVertical>
@@ -720,8 +723,8 @@ interface IntegrationsListItemStatusProps extends React.ComponentProps<"p"> {
 }
 
 function IntegrationsListItemStatus({
-    tone = "success",
     className,
+    tone = "success",
     ...props
 }: IntegrationsListItemStatusProps) {
     const isError = tone === "error";
@@ -789,6 +792,7 @@ function IntegrationsListDisclaimer() {
                         <ArrowUpRight
                             aria-hidden
                             className="text-muted-foreground inline-block size-3 shrink-0"
+                            focusable="false"
                         />
                     </Link>
                 </p>
