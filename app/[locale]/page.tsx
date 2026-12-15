@@ -218,7 +218,7 @@ export default async function Home() {
                                     Bookmark Intelligence
                                 </GradientWaveText>
                             </h1>
-                            <p className="text-foreground text-base leading-[1.22] font-medium tracking-[-3%] opacity-50 lg:max-w-[320px]">
+                            <p className="text-foreground text-base leading-[1.22] font-medium tracking-[-3%] opacity-50 lg:max-w-80">
                                 Cache is the AI bookmark manager for busy
                                 people. A smarter way to collect, organize, and
                                 rediscover everything you've saved across
@@ -315,7 +315,7 @@ export default async function Home() {
                         </span>
                     </div>
                     <section className="grid w-full grid-cols-1 gap-2 md:grid-cols-2 md:gap-10">
-                        <div className="flex max-w-[340px] flex-col gap-3 py-5 md:gap-4">
+                        <div className="flex max-w-85 flex-col gap-3 py-5 md:gap-4">
                             <T context="Library">
                                 <h2 className="text-foreground text-[28px] leading-[1.1] font-medium tracking-[-1.28px] lg:text-[32px]">
                                     Curate a library of all the content you love
@@ -359,7 +359,7 @@ export default async function Home() {
                         </div>
                     </section>
                     <section className="grid w-full grid-cols-1 gap-2 md:grid-cols-2 md:gap-10">
-                        <div className="flex max-w-[340px] flex-col gap-3 py-5 md:gap-4">
+                        <div className="flex max-w-85 flex-col gap-3 py-5 md:gap-4">
                             <T context="Integrations">
                                 <h2 className="text-foreground text-[28px] leading-[1.1] font-medium tracking-[-1.28px] lg:text-[32px]">
                                     Bring in everything you've already saved
@@ -463,7 +463,7 @@ export default async function Home() {
                         </div>
                     </section>
                     <section className="grid w-full grid-cols-1 gap-2 md:grid-cols-2 md:gap-10">
-                        <div className="flex max-w-[340px] flex-col gap-3 py-5 md:gap-4">
+                        <div className="flex max-w-85 flex-col gap-3 py-5 md:gap-4">
                             <T context="Habits">
                                 <h2 className="text-foreground text-[28px] leading-[1.1] font-medium tracking-[-1.28px] lg:text-[32px]">
                                     Stop leaving it for later
@@ -509,7 +509,7 @@ export default async function Home() {
                         </div>
                     </section>
                     <section className="grid w-full grid-cols-1 gap-2 md:grid-cols-2 md:gap-10">
-                        <div className="flex max-w-[340px] flex-col gap-3 py-5 md:gap-4">
+                        <div className="flex max-w-85 flex-col gap-3 py-5 md:gap-4">
                             <T context="Feed">
                                 <h2 className="text-foreground text-[28px] leading-[1.1] font-medium tracking-[-1.28px] lg:text-[32px]">
                                     Search and explore from a single, fast feed
@@ -553,7 +553,7 @@ export default async function Home() {
                         </div>
                     </section>
                     <section className="grid w-full grid-cols-1 gap-2 md:grid-cols-2 md:gap-10">
-                        <div className="flex max-w-[340px] flex-col gap-3 py-5 md:gap-4">
+                        <div className="flex max-w-85 flex-col gap-3 py-5 md:gap-4">
                             <T>
                                 <h2 className="text-foreground text-[28px] leading-[1.1] font-medium tracking-[-1.28px] lg:text-[32px]">
                                     Spot the stale, keep the useful
@@ -717,10 +717,10 @@ export default async function Home() {
                                 </p>
                             </T>
                         </div>
-                        <div className="relative mx-auto h-[300px] w-full max-w-[640px] sm:h-[360px] sm:max-w-[700px] md:h-[420px]">
+                        <div className="relative mx-auto h-75 w-full max-w-160 sm:h-90 sm:max-w-175 md:h-105">
                             <div
                                 aria-hidden
-                                className="absolute bottom-0 left-0 z-10 w-[44%] max-w-[160px] translate-x-3 overflow-hidden rounded-xl shadow-lg/15 sm:w-[200px] sm:max-w-none sm:translate-x-4 sm:rounded-xl md:w-[230px] md:translate-x-6"
+                                className="absolute bottom-0 left-0 z-10 w-[44%] max-w-40 translate-x-3 overflow-hidden rounded-xl shadow-lg/15 sm:w-50 sm:max-w-none sm:translate-x-4 sm:rounded-xl md:w-57.5 md:translate-x-6"
                             >
                                 <div className="relative aspect-3/4 w-full">
                                     <Image
@@ -745,7 +745,7 @@ export default async function Home() {
                             </div>
                             <div
                                 aria-hidden
-                                className="absolute top-0 right-0 z-10 w-[44%] max-w-[160px] -translate-x-3 overflow-hidden rounded-xl shadow-lg/15 sm:w-[200px] sm:max-w-none sm:-translate-x-4 sm:rounded-xl md:w-[230px] md:-translate-x-6"
+                                className="absolute top-0 right-0 z-10 w-[44%] max-w-40 -translate-x-3 overflow-hidden rounded-xl shadow-lg/15 sm:w-50 sm:max-w-none sm:-translate-x-4 sm:rounded-xl md:w-57.5 md:-translate-x-6"
                             >
                                 <div className="relative aspect-3/4 w-full">
                                     <Image
@@ -770,8 +770,8 @@ export default async function Home() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="absolute top-3 left-1/2 z-20 w-[min(78%,250px)] -translate-x-1/2 sm:top-3 sm:w-[min(86%,320px)] md:top-4 md:w-[340px]">
-                                <div className="border-background bg-card flex h-[270px] flex-col justify-between rounded-2xl border-4 p-3 shadow-[0_8px_40px_-12px_rgb(0_0_0/0.35)] sm:h-[330px] sm:border-8 sm:p-5 md:h-[380px] md:p-7">
+                            <div className="absolute top-3 left-1/2 z-20 w-[min(78%,250px)] -translate-x-1/2 sm:top-3 sm:w-[min(86%,320px)] md:top-4 md:w-85">
+                                <div className="border-background bg-card flex h-67.5 flex-col justify-between rounded-2xl border-4 p-3 shadow-[0_8px_40px_-12px_rgb(0_0_0/0.35)] sm:h-82.5 sm:border-8 sm:p-5 md:h-95 md:p-7">
                                     <T context="AI agents demo on homepage">
                                         <div className="bg-muted ml-auto w-fit max-w-[92%] rounded-xl px-3 py-2.5 sm:rounded-2xl sm:px-5 sm:py-3.5">
                                             <p className="text-foreground text-left text-[12px] leading-[1.35] font-medium tracking-[-0.2px] sm:text-[13px] md:text-[15px]">
@@ -820,7 +820,7 @@ export default async function Home() {
                             <CarouselPanel
                                 aria-labelledby="target-audience-carousel-heading"
                                 className="pb-10! [&>*:not(:last-child)]:me-4"
-                                slideClassName="!w-[300px] md:!w-[340px]"
+                                slideClassName="!w-75 md:!w-85"
                             >
                                 <div className="border-border bg-background flex h-96 flex-col justify-between rounded-xl border p-6">
                                     <h3 className="text-foreground text-lg font-medium tracking-[-0.5px]">
@@ -1040,17 +1040,17 @@ function IntegrationCard({
                     className={cn(
                         "to-muted-foreground/25 absolute z-10 h-px bg-linear-to-r",
                         position === "left-top" &&
-                            "top-1/2 left-full w-[130px] origin-left rotate-25",
+                            "top-1/2 left-full w-32.5 origin-left rotate-25",
                         position === "left-middle" &&
-                            "top-1/2 left-full w-[120px] origin-left",
+                            "top-1/2 left-full w-30 origin-left",
                         position === "left-bottom" &&
-                            "top-1/2 left-full w-[130px] origin-left rotate-[-25deg]",
+                            "top-1/2 left-full w-32.5 origin-left -rotate-25",
                         position === "right-top" &&
-                            "top-1/2 right-full w-[130px] origin-right rotate-[-25deg] bg-linear-to-l",
+                            "top-1/2 right-full w-32.5 origin-right -rotate-25 bg-linear-to-l",
                         position === "right-middle" &&
-                            "top-1/2 right-full w-[120px] origin-right bg-linear-to-l",
+                            "top-1/2 right-full w-30 origin-right bg-linear-to-l",
                         position === "right-bottom" &&
-                            "top-1/2 right-full w-[130px] origin-right rotate-25 bg-linear-to-l"
+                            "top-1/2 right-full w-32.5 origin-right rotate-25 bg-linear-to-l"
                     )}
                 />
             )}

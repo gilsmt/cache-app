@@ -61,8 +61,8 @@ const AUTO_PLAY_MS = 10_000;
  * window size, so they become ~147px here, and the column count follows the
  * space left by the sidebar.
  */
-const SCENE_HEIGHT = "h-[420px] sm:h-[520px] lg:h-[600px]";
-const SIDEBAR_WIDTH = "w-[186px] lg:w-[288px]";
+const SCENE_HEIGHT = "h-105 sm:h-130 lg:h-150";
+const SIDEBAR_WIDTH = "w-46.5 lg:w-72";
 const GRID_GAP = "gap-3";
 const CARD_COLUMN_WIDTH = "w-[calc(50%-0.375rem)] lg:w-[calc(25%-0.5625rem)]";
 
@@ -1078,7 +1078,7 @@ function SceneNavRow({ count, icon: Icon, isActive, label }: SceneNavRowProps) {
     return (
         <div
             className={cn(
-                "flex h-[23px] items-center gap-1 rounded-md px-1.5 text-[9.5px]",
+                "flex h-5.75 items-center gap-1 rounded-md px-1.5 text-[9.5px]",
                 isActive
                     ? "bg-muted text-foreground font-medium"
                     : "text-foreground/70 font-medium"
@@ -1125,7 +1125,7 @@ function SceneCollectionRow({ collection }: SceneCollectionRowProps) {
     const Icon = COLLECTION_ICONS[collection.icon];
 
     return (
-        <div className="flex h-[23px] items-center gap-1.5 rounded-md px-1.5">
+        <div className="flex h-5.75 items-center gap-1.5 rounded-md px-1.5">
             <span
                 className="flex size-4 shrink-0 items-center justify-center rounded-[5px]"
                 style={{
@@ -1161,7 +1161,7 @@ function SceneMain({ scene }: SceneMainProps) {
                 className="squircle bg-background ring-foreground/10 dark:bg-muted space-y-3 rounded-xl px-3 pt-1 pb-2 shadow-xs/10 ring-1 ring-inset"
                 variants={ITEM_VARIANTS}
             >
-                <div className="flex h-[29px] items-center gap-2">
+                <div className="flex h-7.25 items-center gap-2">
                     <span className="text-foreground min-w-0 flex-1 truncate text-[10px]">
                         {m(scene.query)}
                     </span>
@@ -1350,7 +1350,7 @@ function ChartPreview({ tone }: PreviewProps) {
             <div className="bg-muted/70 flex h-1/2 items-end gap-1 rounded-md p-1.5">
                 {CHART_BARS.map((bar) => (
                     <span
-                        className="flex-1 rounded-t-[2px]"
+                        className="flex-1 rounded-t-xs"
                         key={bar.id}
                         style={{
                             backgroundColor: tone,

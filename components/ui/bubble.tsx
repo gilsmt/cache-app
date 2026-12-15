@@ -19,7 +19,7 @@ export function BubbleGroup({
 }
 
 const bubbleVariants = cva({
-    base: "group/bubble relative flex w-fit max-w-[80%] min-w-0 flex-col gap-1 group-data-[align=end]/message:self-end data-[align=end]:self-end data-[variant=ghost]:max-w-full",
+    base: "group/bubble relative flex w-fit max-w-4/5 min-w-0 flex-col gap-1 group-data-[align=end]/message:self-end data-[align=end]:self-end data-[variant=ghost]:max-w-full",
     defaultVariants: {
         variant: "default",
     },

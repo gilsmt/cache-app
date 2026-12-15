@@ -146,7 +146,7 @@ const EDITOR_THEME = {
         h2: "mb-3 mt-6 text-[1.5rem] font-semibold leading-tight tracking-tight",
         h3: "mb-2 mt-5 text-[1.2rem] font-semibold leading-tight tracking-tight",
     },
-    paragraph: "my-0 min-h-[1.75rem] leading-7",
+    paragraph: "my-0 min-h-7 leading-7",
     link: "text-primary underline underline-offset-2",
     list: {
         ul: "my-2 list-disc pl-6",
@@ -1409,7 +1409,7 @@ function EditorContent() {
             <ContentEditable
                 className={cn(
                     "prose prose-stone min-h-96 w-full max-w-full min-w-0 text-[15px] leading-7 wrap-anywhere whitespace-pre-wrap outline-none",
-                    "prose-p:my-0 prose-p:min-h-[1.75rem]",
+                    "prose-p:my-0 prose-p:min-h-7",
                     "prose-strong:font-semibold prose-em:italic prose-s:line-through"
                 )}
                 ref={contentEditableRef}

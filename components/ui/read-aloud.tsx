@@ -254,7 +254,7 @@ export function ReadAloudButton({
                             min={0}
                             value={progressPercent}
                         >
-                            <ProgressTrack className="bg-foreground/[0.08] inset-ring-border h-[3px] w-full overflow-hidden rounded-full inset-ring forced-colors:outline">
+                            <ProgressTrack className="bg-foreground/[0.08] inset-ring-border h-0.75 w-full overflow-hidden rounded-full inset-ring forced-colors:outline">
                                 <ProgressIndicator className="bg-info h-full rounded-full transition-[width] duration-200 ease-linear forced-color-adjust-none motion-reduce:transition-none" />
                             </ProgressTrack>
                         </ProgressPrimitive.Root>
