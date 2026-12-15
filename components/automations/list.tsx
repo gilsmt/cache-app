@@ -57,6 +57,7 @@ import {
 } from "@/components/ui/menu";
 import { getMonthDayLabel } from "@/lib/common/date";
 import { dayjs } from "@/lib/common/dayjs";
+import { createLogger } from "@/lib/common/logs/console/logger";
 import {
     DEFAULT_TIME_OF_DAY_MINUTES,
     formatTimeOfDayMinutes,
@@ -141,14 +142,16 @@ interface AutomationsListManagedItemContext {
     onRunNow: () => void;
 }
 
+const log = createLogger("automations:list");
+
 const AutomationsListManagedItemContext =
     React.createContext<AutomationsListManagedItemContext | null>(null);
 
-function useAutomationsListManagedItemContext() {
+function useAutomationsListManagedItemContext(): AutomationsListManagedItemContext {
     const context = React.use(AutomationsListManagedItemContext);
     if (!context) {
         throw new Error(
-            "Managed automation parts require an AutomationsListManagedItem."
+            "AutomationsListManagedItem compound components must be used within AutomationsListManagedItem."
         );
     }
     return context;
@@ -321,7 +324,7 @@ export function AutomationsList({
                                         </AutomationsListItemTitle>
                                         {automation.status === "paused" ? (
                                             <Badge variant="secondary">
-                                                Paused
+                                                <T>Paused</T>
                                             </Badge>
                                         ) : null}
                                     </div>
@@ -356,14 +359,16 @@ export function AutomationsList({
                                         collections={collections}
                                         trigger={
                                             <Button
-                                                aria-label={`Add ${template.title}`}
+                                                aria-label={gt("Add {title}", {
+                                                    title: template.title,
+                                                })}
                                                 className="rounded-full"
                                                 size="xs"
                                                 variant="outline"
                                             />
                                         }
                                     >
-                                        Add
+                                        <T>Add</T>
                                     </AutomationComposerDialog>
                                 </AutomationsListItemHeader>
                                 <AutomationsListItemValue>
@@ -573,6 +578,7 @@ function AutomationsListManagedItem({
     collections,
     ...props
 }: AutomationsListManagedItemProps) {
+    const gt = useGT();
     const {
         hasAccess,
         isLoading: isSubscriptionLoading,
@@ -595,21 +601,33 @@ function AutomationsListManagedItem({
         hasAccess
     );
 
-    function handleAction(
-        action: () => Promise<AutomationMutationResult>,
-        onSuccess?: () => void
-    ) {
-        setError(null);
-        startTransition(async () => {
-            const result = await action();
-            if (result.status !== "SUCCESS") {
-                setError(result.message);
-                return;
-            }
-            onSuccess?.();
-            router.refresh();
-        });
-    }
+    const handleAction = useStableCallback(
+        (
+            action: () => Promise<AutomationMutationResult>,
+            onSuccess?: () => void
+        ) => {
+            setError(null);
+            startTransition(async () => {
+                try {
+                    const result = await action();
+                    if (result.status !== "SUCCESS") {
+                        setError(result.message);
+                        return;
+                    }
+                    onSuccess?.();
+                    router.refresh();
+                } catch (exception) {
+                    log.error("Failed to update automation", {
+                        automationId: automation.id,
+                        error: exception,
+                    });
+                    setError(
+                        gt("We couldn't update this automation right now.")
+                    );
+                }
+            });
+        }
+    );
 
     const handleRunNow = useStableCallback(() => {
         if (!isActive || isSubscriptionLoading || requestingRun.current) {
@@ -631,10 +649,14 @@ function AutomationsListManagedItem({
                     setError(result.message);
                 }
                 router.refresh();
-            } catch {
+            } catch (exception) {
                 // Retry the same invocation if the response was lost after acceptance.
+                log.error("Failed to run automation now", {
+                    automationId: automation.id,
+                    error: exception,
+                });
                 setError(
-                    "Couldn't confirm the run. Try Run now again to check."
+                    gt("Couldn't confirm the run. Try Run now again to check.")
                 );
             } finally {
                 requestingRun.current = false;
@@ -781,6 +803,7 @@ function AutomationsListItemRunDetails() {
 }
 
 function AutomationsListItemMenu() {
+    const gt = useGT();
     const {
         automation,
         canResume,
@@ -794,13 +817,16 @@ function AutomationsListItemMenu() {
     } = useAutomationsListManagedItemContext();
 
     const isActive = automation.status === "active";
+    const actionsLabel = gt("Actions for {title}", {
+        title: automation.title,
+    });
 
     return (
         <Menu>
             <MenuTrigger
                 render={
                     <Button
-                        aria-label={`Actions for ${automation.title}`}
+                        aria-label={actionsLabel}
                         className="text-muted-foreground rounded-full"
                         disabled={isPending}
                         size="icon-xs"
@@ -828,7 +854,7 @@ function AutomationsListItemMenu() {
                         className="text-muted-foreground size-4"
                         focusable="false"
                     />
-                    Edit
+                    <T>Edit</T>
                 </MenuItem>
                 {isActive ? (
                     <MenuItem disabled={isPending} onClick={onPause}>
@@ -837,7 +863,7 @@ function AutomationsListItemMenu() {
                             className="text-muted-foreground size-4"
                             focusable="false"
                         />
-                        Pause
+                        <T>Pause</T>
                     </MenuItem>
                 ) : (
                     <MenuItem
@@ -851,7 +877,7 @@ function AutomationsListItemMenu() {
                             className="text-muted-foreground size-4"
                             focusable="false"
                         />
-                        {canResume ? "Resume" : "Enable"}
+                        {canResume ? <T>Resume</T> : <T>Enable</T>}
                     </MenuItem>
                 )}
                 <MenuSeparator />
@@ -865,7 +891,7 @@ function AutomationsListItemMenu() {
                         className="text-muted-foreground size-4"
                         focusable="false"
                     />
-                    Delete
+                    <T>Delete</T>
                 </MenuItem>
             </MenuPopup>
         </Menu>
@@ -900,18 +926,19 @@ function AutomationsListItemDeleteDialog({
                             keep their results and follow-up messages.
                         </T>
                     </DialogDescription>
-                    <ErrorMessage>{error}</ErrorMessage>
                 </DialogHeader>
+                <ErrorMessage className="px-6 pt-2">{error}</ErrorMessage>
                 <DialogFooter>
                     <DialogClose
                         disabled={isPending}
-                        render={<Button variant="ghost" />}
+                        render={<Button size="sm" variant="ghost" />}
                     >
                         <T>Cancel</T>
                     </DialogClose>
                     <Button
                         isLoading={isPending}
                         onClick={onConfirm}
+                        size="sm"
                         variant="destructive"
                     >
                         <T>Delete</T>
