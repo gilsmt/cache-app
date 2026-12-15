@@ -2,7 +2,6 @@
 
 import type { BaseUIEvent } from "@base-ui/react";
 import { Combobox as BaseUICombobox } from "@base-ui/react/combobox";
-import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useRefWithInit } from "@base-ui/utils/useRefWithInit";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
@@ -54,9 +53,11 @@ import { createStore } from "stan-js";
 import { storage } from "stan-js/storage";
 import { TextMorph } from "torph/react";
 import { useSubscriptionAccess } from "@/components/billing/subscription";
+import { BrandBadge } from "@/components/brand/badge";
 import { useCollectionsSuggestions } from "@/components/hooks/queries/use-collections-suggestions";
 import { useSmartCollectionsPreference } from "@/components/hooks/queries/use-smart-collections-preference";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
+import { usePreviousValue } from "@/components/hooks/use-previous-value";
 import {
     useItemsActionsContext,
     useItemsContext,
@@ -224,7 +225,6 @@ import { preloadImageAspect } from "@/lib/preview/dimensions";
 import { getImagePreviewUrl, getVideoPreviewUrl } from "@/lib/preview/url";
 import { getCollectionDescription } from "@/lib/session/summaries/actions";
 import type { CollectionPriority } from "@/prisma/client/enums";
-import AppIconSmall from "@/public/cache-icon-small.png";
 import EmptyCollectionStateDarkImage from "@/public/empty-collection-state-dark.webp";
 import EmptyCollectionStateLightImage from "@/public/empty-collection-state-light.webp";
 import SmartCollectionsBackgroundImg from "@/public/smart-collections-background-wide.webp";
@@ -1404,13 +1404,11 @@ function useCollectionPreviewPlayback({
     });
     const readySlidesRef = useValueAsRef(readySlides);
 
-    // Reset playback so the next hover starts from the first slide. Runs
-    // before paint so reopening never flashes a stale slide
-    useIsoLayoutEffect(() => {
-        if (!shouldLoad) {
-            setActiveSrc(null);
-        }
-    }, [shouldLoad]);
+    const prevShouldLoad = usePreviousValue(shouldLoad);
+
+    if (shouldLoad !== prevShouldLoad && !shouldLoad) {
+        setActiveSrc(null);
+    }
 
     React.useEffect(() => {
         if (thumbnailsKey.length === 0) {
@@ -2701,7 +2699,7 @@ function CollectionsListGroupLabel({
         <div
             {...props}
             className={cn(
-                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5 pr-0",
+                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5 pr-1",
                 className
             )}
         >
@@ -3109,10 +3107,9 @@ function CollectionsListFavoritesItemPreviewVideo({
 }: CollectionsListFavoritesItemPreviewVideoProps): React.ReactElement | null {
     const shouldReduceMotion = useReducedMotion();
     const [hasFailed, setHasFailed] = React.useState(false);
-    const [prevSrc, setPrevSrc] = React.useState(src);
+    const prevSrc = usePreviousValue(src);
 
     if (src !== prevSrc) {
-        setPrevSrc(src);
         setHasFailed(false);
     }
 
@@ -4834,13 +4831,12 @@ export function ItemCollectionsCombobox({
     const { showError } = useCollectionStatus();
     const [, startTransition] = React.useTransition();
 
-    const collectionOptions = React.useMemo(
-        () =>
-            BaseUICombobox.createItems(sortCollections(collections), {
-                getLabel: (collection) => collection.name,
-                getValue: (collection) => collection.id,
-            }),
-        [collections]
+    const sortedItems = BaseUICombobox.createItems(
+        sortCollections(collections),
+        {
+            getLabel: (collection) => collection.name,
+            getValue: (collection) => collection.id,
+        }
     );
     const sharedCollections = getSharedCollections(items);
     const selectedCollectionIds = sharedCollections.map(
@@ -4922,7 +4918,7 @@ export function ItemCollectionsCombobox({
     return (
         <Combobox
             autoHighlight
-            items={collectionOptions}
+            items={sortedItems}
             multiple
             onOpenChange={onOpenChange}
             onValueChange={handleValueChange}
@@ -5323,12 +5319,11 @@ function CollectionsCreateDialog() {
         }
     );
 
-    // Reset before paint so reopening never shows the previous draft.
-    useIsoLayoutEffect(() => {
-        if (isCreateOpen) {
-            setFormState(INITIAL_CREATE_FORM_STATE);
-        }
-    }, [isCreateOpen]);
+    const prevIsCreateOpen = usePreviousValue(isCreateOpen);
+
+    if (isCreateOpen !== prevIsCreateOpen && isCreateOpen) {
+        setFormState(INITIAL_CREATE_FORM_STATE);
+    }
 
     return (
         <Dialog onOpenChange={handleOpenChange} open={isCreateOpen}>
@@ -5336,15 +5331,7 @@ function CollectionsCreateDialog() {
                 <form className="contents" onSubmit={handleFormSubmit}>
                     <DialogHeader>
                         <div className="flex items-center gap-1">
-                            <Badge size="lg" variant="outline">
-                                <Image
-                                    alt=""
-                                    height={12}
-                                    src={AppIconSmall}
-                                    width={12}
-                                />
-                                Cache
-                            </Badge>
+                            <BrandBadge />
                             <ChevronRight
                                 aria-hidden
                                 className="inline-block size-3.5 shrink-0"
@@ -5550,12 +5537,11 @@ function CollectionsCreateFromSuggestionDialog() {
 
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
-    // Reset before paint so reopening never shows a stale error.
-    useIsoLayoutEffect(() => {
-        if (isOpen) {
-            setErrorMessage(null);
-        }
-    }, [isOpen]);
+    const prevIsOpen = usePreviousValue(isOpen);
+
+    if (isOpen !== prevIsOpen && isOpen) {
+        setErrorMessage(null);
+    }
 
     const handleSubmit = useStableCallback(() => {
         if (!pendingSuggestion) {
@@ -5645,8 +5631,10 @@ function CollectionsRenameDialog() {
     const { closePendingRename, syncName } = useCollectionsListActionsContext();
 
     const isOpen = pendingRename !== null;
+    const pendingRenameId = pendingRename?.id ?? null;
+    const pendingRenameName = pendingRename?.name ?? null;
 
-    const [nameDraft, setNameDraft] = React.useState("");
+    const [nameDraft, setNameDraft] = React.useState(pendingRenameName ?? "");
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
     const { handleOpenChange, isSubmitting, runSubmission } =
         useSubmissionDialog({ onClose: closePendingRename });
@@ -5703,17 +5691,18 @@ function CollectionsRenameDialog() {
         });
     });
 
-    const pendingRenameId = pendingRename?.id ?? null;
-    const pendingRenameName = pendingRename?.name ?? null;
+    const prevPendingRenameId = usePreviousValue(pendingRenameId);
+    const prevPendingRenameName = usePreviousValue(pendingRenameName);
 
-    // Sync draft before paint so the input never flashes empty on open.
-    useIsoLayoutEffect(() => {
-        if (pendingRenameId === null || pendingRenameName === null) {
-            return;
-        }
+    if (
+        (pendingRenameId !== prevPendingRenameId ||
+            pendingRenameName !== prevPendingRenameName) &&
+        pendingRenameId !== null &&
+        pendingRenameName !== null
+    ) {
         setNameDraft(pendingRenameName);
         setErrorMessage(null);
-    }, [pendingRenameId, pendingRenameName]);
+    }
 
     const handleFormSubmit = useStableCallback(
         (event: React.SubmitEvent<HTMLFormElement>) => {
@@ -5795,12 +5784,11 @@ function CollectionsDeleteDialog() {
 
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
-    // Reset before paint so reopening never shows a stale error.
-    useIsoLayoutEffect(() => {
-        if (isOpen) {
-            setErrorMessage(null);
-        }
-    }, [isOpen]);
+    const prevIsOpen = usePreviousValue(isOpen);
+
+    if (isOpen !== prevIsOpen && isOpen) {
+        setErrorMessage(null);
+    }
 
     const handleSubmit = useStableCallback(() => {
         if (!pendingDelete) {

@@ -1,7 +1,6 @@
 "use client";
 
 import { Checkbox } from "@base-ui/react/checkbox";
-import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { T, useGT } from "gt-next";
 import { Check } from "lucide-react";
@@ -15,6 +14,7 @@ import {
     useSmartCollectionsToggle,
 } from "@/components/collections/collections";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
+import { usePreviousValue } from "@/components/hooks/use-previous-value";
 import { openIntegrationsList } from "@/components/integrations/list";
 import { useItemsStateContext } from "@/components/session/items";
 import { Button } from "@/components/ui/button";
@@ -359,7 +359,7 @@ interface OnboardingMenuListProps {
 export function OnboardingMenuList({ children }: OnboardingMenuListProps) {
     const { orderingCompletedTaskIds, tasks } = useOnboardingMenuContext();
 
-    const tasksOrdered = tasks.toSorted(
+    const sortedTasks = tasks.toSorted(
         (first, second) =>
             Number(orderingCompletedTaskIds.includes(first.id)) -
             Number(orderingCompletedTaskIds.includes(second.id))
@@ -371,7 +371,7 @@ export function OnboardingMenuList({ children }: OnboardingMenuListProps) {
                 <MenuGroupLabel>
                     <T>Complete this checklist</T>
                 </MenuGroupLabel>
-                {tasksOrdered.map(children)}
+                {sortedTasks.map(children)}
             </MenuGroup>
         </MenuPopup>
     );
@@ -458,14 +458,12 @@ function PainPointSurveyDialog({
         setIsResponseStep(true);
     });
 
-    // Reset before paint so reopening never shows the previous answers.
-    useIsoLayoutEffect(() => {
-        if (!open) {
-            return;
-        }
-        setSelections((current) => (current.size === 0 ? current : new Set()));
+    const prevOpen = usePreviousValue(open);
+
+    if (open !== prevOpen && open) {
+        setSelections(new Set());
         setIsResponseStep(false);
-    }, [open]);
+    }
 
     return (
         <Dialog onOpenChange={onOpenChange} open={open}>
