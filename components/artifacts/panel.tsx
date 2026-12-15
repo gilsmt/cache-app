@@ -62,7 +62,7 @@ import { isComposingEvent } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { clamp } from "@/lib/common/number";
 import { isStorageQuotaExceededError } from "@/lib/common/storage";
-import { truncateText } from "@/lib/common/string";
+import { normalizeAndTruncateText } from "@/lib/common/string";
 import { parseDisplayUrl } from "@/lib/common/url";
 import { buildPreviewUrl } from "@/lib/preview/url";
 
@@ -312,9 +312,9 @@ function clampActiveIndex(index: number, itemsLength: number): number {
 function getNoteTabTitle(contentText: string | null): string | null {
     const firstLine = getArtifactNoteTitle(contentText ?? "");
 
-    return firstLine
-        ? truncateText(firstLine, SIDE_TAB_TITLE_LENGTH_MAX)
-        : null;
+    return (
+        normalizeAndTruncateText(firstLine, SIDE_TAB_TITLE_LENGTH_MAX) || null
+    );
 }
 
 function getSideTabId(entry: SidePanelEntry): string {
@@ -1380,9 +1380,13 @@ function SidePanelTabsListItem({
 
     const entryTitle =
         item.type === "note" ? (item.note?.title ?? null) : item.title;
+    const normalizedTitle = normalizeAndTruncateText(
+        entryTitle,
+        SIDE_TAB_TITLE_LENGTH_MAX
+    );
     let title: string;
-    if (entryTitle !== null) {
-        title = truncateText(entryTitle, SIDE_TAB_TITLE_LENGTH_MAX);
+    if (normalizedTitle) {
+        title = normalizedTitle;
     } else if (item.type === "note") {
         title = item.note ? gt("Untitled") : gt("New");
     } else {

@@ -427,9 +427,9 @@ function AccountSwitcherSubMenuErrorMessage({
 }
 
 function AccountMenuDesktopDownloadSubMenu() {
-    const platform = detectDesktopPlatform();
     const { data } = useDesktopDownloads();
 
+    const platform = detectDesktopPlatform();
     const downloads = data?.downloads ?? getStaticDesktopDownloads();
     const versionLabel = data?.version;
 

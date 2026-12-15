@@ -175,7 +175,7 @@ export async function attemptProviderAccounts<TResult>(args: {
         },
     });
 
-    const orderedAccounts = args.requiredScope
+    const sortedAccounts = args.requiredScope
         ? accounts.toSorted((left, right) =>
               compareProviderAccountsForScopePreference(
                   {
@@ -193,7 +193,7 @@ export async function attemptProviderAccounts<TResult>(args: {
           )
         : accounts;
 
-    for (const account of orderedAccounts) {
+    for (const account of sortedAccounts) {
         const access = await tryResolveAccountAccess(
             account.id,
             args.providerId,

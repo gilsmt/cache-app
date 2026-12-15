@@ -53,13 +53,13 @@ export async function importArtifactLinks(args: {
 
     const createdItemIds: string[] = [];
     if (rows.size > 0) {
-        const ordered = [...rows.values()].sort((left, right) =>
+        const sorted = [...rows.values()].sort((left, right) =>
             left.url < right.url ? -1 : 1
         );
         async function insertRows(
             tx: Pick<Prisma.TransactionClient, "artifact">
         ) {
-            for (const data of chunk(ordered, IMPORT_BATCH_SIZE)) {
+            for (const data of chunk(sorted, IMPORT_BATCH_SIZE)) {
                 const created = await tx.artifact.createManyAndReturn({
                     data,
                     select: { id: true, url: true },
