@@ -7,40 +7,40 @@ import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { useValueAsRef } from "@base-ui/utils/useValueAsRef";
 import { cn } from "cn";
-import { T, useGT, useLocale } from "gt-next";
+import { T, useGT, useLocale, Var } from "gt-next";
 import {
-    ArchiveIcon,
+    Archive,
     ArchiveX,
     ChevronRight,
     Clock,
     ClockFading,
     Component,
+    Copy,
     CopyCheck,
-    CopyIcon,
     CopyPlus,
     Download,
-    EllipsisIcon,
-    ExternalLinkIcon,
-    FileSpreadsheetIcon,
-    FileTextIcon,
+    Ellipsis,
+    ExternalLink,
+    FileSpreadsheet,
+    FileText,
     Globe,
     GlobeCheck,
     LayoutList,
     LibraryBig,
     Lightbulb,
-    LinkIcon,
+    Link,
     ListFilter,
     LockKeyhole,
     PencilSparkles,
     PenLine,
-    PlusIcon,
+    Plus,
     SignalHigh,
     SignalMedium,
     Sparkle,
     Squircle,
     SquircleDashed,
     Star,
-    Trash2Icon,
+    Trash2,
     UserRoundPlus,
     X,
 } from "lucide-react";
@@ -330,7 +330,7 @@ const PRIORITIES: PriorityOption[] = [
         value: "peripheral",
     },
     {
-        icon: ArchiveIcon,
+        icon: Archive,
         label: "Archive",
         value: "archive",
     },
@@ -443,7 +443,7 @@ interface CreateCollectionAndSyncInput {
     assignToItemId?: string;
     description?: string;
     name: string;
-    syncCreated: (input: SyncCreatedCollectionInput) => void;
+    syncCollectionCreated: (input: SyncCreatedCollectionInput) => void;
 }
 
 interface PriorityOption {
@@ -458,7 +458,7 @@ interface SortingOption {
     value: Exclude<CollectionSortField, "text-match">;
 }
 
-interface ComboboxValue {
+interface CollectionsListComboboxValue {
     icon: React.ElementType;
     label: string;
     sortField: CollectionSortField;
@@ -466,9 +466,9 @@ interface ComboboxValue {
     view: CollectionView;
 }
 
-interface ComboboxGroupData {
+interface CollectionsListComboboxGroupData {
     group: "sort" | "text-match" | "view" | "collections";
-    items: ComboboxValue[];
+    items: CollectionsListComboboxValue[];
     label?: string;
 }
 
@@ -556,30 +556,30 @@ interface CollectionsListStateContext {
 }
 
 interface CollectionsListActionsContext {
-    closeCreateDialog: () => void;
     closePendingDelete: () => void;
     closePendingRename: () => void;
     closePendingSuggestion: () => void;
     createSubmissionPendingRef: React.RefObject<boolean>;
+    onCloseCreate: () => void;
     onCopyLinks: (collection: LibraryCollectionSummary) => Promise<void>;
     onCopyTitle: (collection: LibraryCollectionSummary) => Promise<void>;
-    onCreateFromSuggestion: (suggestion: CollectionTemplateOption) => void;
-    onDelete: (collection: LibraryCollectionSummary) => void;
     onDuplicate: (collection: LibraryCollectionSummary) => void;
     onExportCsv: (collection: LibraryCollectionSummary) => void;
     onOpenLinks: (collection: LibraryCollectionSummary) => void;
-    onRename: (collection: LibraryCollectionSummary) => void;
     onUpdatePriority: (
         collectionId: string,
         priority: CollectionPriority
     ) => Promise<void>;
     openCreateDialog: (itemId?: string) => void;
+    requestCreateFromSuggestion: (suggestion: CollectionTemplateOption) => void;
+    requestDelete: (collection: LibraryCollectionSummary) => void;
+    requestRename: (collection: LibraryCollectionSummary) => void;
     setPendingPriorityComboboxOpen: React.Dispatch<
         React.SetStateAction<PriorityComboboxOpenTarget | null>
     >;
-    syncCreated: (input: SyncCreatedCollectionInput) => void;
-    syncDeleted: (collectionId: string) => void;
-    syncName: (id: string, name: string) => void;
+    syncCollectionCreated: (input: SyncCreatedCollectionInput) => void;
+    syncCollectionDeleted: (collectionId: string) => void;
+    syncCollectionName: (id: string, name: string) => void;
 }
 
 interface CreateFormState {
@@ -620,7 +620,7 @@ const disableCollectionShareSafely = tryAction(
     disableCollectionShare,
     DISABLE_COLLECTION_SHARE_ERROR_MESSAGE
 );
-export const shareCollectionPubliclySafely = tryAction(
+const shareCollectionPubliclySafely = tryAction(
     shareCollectionPublicly,
     SHARE_COLLECTION_ERROR_MESSAGE,
     (input) => ({ collectionId: input.collectionId })
@@ -705,7 +705,7 @@ function useCollectionsListHoverContext(): CollectionsListHoverContext {
 const CollectionsListItemContext =
     React.createContext<CollectionsListItemContext | null>(null);
 
-function useCollectionsListItemContext() {
+function useCollectionsListItemContext(): CollectionsListItemContext {
     const context = React.use(CollectionsListItemContext);
     if (!context) {
         throw new Error(
@@ -718,7 +718,7 @@ function useCollectionsListItemContext() {
 const CollectionsListSuggestionsItemContext =
     React.createContext<CollectionsListSuggestionsItemContext | null>(null);
 
-function useCollectionsListSuggestionsItemContext() {
+function useCollectionsListSuggestionsItemContext(): CollectionsListSuggestionsItemContext {
     const context = React.use(CollectionsListSuggestionsItemContext);
     if (!context) {
         throw new Error(
@@ -731,7 +731,7 @@ function useCollectionsListSuggestionsItemContext() {
 const CollectionsPendingActionsContext =
     React.createContext<CollectionsPendingActionsContext | null>(null);
 
-export function useCollectionsPendingActionsContext(): CollectionsPendingActionsContext {
+function useCollectionsPendingActionsContext(): CollectionsPendingActionsContext {
     const context = React.use(CollectionsPendingActionsContext);
     if (!context) {
         throw new Error(
@@ -748,11 +748,11 @@ interface CollectionActionRunInput {
     run: () => Promise<void>;
 }
 
-export function useCollectionActionRunner() {
+function useCollectionActionRunner() {
     const { claimCollectionAction } = useCollectionsPendingActionsContext();
     const { dismissStatus } = useCollectionStatus();
     const ensureAccess = useCollectionAccessGate();
-    const [isPending, startTransition] = React.useTransition();
+    const [, startTransition] = React.useTransition();
 
     const runCollectionAction = useStableCallback(
         ({
@@ -779,11 +779,11 @@ export function useCollectionActionRunner() {
         }
     );
 
-    return { isPending, runCollectionAction };
+    return { runCollectionAction };
 }
 
 function useCollectionStatus() {
-    const { status, setStatus } = useCollectionsListStore();
+    const { setStatus, status } = useCollectionsListStore();
 
     const showError = useStableCallback((message: string) => {
         setStatus({ message, tone: "error" });
@@ -800,15 +800,17 @@ function useCollectionStatus() {
     return { dismissStatus, showError, showSuccess, status };
 }
 
-function useSubmissionDialog({
-    onClose,
-    submissionPendingRef,
-}: {
+interface UseSubmissionDialogProps {
     onClose: () => void;
     // Only passed when pending state must be read outside this hook, e.g.
     // the create dialog shares it with the mod+n shortcut handler.
     submissionPendingRef?: React.RefObject<boolean>;
-}) {
+}
+
+function useSubmissionDialog({
+    onClose,
+    submissionPendingRef,
+}: UseSubmissionDialogProps) {
     const [isSubmitting, startTransition] = React.useTransition();
     const internalPendingRef = React.useRef(false);
     const pendingRef = submissionPendingRef ?? internalPendingRef;
@@ -1020,11 +1022,11 @@ function useCollectionDialogRequests() {
     });
 
     return {
-        closeCreateDialog: onCloseCreate,
         closePendingDelete,
         closePendingRename,
         closePendingSuggestion,
         createSubmissionPendingRef,
+        onCloseCreate,
         openCreateDialog,
         pendingDelete,
         pendingRename,
@@ -1134,6 +1136,12 @@ function useCollectionRowActions() {
                     });
                     showSuccess(`${collection.name} exported as CSV.`);
                 } catch (error) {
+                    if (
+                        error instanceof DOMException &&
+                        error.name === "AbortError"
+                    ) {
+                        return;
+                    }
                     log.error("Failed to export collection as CSV", {
                         collectionId: collection.id,
                         error,
@@ -1234,11 +1242,11 @@ function useCollectionPanelHotkeys() {
         useCollectionsListStore();
 
     const handleCollectionsListShortcutPress = useStableCallback(() => {
-        setIsCollectionsListOpen((prev) => !prev);
+        setIsCollectionsListOpen((current) => !current);
     });
 
     const handleFavoritesListShortcutPress = useStableCallback(() => {
-        setIsFavoritesListOpen((prev) => !prev);
+        setIsFavoritesListOpen((current) => !current);
     });
 
     useHotkeys("shift+mod+c", handleCollectionsListShortcutPress, {
@@ -1255,8 +1263,6 @@ function useCollectionPanelHotkeys() {
 interface UseCollectionHoverHotkeysProps {
     hoveredCollectionTargetRef: React.RefObject<HoveredCollectionTarget | null>;
     onCopyLinks: (collection: LibraryCollectionSummary) => Promise<void>;
-    onDelete: (collection: LibraryCollectionSummary) => void;
-    onRename: (collection: LibraryCollectionSummary) => void;
     onSetPriorityComboboxOpen: React.Dispatch<
         React.SetStateAction<PriorityComboboxOpenTarget | null>
     >;
@@ -1264,15 +1270,17 @@ interface UseCollectionHoverHotkeysProps {
         collectionId: string,
         priority: CollectionPriority
     ) => Promise<void>;
+    requestDelete: (collection: LibraryCollectionSummary) => void;
+    requestRename: (collection: LibraryCollectionSummary) => void;
 }
 
 function useCollectionHoverHotkeys({
     hoveredCollectionTargetRef,
     onCopyLinks,
-    onDelete,
-    onRename,
     onSetPriorityComboboxOpen,
     onUpdatePriority,
+    requestDelete,
+    requestRename,
 }: UseCollectionHoverHotkeysProps) {
     const { toggleFavorite } = useToggleCollectionFavorite();
     const { collections } = useCollectionsContext();
@@ -1298,7 +1306,7 @@ function useCollectionHoverHotkeys({
         const target = resolveHoveredCollection();
         if (target) {
             event.preventDefault();
-            onRename(target);
+            requestRename(target);
         }
     });
 
@@ -1306,7 +1314,7 @@ function useCollectionHoverHotkeys({
         const target = resolveHoveredCollection();
         if (target) {
             event.preventDefault();
-            onDelete(target);
+            requestDelete(target);
         }
     });
 
@@ -1902,7 +1910,7 @@ async function createCollectionAndSync({
     assignToItemId,
     description,
     name,
-    syncCreated,
+    syncCollectionCreated,
 }: CreateCollectionAndSyncInput): Promise<CollectionCreateResult> {
     const result = await createCollectionSafely({
         assignToItemId,
@@ -1914,7 +1922,7 @@ async function createCollectionAndSync({
         return result;
     }
 
-    syncCreated({
+    syncCollectionCreated({
         assignedItemIds: result.assignedItemId ? [result.assignedItemId] : [],
         collection: result.collection,
     });
@@ -1952,13 +1960,13 @@ function getCollectionItemStyle(
     };
 }
 
-function toComboboxValue(
+function toCollectionsListComboboxValue(
     option: { icon: React.ElementType; label: string },
-    current: ComboboxValue,
+    current: CollectionsListComboboxValue,
     overrides: Partial<
-        Pick<ComboboxValue, "sortField" | "sortQuery" | "view">
+        Pick<CollectionsListComboboxValue, "sortField" | "sortQuery" | "view">
     > = {}
-): ComboboxValue {
+): CollectionsListComboboxValue {
     return {
         icon: option.icon,
         label: option.label,
@@ -1970,9 +1978,9 @@ function toComboboxValue(
 
 function getComboboxCollectionsSortingGroups(
     inputValue: string,
-    currentValue: ComboboxValue,
+    currentValue: CollectionsListComboboxValue,
     collections: LibraryCollectionSummary[]
-): ComboboxGroupData[] {
+): CollectionsListComboboxGroupData[] {
     const query = inputValue.trim();
     const normalizedQuery = query.toLowerCase();
 
@@ -1980,14 +1988,14 @@ function getComboboxCollectionsSortingGroups(
         option.label.toLowerCase().includes(normalizedQuery)
     );
 
-    let textMatchItem: ComboboxValue | null = null;
+    let textMatchItem: CollectionsListComboboxValue | null = null;
 
     if (
         currentValue.sortField === "text-match" &&
         currentValue.sortQuery.length > 0 &&
         currentValue.sortQuery.toLowerCase().includes(normalizedQuery)
     ) {
-        textMatchItem = toComboboxValue(
+        textMatchItem = toCollectionsListComboboxValue(
             {
                 icon: ListFilter,
                 label: `\u201c${currentValue.sortQuery}\u201d`,
@@ -1996,20 +2004,20 @@ function getComboboxCollectionsSortingGroups(
             { sortField: "text-match" }
         );
     } else if (normalizedQuery.length > 0) {
-        textMatchItem = toComboboxValue(
+        textMatchItem = toCollectionsListComboboxValue(
             { icon: ListFilter, label: `\u201c${query}\u201d` },
             currentValue,
             { sortField: "text-match", sortQuery: query }
         );
     }
 
-    const groups: ComboboxGroupData[] = [];
+    const groups: CollectionsListComboboxGroupData[] = [];
 
     if (matchingSortOptions.length > 0) {
         groups.push({
             group: "sort",
             items: matchingSortOptions.map((option) =>
-                toComboboxValue(option, currentValue, {
+                toCollectionsListComboboxValue(option, currentValue, {
                     sortField: option.value,
                 })
             ),
@@ -2033,7 +2041,9 @@ function getComboboxCollectionsSortingGroups(
         groups.push({
             group: "view",
             items: matchingViewOptions.map((option) =>
-                toComboboxValue(option, currentValue, { view: option.value })
+                toCollectionsListComboboxValue(option, currentValue, {
+                    view: option.value,
+                })
             ),
         });
     }
@@ -2053,7 +2063,7 @@ function getComboboxCollectionsSortingGroups(
         groups.push({
             group: "collections",
             items: matchingCollections.map(({ collection }) =>
-                toComboboxValue(
+                toCollectionsListComboboxValue(
                     { icon: LibraryBig, label: collection.name },
                     currentValue,
                     {
@@ -2069,13 +2079,15 @@ function getComboboxCollectionsSortingGroups(
     return groups;
 }
 
-function getComboboxOptionValue(value: ComboboxValue): string {
+function getCollectionsListComboboxOptionValue(
+    value: CollectionsListComboboxValue
+): string {
     return `${value.sortField}:${value.view}:${value.sortQuery}`;
 }
 
-function isComboboxValueEqual(
-    item: ComboboxValue,
-    value: ComboboxValue
+function isCollectionsListComboboxValueEqual(
+    item: CollectionsListComboboxValue,
+    value: CollectionsListComboboxValue
 ): boolean {
     return (
         item.sortField === value.sortField &&
@@ -2412,10 +2424,6 @@ export function Collections() {
                         <T>Collections</T>
                     </CollectionsListTrigger>
                     <div className="pointer-events-none absolute right-1 flex items-center justify-end gap-1 text-nowrap">
-                        <Kbd className="invisible bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-data-open/collapsible:hidden">
-                            <ShiftKbd />
-                            <CmdKbd />C
-                        </Kbd>
                         <CollectionsListClear className="pointer-events-auto" />
                         <CollectionsListCombobox className="pointer-events-auto" />
                         <CollectionsListCreateButton className="pointer-events-auto" />
@@ -2449,10 +2457,10 @@ export function Collections() {
                         )}
                     </CollectionsListContent>
                     <CollectionsListSuggestions>
-                        {(collection) => (
+                        {(template) => (
                             <CollectionsListSuggestionsItem
-                                collection={collection}
-                                key={collection.value}
+                                key={template.value}
+                                template={template}
                             >
                                 <CollectionsListSuggestionsItemTrigger>
                                     <CollectionsListSuggestionsItemValue />
@@ -2476,11 +2484,11 @@ function CollectionsListProvider({ children }: React.PropsWithChildren) {
         useCollectionsContext();
     const { setFavoriteCollectionIds } = useCollectionsListStore();
     const {
-        closeCreateDialog,
         closePendingDelete,
         closePendingRename,
         closePendingSuggestion,
         createSubmissionPendingRef,
+        onCloseCreate,
         openCreateDialog,
         pendingDelete,
         pendingRename,
@@ -2507,15 +2515,15 @@ function CollectionsListProvider({ children }: React.PropsWithChildren) {
     useCollectionHoverHotkeys({
         hoveredCollectionTargetRef,
         onCopyLinks,
-        onDelete: requestDelete,
-        onRename: requestRename,
         onSetPriorityComboboxOpen: setPendingPriorityComboboxOpen,
         onUpdatePriority,
+        requestDelete,
+        requestRename,
     });
 
     useCollectionPanelHotkeys();
 
-    const syncDeleted = useStableCallback((collectionId: string) => {
+    const syncDeletedCollection = useStableCallback((collectionId: string) => {
         syncCollectionDeleted(collectionId);
         if (hoveredCollectionTargetRef.current?.collectionId === collectionId) {
             hoveredCollectionTargetRef.current = null;
@@ -2558,25 +2566,25 @@ function CollectionsListProvider({ children }: React.PropsWithChildren) {
     };
 
     const actionsContextValue: CollectionsListActionsContext = {
-        closeCreateDialog,
         closePendingDelete,
         closePendingRename,
         closePendingSuggestion,
         createSubmissionPendingRef,
+        onCloseCreate,
         onCopyLinks,
         onCopyTitle,
-        onCreateFromSuggestion: requestCreateFromSuggestion,
-        onDelete: requestDelete,
         onDuplicate,
         onExportCsv,
         onOpenLinks,
-        onRename: requestRename,
         onUpdatePriority,
         openCreateDialog,
+        requestCreateFromSuggestion,
+        requestDelete,
+        requestRename,
         setPendingPriorityComboboxOpen,
-        syncCreated: syncCollectionCreated,
-        syncDeleted,
-        syncName: syncCollectionName,
+        syncCollectionCreated,
+        syncCollectionDeleted: syncDeletedCollection,
+        syncCollectionName,
     };
 
     return (
@@ -2630,7 +2638,7 @@ function CollectionsListContent({
 
     if (!groups) {
         return (
-            <CollapsibleListVertical className="ml-1.25" maxVisible={10}>
+            <CollapsibleListVertical className="ms-1.25" maxVisible={10}>
                 {collectionSummaries.map(children)}
             </CollapsibleListVertical>
         );
@@ -2663,7 +2671,7 @@ function CollectionsListFavoritesContent({
     const collections = useFavoriteCollections();
 
     return (
-        <CollapsibleListVertical className="ml-1.25" maxVisible={10}>
+        <CollapsibleListVertical className="ms-1.25" maxVisible={10}>
             {collections.map(children)}
         </CollapsibleListVertical>
     );
@@ -2842,6 +2850,7 @@ function CollectionsListSummaryTrigger({
 function CollectionsListTrigger(
     props: React.ComponentProps<typeof CollapsibleTrigger>
 ) {
+    const gt = useGT();
     const { collectionSummaries } = useCollectionsContext();
     const { isCollectionsListOpen } = useCollectionsListStore();
 
@@ -2857,7 +2866,7 @@ function CollectionsListTrigger(
         <CollectionsListSummaryTrigger
             isCollectionsListOpen={isCollectionsListOpen}
             labels={collectionLabels}
-            placeholder="No collections yet"
+            placeholder={gt("No collections yet")}
             priorityCounts={priorityCounts}
             sectionTitle={<T>Collections</T>}
         >
@@ -2896,6 +2905,7 @@ function CollectionsListFavorites(
 function CollectionsListFavoritesTrigger(
     props: React.ComponentProps<typeof CollapsibleTrigger>
 ) {
+    const gt = useGT();
     const { favoriteItems } = useItemsContext();
     const { isFavoritesListOpen } = useCollectionsListStore();
     const favoriteCollections = useFavoriteCollections();
@@ -2916,7 +2926,7 @@ function CollectionsListFavoritesTrigger(
             )}
             isCollectionsListOpen={isFavoritesListOpen}
             labels={collectionLabels}
-            placeholder="No favorites yet"
+            placeholder={gt("No favorites yet")}
             priorityCounts={priorityCounts}
             sectionTitle={<T>Favorites</T>}
         >
@@ -2934,7 +2944,7 @@ function CollectionsListFavoritesItemsContent({
     const { favoriteItems } = useItemsContext();
 
     return (
-        <CollapsibleListVertical className="ml-1.25" maxVisible={10}>
+        <CollapsibleListVertical className="ms-1.25" maxVisible={10}>
             {favoriteItems.map(children)}
         </CollapsibleListVertical>
     );
@@ -2947,7 +2957,8 @@ interface CollectionsListFavoritesItemProps {
 function CollectionsListFavoritesItem({
     item,
 }: CollectionsListFavoritesItemProps) {
-    const { onOpenFavoriteItem, onItemFavoriteToggle } =
+    const gt = useGT();
+    const { onItemFavoriteToggle, onOpenFavoriteItem } =
         useItemsActionsContext();
     const { showError } = useCollectionStatus();
 
@@ -2955,7 +2966,9 @@ function CollectionsListFavoritesItem({
     const previewImageUrl = getImagePreviewUrl(item.url);
     const previewVideoUrl = getVideoPreviewUrl(item.url);
     const noteExcerpt = normalizeAndTruncateText(item.contentText);
-    const label = getArtifactLabel(item) || "Saved item";
+    const label = getArtifactLabel(item) || gt("Saved item");
+    const removeFavoriteLabel = gt("Remove from favorites");
+
     const [isPointerOver, setIsPointerOver] = React.useState(false);
 
     const handlePointerEnter = useStableCallback(() => {
@@ -3018,7 +3031,7 @@ function CollectionsListFavoritesItem({
                 >
                     {isNote ? (
                         <p className="text-foreground line-clamp-6 text-left text-xs leading-snug whitespace-pre-wrap">
-                            {noteExcerpt || "Empty note"}
+                            {noteExcerpt || <T>Empty note</T>}
                         </p>
                     ) : (
                         <CollectionsListFavoritesItemPreviewContent
@@ -3029,14 +3042,14 @@ function CollectionsListFavoritesItem({
                 </PreviewCardPopup>
             </PreviewCard>
             <Button
-                aria-label="Remove from favorites"
+                aria-label={removeFavoriteLabel}
                 className="text-muted-foreground absolute top-1/2 right-1 z-10 size-6 -translate-y-1/2 opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
                 onClick={handleRemoveFavorite}
                 size="icon-xs"
-                title="Remove from favorites"
+                title={removeFavoriteLabel}
                 variant="ghost"
             >
-                <Trash2Icon
+                <Trash2
                     aria-hidden
                     className="size-3.5 shrink-0"
                     focusable="false"
@@ -3077,7 +3090,7 @@ function CollectionsListFavoritesItemPreview({
     );
 }
 
-interface CollectionsListFavoritesItemPreviewMediaProps {
+interface CollectionsListFavoritesItemPreviewContentProps {
     imageSrc: string | undefined;
     videoSrc: string | null;
 }
@@ -3085,7 +3098,7 @@ interface CollectionsListFavoritesItemPreviewMediaProps {
 function CollectionsListFavoritesItemPreviewContent({
     imageSrc,
     videoSrc,
-}: CollectionsListFavoritesItemPreviewMediaProps): React.ReactElement {
+}: CollectionsListFavoritesItemPreviewContentProps) {
     return (
         <div className="bg-background relative min-h-32 w-full">
             <CollectionsListFavoritesItemPreview
@@ -3104,7 +3117,7 @@ interface CollectionsListFavoritesItemPreviewVideoProps {
 
 function CollectionsListFavoritesItemPreviewVideo({
     src,
-}: CollectionsListFavoritesItemPreviewVideoProps): React.ReactElement | null {
+}: CollectionsListFavoritesItemPreviewVideoProps) {
     const shouldReduceMotion = useReducedMotion();
     const [hasFailed, setHasFailed] = React.useState(false);
     const prevSrc = usePreviousValue(src);
@@ -3158,7 +3171,6 @@ function CollectionsListEmpty({
         view,
     } = useCollectionsListStore();
 
-    const collectionCount = collections.length;
     const hasActiveFilters = view !== "show-all" || textMatchQuery.length > 0;
 
     const handleRequestCreate = useStableCallback(() => openCreateDialog());
@@ -3185,7 +3197,7 @@ function CollectionsListEmpty({
             )}
         >
             <div className="flex flex-col items-center gap-3">
-                {collectionCount > 0 ? (
+                {collections.length > 0 ? (
                     <>
                         <span>
                             <T>No collections match this view.</T>
@@ -3268,7 +3280,7 @@ function CollectionsListStatus({
                 {status.message}
             </p>
             <Button onClick={dismissStatus} size="xs" variant="ghost">
-                Dismiss
+                <T>Dismiss</T>
             </Button>
         </div>
     );
@@ -3278,10 +3290,12 @@ function CollectionsListClear({
     onClick: onClickProp,
     ...props
 }: React.ComponentProps<typeof Button>) {
+    const gt = useGT();
     const { onClearCollectionFilters, selectedCollectionIds } =
         useCollectionsContext();
 
     const hasAnySelected = selectedCollectionIds.length > 0;
+    const clearLabel = gt("Clear selected collections");
 
     const onClick = useStableCallback(onClickProp);
     const handleClick = useStableCallback(
@@ -3301,10 +3315,10 @@ function CollectionsListClear({
     return (
         <Button
             {...props}
-            aria-label="Clear selected collections"
+            aria-label={clearLabel}
             onClick={handleClick}
             size="icon-xs"
-            title="Clear selected collections"
+            title={clearLabel}
             variant="ghost"
         >
             <X
@@ -3344,7 +3358,7 @@ function CollectionsListCombobox({
               }
             : (SORT_OPTION_BY_VALUE.get(sortField) ?? null);
 
-    const value: ComboboxValue = {
+    const value: CollectionsListComboboxValue = {
         icon: currentSortOption?.icon ?? ListFilter,
         label: currentSortOption?.label ?? "Priority",
         sortField,
@@ -3353,7 +3367,7 @@ function CollectionsListCombobox({
     };
 
     const handleValueChange = useStableCallback(
-        (nextValue: ComboboxValue | null) => {
+        (nextValue: CollectionsListComboboxValue | null) => {
             if (!nextValue) {
                 return;
             }
@@ -3386,13 +3400,15 @@ function CollectionsListCombobox({
         }
     });
 
-    const handleSortHotkey = useStableCallback((event: KeyboardEvent) => {
-        event.preventDefault();
-        setIsCollectionsListOpen(true);
-        setIsSortOpen(true);
-    });
+    const handleSortShortcutPress = useStableCallback(
+        (event: KeyboardEvent) => {
+            event.preventDefault();
+            setIsCollectionsListOpen(true);
+            setIsSortOpen(true);
+        }
+    );
 
-    useHotkeys("mod+f", handleSortHotkey, {
+    useHotkeys("mod+f", handleSortShortcutPress, {
         description: "Sort and organize collections",
         enabled: !isSortOpen,
         preventDefault: true,
@@ -3403,13 +3419,13 @@ function CollectionsListCombobox({
             autoHighlight
             filter={null}
             inputValue={inputValue}
-            isItemEqualToValue={isComboboxValueEqual}
+            isItemEqualToValue={isCollectionsListComboboxValueEqual}
             items={getComboboxCollectionsSortingGroups(
                 inputValue,
                 value,
                 collections
             )}
-            itemToStringValue={getComboboxOptionValue}
+            itemToStringValue={getCollectionsListComboboxOptionValue}
             onInputValueChange={setInputValue}
             onOpenChange={handleOpenChange}
             onValueChange={handleValueChange}
@@ -3421,12 +3437,15 @@ function CollectionsListCombobox({
                 render={
                     render ?? (
                         <Button
-                            aria-label="Sort and organize collections"
+                            aria-label={gt("Sort and organize collections")}
                             size="icon-xs"
                             title={
                                 controlKey
-                                    ? `Sort and organize collections (${controlKey}F)`
-                                    : "Sort and organize collections"
+                                    ? gt(
+                                          "Sort and organize collections ({key}F)",
+                                          { key: controlKey }
+                                      )
+                                    : gt("Sort and organize collections")
                             }
                             variant="ghost"
                         />
@@ -3446,17 +3465,19 @@ function CollectionsListCombobox({
                 side="right"
             >
                 <ComboboxInput
-                    aria-label="Search or filter collections"
-                    placeholder="Search or filter…"
+                    aria-label={gt("Search or filter collections")}
+                    placeholder={gt("Search or filter…")}
                     trailing={
                         <Kbd>
                             <CmdKbd />F
                         </Kbd>
                     }
                 />
-                <ComboboxEmpty>No matching options</ComboboxEmpty>
+                <ComboboxEmpty>
+                    <T>No matching options</T>
+                </ComboboxEmpty>
                 <ComboboxList>
-                    {(group: ComboboxGroupData) => (
+                    {(group: CollectionsListComboboxGroupData) => (
                         <React.Fragment key={group.group}>
                             <ComboboxGroup items={group.items}>
                                 {group.label ? (
@@ -3465,9 +3486,11 @@ function CollectionsListCombobox({
                                     </ComboboxGroupLabel>
                                 ) : null}
                                 <ComboboxCollection>
-                                    {(option: ComboboxValue) => (
+                                    {(option: CollectionsListComboboxValue) => (
                                         <ComboboxItem
-                                            key={getComboboxOptionValue(option)}
+                                            key={getCollectionsListComboboxOptionValue(
+                                                option
+                                            )}
                                             shouldShowIndicatorLast
                                             value={option}
                                         >
@@ -3489,15 +3512,15 @@ function CollectionsListCombobox({
     );
 }
 
-interface CollectionsComboboxOptionItemProps {
+interface CollectionsComboboxItemProps {
     children: React.ReactNode;
     icon: React.ElementType;
 }
 
 function CollectionsComboboxItem({
-    icon: Icon,
     children,
-}: CollectionsComboboxOptionItemProps) {
+    icon: Icon,
+}: CollectionsComboboxItemProps) {
     return (
         <span className="text-foreground flex min-w-0 items-center gap-2 text-sm">
             <Icon
@@ -3514,6 +3537,7 @@ function CollectionsListCreateButton({
     onClick: onClickProp,
     ...props
 }: React.ComponentProps<typeof Button>) {
+    const gt = useGT();
     const controlKey = useSystemControlKey();
     const { openCreateDialog } = useCollectionsListActionsContext();
 
@@ -3531,17 +3555,19 @@ function CollectionsListCreateButton({
     return (
         <Button
             {...props}
-            aria-label="Create collection"
+            aria-label={gt("Create collection")}
             onClick={handleClick}
             size="icon-xs"
             title={
                 controlKey
-                    ? `Create a new collection (${controlKey}N)`
-                    : "Create a new collection"
+                    ? gt("Create a new collection ({key}N)", {
+                          key: controlKey,
+                      })
+                    : gt("Create a new collection")
             }
             variant="ghost"
         >
-            <PlusIcon
+            <Plus
                 aria-hidden
                 className="inline-block size-4 shrink-0"
                 focusable="false"
@@ -3551,10 +3577,9 @@ function CollectionsListCreateButton({
 }
 
 function CollectionsListSmartCollectionsPopover() {
+    const gt = useGT();
     const { isEnabled, isLoading, setEnabled } = useSmartCollectionsToggle();
-    // On fetch failure isEnabled stays undefined; fall back to off so the
-    // row resolves instead of holding the skeleton. The failure is logged
-    // in useSmartCollectionsToggle and a retry happens on toggle.
+
     const isActive = isEnabled ?? false;
 
     const handleToggle = useStableCallback(async () => {
@@ -3567,8 +3592,7 @@ function CollectionsListSmartCollectionsPopover() {
     if (isLoading) {
         return (
             <div className="flex items-center gap-0.5 text-[11px] font-medium text-nowrap opacity-40">
-                Smart Collections
-                <span>is</span>
+                {gt("Smart Collections is")}
                 <Skeleton className="h-3.5 w-14" />
             </div>
         );
@@ -3611,11 +3635,15 @@ function CollectionsListSmartCollectionsPopover() {
                     src={SmartCollectionsBackgroundImg}
                 />
                 <div className="mt-4 flex max-w-64 flex-col gap-2">
-                    <PopoverTitle>Let Cache do the organizing</PopoverTitle>
+                    <PopoverTitle>
+                        <T>Let Cache do the organizing</T>
+                    </PopoverTitle>
                     <PopoverDescription>
-                        Smart Collections will use AI to automatically group
-                        your saves into contextual collections as you add new
-                        entries.
+                        <T>
+                            Smart Collections will use AI to automatically group
+                            your saves into contextual collections as you add
+                            new entries.
+                        </T>
                     </PopoverDescription>
                     <Button
                         className="text-muted-foreground w-fit px-0 text-xs"
@@ -3623,9 +3651,11 @@ function CollectionsListSmartCollectionsPopover() {
                         size="xs"
                         variant="link"
                     >
-                        {isActive
-                            ? "Turn off Smart Collections"
-                            : "Turn on Smart Collections"}
+                        {isActive ? (
+                            <T>Turn off Smart Collections</T>
+                        ) : (
+                            <T>Turn on Smart Collections</T>
+                        )}
                     </Button>
                 </div>
             </PopoverPopup>
@@ -3637,35 +3667,35 @@ function CollectionsListSuggestions({
     children,
 }: CollectionsListChildrenProps<CollectionTemplateOption>) {
     const { collectionSummaries } = useCollectionsContext();
-    const { items, isLoading } = useCollectionsSuggestions();
+    const { isLoading, items } = useCollectionsSuggestions();
 
     if (!(collectionSummaries.length && items.length) || isLoading) {
         return null;
     }
 
     return (
-        <div className="ml-1.25 flex flex-col gap-1">{items.map(children)}</div>
+        <div className="ms-1.25 flex flex-col gap-1">{items.map(children)}</div>
     );
 }
 
 interface CollectionsListSuggestionsItemProps {
     children: React.ReactNode;
-    collection: CollectionTemplateOption;
+    template: CollectionTemplateOption;
 }
 
 function CollectionsListSuggestionsItem({
     children,
-    collection,
+    template,
 }: CollectionsListSuggestionsItemProps) {
-    const { onCreateFromSuggestion } = useCollectionsListActionsContext();
+    const { requestCreateFromSuggestion } = useCollectionsListActionsContext();
 
     const handleClick = useStableCallback(() => {
-        onCreateFromSuggestion(collection);
+        requestCreateFromSuggestion(template);
     });
 
     const contextValue: CollectionsListSuggestionsItemContext = {
         handleClick,
-        template: collection,
+        template,
     };
 
     return (
@@ -3677,13 +3707,9 @@ function CollectionsListSuggestionsItem({
     );
 }
 
-interface CollectionsListSuggestionsItemTriggerProps {
-    children: React.ReactNode;
-}
-
 function CollectionsListSuggestionsItemTrigger({
     children,
-}: CollectionsListSuggestionsItemTriggerProps) {
+}: React.PropsWithChildren) {
     const { handleClick, template } =
         useCollectionsListSuggestionsItemContext();
     const [isPreviewOpen, setIsPreviewOpen] = React.useState(false);
@@ -3737,7 +3763,7 @@ function CollectionsListSuggestionsItemValue() {
     return (
         <>
             <span className="border-input text-muted-foreground absolute top-1/2 left-1.25 flex size-6 -translate-y-1/2 items-center justify-center rounded-md border border-dashed">
-                <PlusIcon aria-hidden className="size-4" focusable="false" />
+                <Plus aria-hidden className="size-4" focusable="false" />
             </span>
             <div className="flex min-w-0 flex-1 items-center gap-3">
                 <span
@@ -3774,8 +3800,8 @@ function CollectionsListItem({
     const isSelected = selectedCollectionIdSet.has(collection.id);
     const style = getCollectionItemStyle(collection.name, isSelected);
 
-    const handlePointerEnterProp = useStableCallback(onPointerEnterProp);
-    const handlePointerLeaveProp = useStableCallback(onPointerLeaveProp);
+    const onPointerEnter = useStableCallback(onPointerEnterProp);
+    const onPointerLeave = useStableCallback(onPointerLeaveProp);
 
     const releaseHoverClaim = useStableCallback(() => {
         release();
@@ -3788,21 +3814,21 @@ function CollectionsListItem({
         }
     });
 
-    const onPointerEnter = useStableCallback(
+    const handlePointerEnter = useStableCallback(
         (event: React.PointerEvent<HTMLDivElement>) => {
             hoveredCollectionTargetRef.current = {
                 collectionId: collection.id,
                 source,
             };
             claim();
-            handlePointerEnterProp?.(event);
+            onPointerEnter?.(event);
         }
     );
 
-    const onPointerLeave = useStableCallback(
+    const handlePointerLeave = useStableCallback(
         (event: React.PointerEvent<HTMLDivElement>) => {
             releaseHoverClaim();
-            handlePointerLeaveProp?.(event);
+            onPointerLeave?.(event);
         }
     );
 
@@ -3822,8 +3848,8 @@ function CollectionsListItem({
                     "group relative flex items-center select-none",
                     className
                 )}
-                onPointerEnter={onPointerEnter}
-                onPointerLeave={onPointerLeave}
+                onPointerEnter={handlePointerEnter}
+                onPointerLeave={handlePointerLeave}
                 style={{ ...style, ...styleProp }}
             />
         </CollectionsListItemContext>
@@ -3985,8 +4011,8 @@ function CollectionsListItemPreview({
 }
 
 function CollectionsListItemValue() {
-    const { collection, isSelected } = useCollectionsListItemContext();
     const { textMatchQuery } = useCollectionsListStore();
+    const { collection } = useCollectionsListItemContext();
 
     return (
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -3998,12 +4024,22 @@ function CollectionsListItemValue() {
                     {collection.name}
                 </HighlightMark>
             </span>
-            {isSelected || collection.hosts.length === 0 ? null : (
-                <span className="text-muted-foreground invisible max-w-full flex-1 truncate py-px text-[11px] opacity-80 group-hover:visible group-focus-visible:visible">
-                    {collection.hosts.map(getHostLabel).join(", ")}
-                </span>
-            )}
+            <CollectionsListItemHosts />
         </div>
+    );
+}
+
+function CollectionsListItemHosts() {
+    const { collection, isSelected } = useCollectionsListItemContext();
+
+    if (isSelected || collection.hosts.length === 0) {
+        return null;
+    }
+
+    return (
+        <span className="text-muted-foreground invisible max-w-full flex-1 truncate py-px text-[11px] opacity-80 group-hover:visible group-focus-visible:visible">
+            {collection.hosts.map(getHostLabel).join(", ")}
+        </span>
     );
 }
 
@@ -4059,11 +4095,17 @@ function CollectionsListItemPriorityCombobox() {
             <ComboboxTrigger
                 render={
                     <Button
-                        aria-label={`Change priority for ${collection.name}, currently ${selectedPriority.label}`}
+                        aria-label={gt(
+                            "Change priority for {name}, currently {priority}",
+                            {
+                                name: collection.name,
+                                priority: selectedPriority.label,
+                            }
+                        )}
                         className="absolute top-1/2 left-1.25 z-10 size-6 -translate-y-1/2 border-none bg-(--collection-background) text-(--accent-color)"
                         disabled={isPriorityPending}
                         size="icon-xs"
-                        title="Organize collections by relevance level"
+                        title={gt("Organize collections by relevance level")}
                         variant="ghost"
                     />
                 }
@@ -4080,15 +4122,17 @@ function CollectionsListItemPriorityCombobox() {
                 positionMethod="fixed"
             >
                 <ComboboxInput
-                    aria-label="Search priorities"
+                    aria-label={gt("Search priorities")}
                     placeholder={
                         collection.priority === "none"
-                            ? "Set priority to…"
-                            : "Change priority to…"
+                            ? gt("Set priority to…")
+                            : gt("Change priority to…")
                     }
                     trailing={<Kbd>P</Kbd>}
                 />
-                <ComboboxEmpty>No matching priorities</ComboboxEmpty>
+                <ComboboxEmpty>
+                    <T>No matching priorities</T>
+                </ComboboxEmpty>
                 <ComboboxList>
                     <ComboboxCollection>
                         {(option: PriorityOption) => (
@@ -4126,7 +4170,7 @@ function CollectionsListItemMeta({
         <span
             {...props}
             className={cn(
-                "pointer-events-none shrink-0 text-xs text-nowrap text-(--text-muted-color) tabular-nums pointer-fine:shrink pointer-fine:truncate pointer-fine:group-focus-within:opacity-0 pointer-fine:group-hover:opacity-0 pointer-fine:focus-visible:opacity-0",
+                "pointer-events-none shrink-0 text-xs text-nowrap text-(--text-muted-color) pointer-fine:shrink pointer-fine:truncate pointer-fine:group-focus-within:opacity-0 pointer-fine:group-hover:opacity-0 pointer-fine:focus-visible:opacity-0",
                 className
             )}
         >
@@ -4136,9 +4180,10 @@ function CollectionsListItemMeta({
 }
 
 function CollectionsListItemMenu() {
+    const gt = useGT();
     const { favoriteCollectionIdSet, toggleFavorite } =
         useToggleCollectionFavorite();
-    const { onRename, onDelete, onDuplicate, onUpdatePriority } =
+    const { onDuplicate, onUpdatePriority, requestDelete, requestRename } =
         useCollectionsListActionsContext();
     const { collection } = useCollectionsListItemContext();
     const { isCollectionActionPending } = useCollectionsPendingActionsContext();
@@ -4150,13 +4195,16 @@ function CollectionsListItemMenu() {
         collection.id
     );
     const updatedAt = dayjs(collection.updatedAt);
+    const actionsLabel = gt("Collection actions for {name}", {
+        name: collection.name,
+    });
 
-    const handleRename = useStableCallback(() => onRename(collection));
-    const handleDelete = useStableCallback(() => onDelete(collection));
+    const handleRename = useStableCallback(() => requestRename(collection));
+    const handleDelete = useStableCallback(() => requestDelete(collection));
     const handleFavoriteToggle = useStableCallback(() => {
         toggleFavorite(collection);
     });
-    const handleMakeCopy = useStableCallback(() => onDuplicate(collection));
+    const handleDuplicate = useStableCallback(() => onDuplicate(collection));
     const handleArchiveToggle = useStableCallback(() =>
         onUpdatePriority(
             collection.id,
@@ -4169,15 +4217,15 @@ function CollectionsListItemMenu() {
             <MenuTrigger
                 render={
                     <Button
-                        aria-label={`Collection actions for ${collection.name}`}
-                        className="data-popup-open:bg-muted relative size-6 shrink-0 text-(--accent-color) group-focus-within:opacity-100 group-focus:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-fine:pointer-events-auto pointer-fine:absolute pointer-fine:right-1.5 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                        aria-label={actionsLabel}
+                        className="data-popup-open:bg-muted relative size-6 shrink-0 text-(--accent-color) group-focus-within:opacity-100 group-focus:opacity-100 focus-visible:opacity-100 pointer-fine:pointer-events-auto pointer-fine:absolute pointer-fine:right-1.5 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
                         size="icon-xs"
-                        title={`Collection actions for ${collection.name}`}
+                        title={actionsLabel}
                         variant="ghost"
                     />
                 }
             >
-                <EllipsisIcon
+                <Ellipsis
                     aria-hidden
                     className="inline-block size-4"
                     focusable="false"
@@ -4186,7 +4234,7 @@ function CollectionsListItemMenu() {
             <MenuPopup align="start" side="right">
                 <MenuGroup>
                     <MenuGroupLabel className="flex items-center gap-1.5">
-                        Collection
+                        <T>Collection</T>
                         <Badge size="sm" variant="secondary">
                             {isCollectionPubliclyShared(collection) ? (
                                 <>
@@ -4195,7 +4243,7 @@ function CollectionsListItemMenu() {
                                         className="size-3"
                                         focusable="false"
                                     />
-                                    Public
+                                    <T>Public</T>
                                 </>
                             ) : (
                                 <>
@@ -4204,7 +4252,7 @@ function CollectionsListItemMenu() {
                                         className="size-3"
                                         focusable="false"
                                     />
-                                    Private
+                                    <T>Private</T>
                                 </>
                             )}
                         </Badge>
@@ -4218,7 +4266,7 @@ function CollectionsListItemMenu() {
                             )}
                             focusable="false"
                         />
-                        {isFavorite ? "Unfavorite" : "Favorite"}
+                        {isFavorite ? <T>Unfavorite</T> : <T>Favorite</T>}
                         <MenuShortcut>
                             <AltKbd />F
                         </MenuShortcut>
@@ -4229,18 +4277,18 @@ function CollectionsListItemMenu() {
                             className="text-muted-foreground size-4"
                             focusable="false"
                         />
-                        Rename
+                        <T>Rename</T>
                         <MenuShortcut>
                             <AltKbd />E
                         </MenuShortcut>
                     </MenuItem>
-                    <MenuItem onClick={handleMakeCopy}>
+                    <MenuItem onClick={handleDuplicate}>
                         <CopyPlus
                             aria-hidden
                             className="text-muted-foreground size-4"
                             focusable="false"
                         />
-                        Make a copy
+                        <T>Make a copy</T>
                     </MenuItem>
                     <MenuItem
                         disabled={isArchivePending}
@@ -4253,13 +4301,13 @@ function CollectionsListItemMenu() {
                                 focusable="false"
                             />
                         ) : (
-                            <ArchiveIcon
+                            <Archive
                                 aria-hidden
                                 className="text-muted-foreground size-4"
                                 focusable="false"
                             />
                         )}
-                        {isArchived ? "Unarchive" : "Archive"}
+                        {isArchived ? <T>Unarchive</T> : <T>Archive</T>}
                         <MenuShortcut>
                             <ShiftKbd />
                             <CmdKbd />A
@@ -4274,13 +4322,17 @@ function CollectionsListItemMenu() {
                 <MenuSeparator />
                 <MenuGroup>
                     <MenuItem onClick={handleDelete}>
-                        Delete
+                        <T>Delete</T>
                         <MenuShortcut>⌫</MenuShortcut>
                     </MenuItem>
                 </MenuGroup>
                 <MenuItem disabled>
                     <div className="text-muted-foreground -mt-0.5 space-y-1 text-[10px] leading-none *:text-nowrap">
-                        <div>Last updated {updatedAt.fromNow()}</div>
+                        <div>
+                            {gt("Last updated {when}", {
+                                when: updatedAt.fromNow(),
+                            })}
+                        </div>
                         <div>{updatedAt.format("MMM DD, YYYY, h:mm A")}</div>
                     </div>
                 </MenuItem>
@@ -4379,7 +4431,7 @@ function CollectionsListItemShareSubmenu() {
                         disabled={isShareActionPending}
                         onClick={handleCopyShareLink}
                     >
-                        <LinkIcon
+                        <Link
                             aria-hidden
                             className="text-muted-foreground size-4"
                             focusable="false"
@@ -4415,7 +4467,7 @@ function CollectionsListItemShareSubmenu() {
                         onClick={handleDisableShare}
                         variant="destructive"
                     >
-                        <Trash2Icon
+                        <Trash2
                             aria-hidden
                             className="size-4"
                             focusable="false"
@@ -4456,6 +4508,10 @@ function CollectionsListItemExportSubmenu() {
             action: "export-markdown",
             collection,
             run: async () => {
+                const exportMarkdownErrorMessage = gt(
+                    "We couldn't export this collection as Markdown. Try again."
+                );
+
                 try {
                     const result = await exportCollectionMarkdown({
                         collectionId: collection.id,
@@ -4465,21 +4521,11 @@ function CollectionsListItemExportSubmenu() {
                         const blob = new Blob([result.markdown], {
                             type: MIME_TYPES.markdown,
                         });
-                        const link = document.createElement("a");
-                        const url = URL.createObjectURL(blob);
-                        link.href = url;
-                        link.download = `${result.name}.md`;
-
-                        try {
-                            document.body.append(link);
-                            link.click();
-                        } finally {
-                            link.remove();
-                            window.setTimeout(
-                                () => URL.revokeObjectURL(url),
-                                30_000
-                            );
-                        }
+                        await saveFile(blob, {
+                            description: "Markdown file",
+                            extension: "md",
+                            name: result.name,
+                        });
 
                         showSuccess(
                             gt("Markdown download started for {name}.", {
@@ -4518,22 +4564,20 @@ function CollectionsListItemExportSubmenu() {
                             );
                             return;
                         default:
-                            showError(
-                                gt(
-                                    "We couldn't export this collection as Markdown. Try again."
-                                )
-                            );
+                            showError(exportMarkdownErrorMessage);
                     }
                 } catch (error) {
+                    if (
+                        error instanceof DOMException &&
+                        error.name === "AbortError"
+                    ) {
+                        return;
+                    }
                     log.error("Failed to download collection Markdown", {
                         collectionId: collection.id,
                         error,
                     });
-                    showError(
-                        gt(
-                            "We couldn't export this collection as Markdown. Try again."
-                        )
-                    );
+                    showError(exportMarkdownErrorMessage);
                 }
             },
         });
@@ -4586,16 +4630,16 @@ function CollectionsListItemExportSubmenu() {
                     className="text-muted-foreground inline-block size-4"
                     focusable="false"
                 />
-                Export
+                <T>Export</T>
             </MenuSubTrigger>
             <MenuSubPopup>
                 <MenuItem onClick={handleCopyTitle}>
-                    <CopyIcon
+                    <Copy
                         aria-hidden
                         className="text-muted-foreground size-4"
                         focusable="false"
                     />
-                    Copy title
+                    <T>Copy title</T>
                 </MenuItem>
                 <MenuItem disabled={!hasItems} onClick={handleCopyLinks}>
                     <CopyCheck
@@ -4603,7 +4647,7 @@ function CollectionsListItemExportSubmenu() {
                         className="text-muted-foreground size-4"
                         focusable="false"
                     />
-                    Copy all links
+                    <T>Copy all links</T>
                 </MenuItem>
                 <Dialog>
                     <MenuItem
@@ -4612,7 +4656,7 @@ function CollectionsListItemExportSubmenu() {
                         nativeButton
                         render={<DialogTrigger disabled={!hasItems} />}
                     >
-                        <ExternalLinkIcon
+                        <ExternalLink
                             aria-hidden
                             className="text-muted-foreground size-4"
                             focusable="false"
@@ -4650,18 +4694,18 @@ function CollectionsListItemExportSubmenu() {
                 </Dialog>
                 <MenuSeparator />
                 <MenuItem disabled={!hasItems} onClick={handleExportCsv}>
-                    <FileSpreadsheetIcon
+                    <FileSpreadsheet
                         aria-hidden
                         className="text-muted-foreground size-4"
                         focusable="false"
                     />
-                    Export to CSV
+                    <T>Export to CSV</T>
                 </MenuItem>
                 <MenuItem
                     disabled={!hasItems || isMarkdownPending}
                     onClick={handleExportMarkdown}
                 >
-                    <FileTextIcon
+                    <FileText
                         aria-hidden
                         className="text-muted-foreground size-4"
                         focusable="false"
@@ -4681,7 +4725,11 @@ function CollectionsListItemExportSubmenu() {
                         className="text-muted-foreground size-4"
                         focusable="false"
                     />
-                    {isNotionPending ? "Sending to Notion…" : "Send to Notion"}
+                    {isNotionPending ? (
+                        <T>Sending to Notion…</T>
+                    ) : (
+                        <T>Send to Notion</T>
+                    )}
                 </MenuItem>
             </MenuSubPopup>
         </MenuSub>
@@ -4760,11 +4808,20 @@ export function CollectionShareDialog({
             <DialogPopup>
                 <DialogHeader>
                     <div className="flex items-center gap-1.5">
-                        <LibraryBig className="text-muted-foreground size-4" />
-                        <DialogTitle>Share collection?</DialogTitle>
+                        <LibraryBig
+                            aria-hidden
+                            className="text-muted-foreground size-4"
+                            focusable="false"
+                        />
+                        <DialogTitle>
+                            <T>Share collection?</T>
+                        </DialogTitle>
                     </div>
                     <DialogDescription>
-                        Create a public, read-only link for {collection.name}.
+                        <T>
+                            Create a public, read-only link for{" "}
+                            <Var>{collection.name}</Var>.
+                        </T>
                     </DialogDescription>
                 </DialogHeader>
                 {collections.length > 1 ? (
@@ -4787,14 +4844,14 @@ export function CollectionShareDialog({
                         disabled={isShareActionPending}
                         render={<Button size="sm" variant="ghost" />}
                     >
-                        Cancel
+                        <T>Cancel</T>
                     </DialogClose>
                     <Button
                         isLoading={isShareActionPending}
                         onClick={handleConfirmShare}
                         size="sm"
                     >
-                        Share and copy link
+                        <T>Share and copy link</T>
                     </Button>
                 </DialogFooter>
             </DialogPopup>
@@ -4816,11 +4873,11 @@ interface ItemCollectionsComboboxProps
 }
 
 export function ItemCollectionsCombobox({
+    children,
     items,
+    onOpenChange,
     onUpdateItemsCollections,
     open,
-    onOpenChange,
-    children,
     render,
     triggerAriaLabel,
     ...props
@@ -4885,7 +4942,7 @@ export function ItemCollectionsCombobox({
                     previousSharedCollectionIds: selectedCollectionIds,
                 });
             } catch (error) {
-                log.error("Failed to update items collections", {
+                log.error("Failed to update collections for multiple items", {
                     error,
                     itemIds,
                 });
@@ -4911,8 +4968,10 @@ export function ItemCollectionsCombobox({
 
     const defaultTriggerAriaLabel =
         selectedCount === 0
-            ? "Assign collections"
-            : `Change or add collections (${selectedCount} selected)`;
+            ? gt("Assign collections")
+            : gt("Change or add collections ({count} selected)", {
+                  count: selectedCount,
+              });
     const triggerLabel = triggerAriaLabel ?? defaultTriggerAriaLabel;
 
     return (
@@ -4939,15 +4998,23 @@ export function ItemCollectionsCombobox({
             >
                 {children ??
                     (selectedCount === 0 ? (
-                        <SquircleDashed aria-hidden className="size-4" />
+                        <SquircleDashed
+                            aria-hidden
+                            className="size-4"
+                            focusable="false"
+                        />
                     ) : (
-                        <Squircle aria-hidden className="size-4" />
+                        <Squircle
+                            aria-hidden
+                            className="size-4"
+                            focusable="false"
+                        />
                     ))}
             </ComboboxTrigger>
             <ComboboxPopup aria-label={gt("Assign collections")}>
                 <ComboboxInput
-                    aria-label="Search collections"
-                    placeholder="Assign collections…"
+                    aria-label={gt("Search collections")}
+                    placeholder={gt("Assign collections…")}
                     trailing={<Kbd>S</Kbd>}
                 />
                 <ComboboxStatus>
@@ -4957,7 +5024,9 @@ export function ItemCollectionsCombobox({
                           )
                         : null}
                 </ComboboxStatus>
-                <ComboboxEmpty>No matching collections</ComboboxEmpty>
+                <ComboboxEmpty>
+                    <T>No matching collections</T>
+                </ComboboxEmpty>
                 <ComboboxList>
                     <ComboboxCollection>
                         {(collection: LibraryCollectionSummary) => (
@@ -4993,7 +5062,7 @@ function CollectionShareDialogItem({
             size="sm"
             variant="ghost"
         >
-            <LibraryBig className="size-4" />
+            <LibraryBig aria-hidden className="size-4" focusable="false" />
             <span className="min-w-0 truncate">{collection.name}</span>
         </Button>
     );
@@ -5036,7 +5105,7 @@ function ItemCollectionsComboboxItem({
                             aria-hidden
                             className="text-muted-foreground absolute right-0 shrink-0 text-xs text-nowrap opacity-0 group-data-highlighted/item:opacity-100"
                         >
-                            Save
+                            <T>Save</T>
                         </span>
                     </div>
                 </div>
@@ -5106,7 +5175,7 @@ function CollectionsCreateDialog() {
     const gt = useGT();
     const { createItemId, isCreateOpen } = useCollectionsListStore();
     const { showSuccess } = useCollectionStatus();
-    const { closeCreateDialog, createSubmissionPendingRef, syncCreated } =
+    const { createSubmissionPendingRef, onCloseCreate, syncCollectionCreated } =
         useCollectionsListActionsContext();
     const { enable: enableSmartCollections, isEnabled } =
         useSmartCollectionsToggle();
@@ -5117,7 +5186,7 @@ function CollectionsCreateDialog() {
         isSubmitting,
         runSubmission,
     } = useSubmissionDialog({
-        onClose: closeCreateDialog,
+        onClose: onCloseCreate,
         submissionPendingRef: createSubmissionPendingRef,
     });
 
@@ -5181,7 +5250,7 @@ function CollectionsCreateDialog() {
                     assignToItemId: createItemId ?? undefined,
                     description: input.description,
                     name: input.name,
-                    syncCreated,
+                    syncCollectionCreated,
                 });
                 if (result.status !== ACTION_STATUS.CREATED) {
                     setFormState((current) => ({
@@ -5197,7 +5266,7 @@ function CollectionsCreateDialog() {
                     );
                 }
                 showSuccess(input.successMessage(result.collection.name));
-                closeCreateDialog();
+                onCloseCreate();
             });
         }
     );
@@ -5338,7 +5407,7 @@ function CollectionsCreateDialog() {
                                 focusable="false"
                             />
                             <DialogTitle className="text-sm font-medium">
-                                New collection
+                                <T>New collection</T>
                             </DialogTitle>
                         </div>
                     </DialogHeader>
@@ -5348,7 +5417,7 @@ function CollectionsCreateDialog() {
                                 className="sr-only text-sm font-medium"
                                 htmlFor={nameInputId}
                             >
-                                Name
+                                <T>Name</T>
                             </label>
                             <Input
                                 aria-describedby={
@@ -5361,7 +5430,7 @@ function CollectionsCreateDialog() {
                                 isUnstyled
                                 maxLength={NAME_MAX_LENGTH}
                                 onChange={handleNameChange}
-                                placeholder="Collection name"
+                                placeholder={gt("Collection name")}
                                 required
                                 size="lg"
                                 type="text"
@@ -5373,7 +5442,7 @@ function CollectionsCreateDialog() {
                                 className="sr-only text-sm font-medium"
                                 htmlFor={descriptionInputId}
                             >
-                                Description (optional)
+                                <T>Description (optional)</T>
                             </label>
                             <div className="relative">
                                 <Textarea
@@ -5392,19 +5461,21 @@ function CollectionsCreateDialog() {
                                     isUnstyled
                                     maxLength={DESCRIPTION_MAX_LENGTH}
                                     onChange={handleDescriptionChange}
-                                    placeholder="Describe what belongs here…"
+                                    placeholder={gt(
+                                        "Describe what belongs here…"
+                                    )}
                                     size="lg"
                                     value={descriptionDraft}
                                 />
                                 {isNameValid ? (
                                     <Button
-                                        aria-label="Suggest a description"
+                                        aria-label={gt("Suggest a description")}
                                         className="absolute top-0.5 right-0"
                                         disabled={isSubmitting}
                                         isLoading={isDescriptionPending}
                                         onClick={handleGenerateDescription}
                                         size="icon-xs"
-                                        title="Suggest a description"
+                                        title={gt("Suggest a description")}
                                         type="button"
                                         variant="ghost"
                                     >
@@ -5474,7 +5545,7 @@ function CollectionsCreateDialog() {
                                     className="mr-0.5! size-4"
                                     focusable="false"
                                 />
-                                Explore Templates
+                                <T>Explore Templates</T>
                             </ComboboxTrigger>
                             <ComboboxPopup
                                 align="start"
@@ -5482,11 +5553,15 @@ function CollectionsCreateDialog() {
                                 className="max-w-80"
                             >
                                 <ComboboxInput
-                                    aria-label="Search collection templates"
-                                    placeholder="Create collection from template…"
+                                    aria-label={gt(
+                                        "Search collection templates"
+                                    )}
+                                    placeholder={gt(
+                                        "Create collection from template…"
+                                    )}
                                 />
                                 <ComboboxEmpty>
-                                    No matching templates
+                                    <T>No matching templates</T>
                                 </ComboboxEmpty>
                                 <ComboboxList>
                                     <ComboboxCollection>
@@ -5515,7 +5590,7 @@ function CollectionsCreateDialog() {
                             size="sm"
                             type="submit"
                         >
-                            Create collection
+                            <T>Create collection</T>
                         </Button>
                     </DialogFooter>
                 </form>
@@ -5525,9 +5600,10 @@ function CollectionsCreateDialog() {
 }
 
 function CollectionsCreateFromSuggestionDialog() {
+    const gt = useGT();
     const { pendingSuggestion } = useCollectionsListStateContext();
     const { showSuccess } = useCollectionStatus();
-    const { closePendingSuggestion, syncCreated } =
+    const { closePendingSuggestion, syncCollectionCreated } =
         useCollectionsListActionsContext();
     const { mutate: mutateSuggestions } = useCollectionsSuggestions();
     const { handleOpenChange, isSubmitting, runSubmission } =
@@ -5552,7 +5628,7 @@ function CollectionsCreateFromSuggestionDialog() {
             const result = await createCollectionAndSync({
                 description: pendingSuggestion.description,
                 name: pendingSuggestion.name,
-                syncCreated,
+                syncCollectionCreated,
             });
 
             if (result.status !== ACTION_STATUS.CREATED) {
@@ -5582,14 +5658,19 @@ function CollectionsCreateFromSuggestionDialog() {
                 <form className="contents" onSubmit={handleFormSubmit}>
                     <DialogHeader>
                         <DialogTitle>
-                            Create collection from suggestion?
+                            <T>Create collection from suggestion?</T>
                         </DialogTitle>
                         <DialogDescription>
-                            This will create{" "}
-                            <strong>
-                                {pendingSuggestion?.name || "a new collection"}
-                            </strong>{" "}
-                            with the suggested description.
+                            <T>
+                                This will create{" "}
+                                <Var>
+                                    <strong>
+                                        {pendingSuggestion?.name ||
+                                            gt("a new collection")}
+                                    </strong>
+                                </Var>{" "}
+                                with the suggested description.
+                            </T>
                         </DialogDescription>
                     </DialogHeader>
                     <DialogPanel>
@@ -5609,14 +5690,14 @@ function CollectionsCreateFromSuggestionDialog() {
                             disabled={isSubmitting}
                             render={<Button size="sm" variant="ghost" />}
                         >
-                            Cancel
+                            <T>Cancel</T>
                         </DialogClose>
                         <Button
                             isLoading={isSubmitting}
                             size="sm"
                             type="submit"
                         >
-                            Create collection
+                            <T>Create collection</T>
                         </Button>
                     </DialogFooter>
                 </form>
@@ -5626,9 +5707,11 @@ function CollectionsCreateFromSuggestionDialog() {
 }
 
 function CollectionsRenameDialog() {
+    const gt = useGT();
     const { pendingRename } = useCollectionsListStateContext();
     const { showSuccess } = useCollectionStatus();
-    const { closePendingRename, syncName } = useCollectionsListActionsContext();
+    const { closePendingRename, syncCollectionName } =
+        useCollectionsListActionsContext();
 
     const isOpen = pendingRename !== null;
     const pendingRenameId = pendingRename?.id ?? null;
@@ -5672,7 +5755,7 @@ function CollectionsRenameDialog() {
             return;
         }
 
-        syncName(pendingRename.id, nextName);
+        syncCollectionName(pendingRename.id, nextName);
         runSubmission(async () => {
             const result = await renameCollectionSafely({
                 collectionId: pendingRename.id,
@@ -5680,13 +5763,16 @@ function CollectionsRenameDialog() {
             });
 
             if (result.status === ACTION_STATUS.UPDATED) {
-                syncName(result.collection.id, result.collection.name);
+                syncCollectionName(
+                    result.collection.id,
+                    result.collection.name
+                );
                 closePendingRename();
                 showSuccess(`${result.collection.name} renamed.`);
                 return;
             }
 
-            syncName(pendingRename.id, previousName);
+            syncCollectionName(pendingRename.id, previousName);
             setErrorMessage(result.message);
         });
     });
@@ -5716,10 +5802,14 @@ function CollectionsRenameDialog() {
             <DialogPopup>
                 <form className="contents" onSubmit={handleFormSubmit}>
                     <DialogHeader>
-                        <DialogTitle>Rename collection</DialogTitle>
+                        <DialogTitle>
+                            <T>Rename collection</T>
+                        </DialogTitle>
                         <DialogDescription>
-                            Update how this collection appears across your
-                            library.
+                            <T>
+                                Update how this collection appears across your
+                                library.
+                            </T>
                         </DialogDescription>
                     </DialogHeader>
                     <DialogPanel>
@@ -5728,7 +5818,7 @@ function CollectionsRenameDialog() {
                                 className="sr-only text-sm font-medium"
                                 htmlFor={inputId}
                             >
-                                Name
+                                <T>Name</T>
                             </label>
                             <Input
                                 aria-describedby={
@@ -5739,7 +5829,7 @@ function CollectionsRenameDialog() {
                                 id={inputId}
                                 maxLength={NAME_MAX_LENGTH}
                                 onChange={handleNameChange}
-                                placeholder="Collection name"
+                                placeholder={gt("Collection name")}
                                 required
                                 type="text"
                                 value={nameDraft}
@@ -5756,14 +5846,14 @@ function CollectionsRenameDialog() {
                             disabled={isSubmitting}
                             render={<Button size="sm" variant="ghost" />}
                         >
-                            Cancel
+                            <T>Cancel</T>
                         </DialogClose>
                         <Button
                             isLoading={isSubmitting}
                             size="sm"
                             type="submit"
                         >
-                            Rename collection
+                            <T>Rename collection</T>
                         </Button>
                     </DialogFooter>
                 </form>
@@ -5773,9 +5863,10 @@ function CollectionsRenameDialog() {
 }
 
 function CollectionsDeleteDialog() {
+    const gt = useGT();
     const { pendingDelete } = useCollectionsListStateContext();
     const { showSuccess } = useCollectionStatus();
-    const { closePendingDelete, syncDeleted } =
+    const { closePendingDelete, syncCollectionDeleted } =
         useCollectionsListActionsContext();
     const { handleOpenChange, isSubmitting, runSubmission } =
         useSubmissionDialog({ onClose: closePendingDelete });
@@ -5805,7 +5896,7 @@ function CollectionsDeleteDialog() {
                 return;
             }
 
-            syncDeleted(result.collection.id);
+            syncCollectionDeleted(result.collection.id);
             closePendingDelete();
             showSuccess(`${result.collection.name} deleted.`);
         });
@@ -5823,15 +5914,22 @@ function CollectionsDeleteDialog() {
             <DialogPopup>
                 <form className="contents" onSubmit={handleFormSubmit}>
                     <DialogHeader>
-                        <DialogTitle>Delete collection?</DialogTitle>
+                        <DialogTitle>
+                            <T>Delete collection?</T>
+                        </DialogTitle>
                         <DialogDescription>
-                            This will delete{" "}
-                            <strong>
-                                {pendingDelete?.name || "this collection"}
-                            </strong>{" "}
-                            from your Cache. Saved items will remain in your
-                            library, but they won't belong to this collection
-                            anymore.
+                            <T>
+                                This will delete{" "}
+                                <Var>
+                                    <strong>
+                                        {pendingDelete?.name ||
+                                            gt("this collection")}
+                                    </strong>
+                                </Var>{" "}
+                                from Cache. Saved items will remain in your
+                                library, but they won't belong to this
+                                collection anymore.
+                            </T>
                         </DialogDescription>
                     </DialogHeader>
                     <DialogPanel>
@@ -5846,7 +5944,7 @@ function CollectionsDeleteDialog() {
                             disabled={isSubmitting}
                             render={<Button size="sm" variant="ghost" />}
                         >
-                            Cancel
+                            <T>Cancel</T>
                         </DialogClose>
                         <Button
                             isLoading={isSubmitting}
@@ -5854,7 +5952,7 @@ function CollectionsDeleteDialog() {
                             type="submit"
                             variant="destructive"
                         >
-                            Delete
+                            <T>Delete</T>
                         </Button>
                     </DialogFooter>
                 </form>
