@@ -122,6 +122,25 @@ export function SidebarHotkey({
     return null;
 }
 
+// Unlike Children.toArray(), forEach passes each element through with its
+// original key (and still unwraps lazy Flight children). SidebarMenu renders
+// either the raw children or a filtered array built from these elements, so
+// toArray's rekeying would remount the menu subtree when navigation flips
+// between the branches.
+function getChildArray(children: React.ReactNode): React.ReactNode[] {
+    const childArray: React.ReactNode[] = [];
+    React.Children.forEach(children, (child) => {
+        if (
+            child !== null &&
+            child !== undefined &&
+            typeof child !== "boolean"
+        ) {
+            childArray.push(child);
+        }
+    });
+    return childArray;
+}
+
 function getSidebarMenuLinkHref(child: React.ReactNode): string | null {
     if (
         React.isValidElement<{ href?: unknown }>(child) &&
@@ -135,7 +154,7 @@ function getSidebarMenuLinkHref(child: React.ReactNode): string | null {
 function getSidebarMenuPopupLinks(
     popup: React.ReactElement<{ children?: React.ReactNode }>
 ): React.ReactElement[] {
-    return React.Children.toArray(popup.props.children).filter(
+    return getChildArray(popup.props.children).filter(
         (child): child is React.ReactElement =>
             React.isValidElement(child) &&
             getSidebarMenuLinkHref(child) !== null
@@ -533,7 +552,7 @@ export function SidebarMenu({
         );
     }
 
-    const menuChildren = React.Children.toArray(children);
+    const menuChildren = getChildArray(children);
     const popup = findSidebarMenuPopup(menuChildren);
 
     if (!popup) {
@@ -548,7 +567,7 @@ export function SidebarMenu({
         );
     }
 
-    const popupChildren = React.Children.toArray(popup.props.children);
+    const popupChildren = getChildArray(popup.props.children);
     const isActive = (href: string) =>
         !!pathname && isPathnameActive(pathname, localizeHref(href), "exact");
     const promoted = findActiveSidebarMenuLink(popupChildren, isActive);
