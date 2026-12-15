@@ -580,11 +580,7 @@ function PainPointOptionItem({
                 onCheckedChange={handleCheckedChange}
             >
                 <Checkbox.Indicator className="text-primary-foreground data-checked:bg-primary data-indeterminate:text-foreground absolute -inset-px flex items-center justify-center rounded-lg data-unchecked:hidden">
-                    <Check
-                        aria-hidden
-                        className="size-3.5 sm:size-3"
-                        focusable="false"
-                    />
+                    <Check aria-hidden className="size-3.5 sm:size-3" />
                 </Checkbox.Indicator>
             </Checkbox.Root>
             <span className="grid min-w-0 flex-1 gap-0.5 text-sm leading-tight">

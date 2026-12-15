@@ -216,11 +216,7 @@ export function CarouselControls() {
                         disabled={undefined}
                         for={id}
                     >
-                        <ChevronLeft
-                            aria-hidden
-                            className="size-5"
-                            focusable="false"
-                        />
+                        <ChevronLeft aria-hidden className="size-5" />
                     </BlossomPrev>
                 }
                 size="icon"
@@ -234,11 +230,7 @@ export function CarouselControls() {
                         disabled={undefined}
                         for={id}
                     >
-                        <ChevronRight
-                            aria-hidden
-                            className="size-5"
-                            focusable="false"
-                        />
+                        <ChevronRight aria-hidden className="size-5" />
                     </BlossomNext>
                 }
                 size="icon"

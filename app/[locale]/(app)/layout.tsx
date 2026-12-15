@@ -27,11 +27,7 @@ export default function ApplicationLayout({
                     </HoverHotkeySurfaceProvider>
                 </SidebarProvider>
                 <ToTopButton>
-                    <ChevronUp
-                        aria-hidden
-                        className="size-4.5"
-                        focusable="false"
-                    />
+                    <ChevronUp aria-hidden className="size-4.5" />
                     <T>Back to top</T>
                 </ToTopButton>
             </PageShell>

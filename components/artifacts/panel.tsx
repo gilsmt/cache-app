@@ -1080,7 +1080,7 @@ export function SidePanelTrigger() {
             title={triggerTitle}
             variant={isOpen ? "secondary" : "ghost"}
         >
-            <PanelRight aria-hidden className="size-4" focusable="false" />
+            <PanelRight aria-hidden className="size-4" />
         </Button>
     );
 }
@@ -1282,7 +1282,6 @@ function SidePanelEmpty() {
                     <Globe
                         aria-hidden
                         className="text-muted-foreground relative z-20 size-5.5"
-                        focusable="false"
                     />
                 </Placeholder>
             </div>
@@ -1320,7 +1319,7 @@ function SidePanelRecentItem({ item }: SidePanelRecentItemProps) {
                 title={item.url}
                 variant="ghost"
             >
-                <Globe aria-hidden className="size-3.5" focusable="false" />
+                <Globe aria-hidden className="size-3.5" />
                 <span className="min-w-0 truncate">{label}</span>
             </Button>
         </li>
@@ -1485,7 +1484,7 @@ function SidePanelTabFavicon({ faviconSrc }: SidePanelTabFaviconProps) {
                     width={14}
                 />
             ) : (
-                <Globe className="size-full" focusable="false" />
+                <Globe className="size-full" />
             )}
         </span>
     );
@@ -1512,9 +1511,9 @@ function SidePanelTabCopyLinkButton({ url }: SidePanelTabCopyLinkButtonProps) {
             variant="ghost"
         >
             {isCopied ? (
-                <CheckIcon aria-hidden className="size-4" focusable="false" />
+                <CheckIcon aria-hidden className="size-4" />
             ) : (
-                <Copy aria-hidden className="size-3.5" focusable="false" />
+                <Copy aria-hidden className="size-3.5" />
             )}
         </Button>
     );
@@ -1540,14 +1539,13 @@ function SidePanelTabNewMenu() {
                     />
                 }
             >
-                <PlusIcon aria-hidden className="size-4.5" focusable="false" />
+                <PlusIcon aria-hidden className="size-4.5" />
             </MenuTrigger>
             <MenuPopup align="end" className="w-72">
                 <MenuItem onClick={handleCreateNote}>
                     <SquarePen
                         aria-hidden
                         className="text-muted-foreground size-4"
-                        focusable="false"
                     />
                     <T>Add new</T>
                 </MenuItem>
@@ -1586,7 +1584,6 @@ function SidePanelNewMenuItem({ item }: SidePanelNewMenuItemProps) {
             <Globe
                 aria-hidden
                 className="text-muted-foreground size-4 shrink-0"
-                focusable="false"
             />
             <span className="min-w-0 flex-1 truncate">{label}</span>
             <span className="sr-only">

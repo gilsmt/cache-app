@@ -225,7 +225,6 @@ export function AccountMenuFooter() {
                     <Ellipsis
                         aria-hidden
                         className="inline-block size-3.5 shrink-0"
-                        focusable="false"
                     />
                 </AccountActionsSubMenu>
             </div>
@@ -268,7 +267,6 @@ export function AccountMenuTriggerValue() {
             <ChevronDown
                 aria-hidden
                 className="text-muted-foreground pointer-events-none invisible inline-block size-4 shrink-0 opacity-80 group-hover:visible group-focus-visible:visible group-data-popup-open:visible group-data-popup-open:opacity-30"
-                focusable="false"
             />
             <Kbd
                 className="invisible ml-auto bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-data-popup-open:visible"

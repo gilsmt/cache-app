@@ -710,7 +710,7 @@ function AutomationComposerOptionTrigger({
                 />
             }
         >
-            <Icon aria-hidden className="size-3.5" focusable="false" />
+            <Icon aria-hidden className="size-3.5" />
             <span className="min-w-0 truncate">{children}</span>
         </ComboboxTrigger>
     );
@@ -833,11 +833,7 @@ function AutomationComposerScheduleSelect<Value extends string | number>({
                     />
                 }
             >
-                <CalendarDays
-                    aria-hidden
-                    className="size-3.5"
-                    focusable="false"
-                />
+                <CalendarDays aria-hidden className="size-3.5" />
                 <span className="min-w-0 truncate">
                     <Select.Value />
                 </span>

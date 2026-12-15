@@ -5826,11 +5826,7 @@ function ItemsListGroupOverview({
     return (
         <ItemsListIntro {...props}>
             <div className="flex items-center gap-1.5">
-                <Astroid
-                    aria-hidden
-                    className="text-muted-foreground size-4"
-                    focusable="false"
-                />
+                <Astroid aria-hidden className="text-muted-foreground size-4" />
                 <GradientWaveText
                     ariaLabel="Overview"
                     className="text-muted-foreground w-fit text-xs font-medium"
@@ -6403,7 +6399,6 @@ function AssistantViewAttachment({ view }: AssistantViewAttachmentProps) {
                 <ChevronDown
                     aria-hidden
                     className="text-muted-foreground size-3.5 shrink-0"
-                    focusable="false"
                 />
             </PopoverTrigger>
             <PopoverPopup
@@ -6471,7 +6466,7 @@ function AssistantViewAttachmentThumbnails({
                 aria-hidden="true"
                 className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md"
             >
-                <FolderOpen className="size-4" focusable="false" />
+                <FolderOpen className="size-4" />
             </span>
         );
     }
@@ -6536,7 +6531,7 @@ function AssistantViewItemThumbnail({
                 aria-hidden="true"
                 className={`bg-muted text-muted-foreground flex items-center justify-center ${className}`}
             >
-                <Icon className="size-4" focusable="false" />
+                <Icon className="size-4" />
             </span>
         );
     }

@@ -502,11 +502,7 @@ function ThreadsListTrigger({
             render={render ?? <SidebarItem render={<button type="button" />} />}
         >
             <span className="min-w-0 text-xs">{children}</span>
-            <ChevronDownFilledIcon
-                aria-hidden
-                className="-ml-0.5"
-                focusable="false"
-            />
+            <ChevronDownFilledIcon aria-hidden className="-ml-0.5" />
         </CollapsibleTrigger>
     );
 }
@@ -546,11 +542,7 @@ function ThreadsListClear({
             title={clearLabel}
             variant="ghost"
         >
-            <X
-                aria-hidden
-                className="inline-block size-3.5 shrink-0"
-                focusable="false"
-            />
+            <X aria-hidden className="inline-block size-3.5 shrink-0" />
         </Button>
     );
 }
@@ -580,11 +572,7 @@ function ThreadsListMenu(props: React.ComponentProps<typeof MenuTrigger>) {
                     />
                 }
             >
-                <ListFilter
-                    aria-hidden
-                    className="size-3.5"
-                    focusable="false"
-                />
+                <ListFilter aria-hidden className="size-3.5" />
             </MenuTrigger>
             <MenuPopup align="start" positionMethod="fixed" side="bottom">
                 <MenuRadioGroup onValueChange={handleViewChange} value={view}>
@@ -596,7 +584,6 @@ function ThreadsListMenu(props: React.ComponentProps<typeof MenuTrigger>) {
                             <LayoutList
                                 aria-hidden
                                 className="text-muted-foreground size-4"
-                                focusable="false"
                             />
                             <T>Show all</T>
                         </span>
@@ -606,7 +593,6 @@ function ThreadsListMenu(props: React.ComponentProps<typeof MenuTrigger>) {
                             <ArchiveX
                                 aria-hidden
                                 className="text-muted-foreground size-4"
-                                focusable="false"
                             />
                             <T>Exclude archives</T>
                         </span>
@@ -851,7 +837,7 @@ function ThreadsListItem({
 function ThreadsListItemIcon() {
     return (
         <span className="bg-muted/90 pointer-events-none absolute top-1/2 left-1.25 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md">
-            <MessageCircle aria-hidden className="size-4" focusable="false" />
+            <MessageCircle aria-hidden className="size-4" />
         </span>
     );
 }
@@ -920,17 +906,9 @@ function ThreadsListItemActions() {
                 variant="ghost"
             >
                 {thread.isArchived ? (
-                    <ArchiveRestore
-                        aria-hidden
-                        className="size-3.5"
-                        focusable="false"
-                    />
+                    <ArchiveRestore aria-hidden className="size-3.5" />
                 ) : (
-                    <Archive
-                        aria-hidden
-                        className="size-3.5"
-                        focusable="false"
-                    />
+                    <Archive aria-hidden className="size-3.5" />
                 )}
             </Button>
             {thread.isArchived ? (
@@ -942,11 +920,7 @@ function ThreadsListItemActions() {
                     title={deleteLabel}
                     variant="ghost"
                 >
-                    <Trash2
-                        aria-hidden
-                        className="size-3.5"
-                        focusable="false"
-                    />
+                    <Trash2 aria-hidden className="size-3.5" />
                 </Button>
             ) : null}
         </div>

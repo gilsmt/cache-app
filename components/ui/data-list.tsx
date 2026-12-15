@@ -100,7 +100,6 @@ export function DataListSectionTrigger({
             <ChevronDown
                 aria-hidden
                 className="size-3.5 -rotate-90 transition-transform group-data-open/collapsible:rotate-0 group-data-open/collapsible:opacity-0 group-data-open/collapsible:group-hover:opacity-100"
-                focusable="false"
             />
             {trailing}
         </CollapsibleTrigger>

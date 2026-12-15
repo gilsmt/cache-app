@@ -273,11 +273,7 @@ export default async function Home() {
                             target="_blank"
                             variant="link"
                         >
-                            <GithubIcon
-                                aria-hidden
-                                className="size-4.5"
-                                focusable="false"
-                            />
+                            <GithubIcon aria-hidden className="size-4.5" />
                             &nbsp;<T>Open-source. Truly yours</T>
                         </ButtonLink>
                         <Separator
@@ -290,39 +286,25 @@ export default async function Home() {
                                 <T>Alternative for</T>
                             </span>
                             <span title="MyMind">
-                                <MyMindIcon
-                                    aria-hidden
-                                    className="size-4.5"
-                                    focusable="false"
-                                />
+                                <MyMindIcon aria-hidden className="size-4.5" />
                             </span>
                             <span title="Raindrop.io">
                                 <RaindropIcon
                                     aria-hidden
                                     className="size-4.5"
-                                    focusable="false"
                                 />
                             </span>
                             <span title="Karakeep">
                                 <KarakeepIcon
                                     aria-hidden
                                     className="size-4.5"
-                                    focusable="false"
                                 />
                             </span>
                             <span title="Resurf">
-                                <ResurfIcon
-                                    aria-hidden
-                                    className="size-4.5"
-                                    focusable="false"
-                                />
+                                <ResurfIcon aria-hidden className="size-4.5" />
                             </span>
                             <span title="Pocket">
-                                <PocketIcon
-                                    aria-hidden
-                                    className="size-4.5"
-                                    focusable="false"
-                                />
+                                <PocketIcon aria-hidden className="size-4.5" />
                             </span>
                             <span className="sr-only">
                                 <T>

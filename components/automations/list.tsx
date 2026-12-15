@@ -406,11 +406,7 @@ function AutomationsListEmpty({
                 className
             )}
         >
-            <Zap
-                aria-hidden
-                className="text-muted-foreground size-5"
-                focusable="false"
-            />
+            <Zap aria-hidden className="text-muted-foreground size-5" />
             <p className="text-foreground text-sm font-medium">
                 <T>No automations yet</T>
             </p>
@@ -519,7 +515,7 @@ function AutomationsListItemIcon({
                 className
             )}
         >
-            <Icon aria-hidden className="size-4" focusable="false" />
+            <Icon aria-hidden className="size-4" />
         </span>
     );
 }
@@ -834,7 +830,7 @@ function AutomationsListItemMenu() {
                     />
                 }
             >
-                <Ellipsis aria-hidden className="size-4" focusable="false" />
+                <Ellipsis aria-hidden className="size-4" />
             </MenuTrigger>
             <MenuPopup align="end" className="min-w-40">
                 <MenuItem
@@ -844,7 +840,6 @@ function AutomationsListItemMenu() {
                     <Play
                         aria-hidden
                         className="text-muted-foreground size-4"
-                        focusable="false"
                     />
                     <T>Run now</T>
                 </MenuItem>
@@ -852,7 +847,6 @@ function AutomationsListItemMenu() {
                     <Pencil
                         aria-hidden
                         className="text-muted-foreground size-4"
-                        focusable="false"
                     />
                     <T>Edit</T>
                 </MenuItem>
@@ -861,7 +855,6 @@ function AutomationsListItemMenu() {
                         <Pause
                             aria-hidden
                             className="text-muted-foreground size-4"
-                            focusable="false"
                         />
                         <T>Pause</T>
                     </MenuItem>
@@ -875,7 +868,6 @@ function AutomationsListItemMenu() {
                         <Play
                             aria-hidden
                             className="text-muted-foreground size-4"
-                            focusable="false"
                         />
                         {canResume ? <T>Resume</T> : <T>Enable</T>}
                     </MenuItem>
@@ -889,7 +881,6 @@ function AutomationsListItemMenu() {
                     <Trash2
                         aria-hidden
                         className="text-muted-foreground size-4"
-                        focusable="false"
                     />
                     <T>Delete</T>
                 </MenuItem>

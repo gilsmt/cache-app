@@ -56,11 +56,7 @@ async function NewThreadPageBody() {
                 <header className="mx-auto flex w-full max-w-3xl flex-col gap-1 px-6 pt-2 pb-4">
                     <h1 className="text-foreground flex min-w-0 items-center gap-3 text-sm font-semibold tracking-tight">
                         <span className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-lg">
-                            <MessageCircle
-                                aria-hidden
-                                className="size-4"
-                                focusable="false"
-                            />
+                            <MessageCircle aria-hidden className="size-4" />
                         </span>
                         <span>
                             <T>New thread</T>

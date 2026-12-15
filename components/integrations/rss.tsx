@@ -237,7 +237,6 @@ function RssFeedItem({ children, feed }: RssFeedItemProps) {
                 <Rss
                     aria-hidden
                     className="text-muted-foreground size-4 shrink-0"
-                    focusable="false"
                 />
                 {children}
             </div>
@@ -282,7 +281,7 @@ function RssFeedItemControls({
             size="icon"
             variant="ghost"
         >
-            <Trash2 aria-hidden className="size-4" focusable="false" />
+            <Trash2 aria-hidden className="size-4" />
         </Button>
     );
 }

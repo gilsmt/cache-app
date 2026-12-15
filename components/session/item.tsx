@@ -989,11 +989,7 @@ function ItemCardToolbar({
                         key="loading"
                         transition={slotTransition}
                     >
-                        <Spinner
-                            aria-hidden
-                            className="mx-1 size-3.5"
-                            focusable="false"
-                        />
+                        <Spinner aria-hidden className="mx-1 size-3.5" />
                     </ItemCardToolbarSlot>
                 ) : null}
                 {!isVideoLoading && shouldLoadVideo ? (
@@ -1012,11 +1008,7 @@ function ItemCardToolbar({
                             onClick={onToggleSound}
                             onKeyDown={handleCardKeyDown}
                         >
-                            <SoundIcon
-                                aria-hidden
-                                className="size-3.5"
-                                focusable="false"
-                            />
+                            <SoundIcon aria-hidden className="size-3.5" />
                         </ToolbarButton>
                     </ItemCardToolbarSlot>
                 ) : null}
@@ -1042,7 +1034,6 @@ function ItemCardToolbar({
                                     "size-3.5",
                                     isFavorite && "fill-current"
                                 )}
-                                focusable="false"
                             />
                         </ToolbarButton>
                     </ItemCardToolbarSlot>
@@ -1054,11 +1045,7 @@ function ItemCardToolbar({
                 onClick={handleOpenClick}
                 onKeyDown={handleCardKeyDown}
             >
-                <ArrowUpRight
-                    aria-hidden
-                    className="size-3.5"
-                    focusable="false"
-                />
+                <ArrowUpRight aria-hidden className="size-3.5" />
             </ToolbarButton>
         </Toolbar>
     );
@@ -1091,7 +1078,6 @@ function ItemCardSmartCollectionsIndicator() {
             aria-hidden="true"
             className="size-4"
             fill="none"
-            focusable="false"
             role="img"
             viewBox="0 0 24 24"
         >

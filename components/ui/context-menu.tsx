@@ -163,7 +163,6 @@ export function ContextMenuSubTrigger({
             <ChevronRightIcon
                 aria-hidden
                 className="text-muted-foreground ms-auto -me-0.5 size-4 group-data-popup-open/trigger:opacity-50"
-                focusable="false"
             />
         </ContextMenuPrimitive.SubmenuTrigger>
     );

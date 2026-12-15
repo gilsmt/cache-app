@@ -21,7 +21,7 @@ export function OfflineBadge() {
                 title={label}
                 variant="outline"
             >
-                <RadioOff aria-hidden className="size-4" focusable="false" />
+                <RadioOff aria-hidden className="size-4" />
                 <span data-sidebar-collapsible="">Offline</span>
                 <span className="sr-only">{label}</span>
             </Badge>

@@ -90,7 +90,6 @@ function CommentsListEmpty() {
             <MessageSquare
                 aria-hidden
                 className="text-muted-foreground size-5"
-                focusable="false"
             />
             <p className="text-foreground text-sm font-medium">
                 <T>No comments yet</T>
@@ -160,7 +159,7 @@ function CommentsListItemIcon() {
 
     return (
         <div className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-lg">
-            <HostIcon aria-hidden className="size-5" focusable="false" />
+            <HostIcon aria-hidden className="size-5" />
         </div>
     );
 }

@@ -157,7 +157,6 @@ export function Oembed({ title, url }: OembedProps) {
                             isLoading &&
                                 "animate-spin motion-reduce:animate-none"
                         )}
-                        focusable="false"
                     />
                 </Button>
 
@@ -180,11 +179,7 @@ export function Oembed({ title, url }: OembedProps) {
                     title={openExternalLabel}
                     variant="ghost"
                 >
-                    <ExternalLinkIcon
-                        aria-hidden
-                        className="size-3.5"
-                        focusable="false"
-                    />
+                    <ExternalLinkIcon aria-hidden className="size-3.5" />
                 </ButtonLink>
             </div>
 

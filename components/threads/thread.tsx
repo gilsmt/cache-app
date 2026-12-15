@@ -332,7 +332,6 @@ export function Thread({
                                             <MessageCircle
                                                 aria-hidden
                                                 className="size-5"
-                                                focusable="false"
                                             />
                                         </span>
                                         <p className="text-muted-foreground text-sm">
@@ -359,7 +358,7 @@ export function Thread({
                     </StickToBottomContent>
                 </StickToBottomViewport>
                 <StickToBottomButton aria-label={gt("Scroll to bottom")}>
-                    <ArrowDown aria-hidden focusable="false" />
+                    <ArrowDown aria-hidden />
                 </StickToBottomButton>
             </div>
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-6 pb-6">
@@ -386,7 +385,7 @@ export function Thread({
                                 type="button"
                                 variant="outline"
                             >
-                                <RotateCcw aria-hidden focusable="false" />
+                                <RotateCcw aria-hidden />
                                 <T>Retry</T>
                             </Button>
                         </AlertAction>
@@ -653,7 +652,6 @@ function ThreadToolRow({ name, state }: ThreadToolRowProps) {
                 <TriangleAlert
                     aria-hidden
                     className="text-destructive size-3.5"
-                    focusable="false"
                 />
                 <span className="flex items-baseline gap-1">
                     <ThreadToolLabel name={name} />
@@ -675,7 +673,7 @@ function ThreadToolRow({ name, state }: ThreadToolRowProps) {
 
     return (
         <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
-            <ToolIcon aria-hidden className="size-3.5" focusable="false" />
+            <ToolIcon aria-hidden className="size-3.5" />
             <ThreadToolLabel name={name} />
         </div>
     );
@@ -758,7 +756,7 @@ function ThreadListErrorView({
     return (
         <div className="mx-auto flex w-full max-w-3xl flex-col px-6 py-6">
             <Alert variant="error">
-                <CircleAlert aria-hidden focusable="false" />
+                <CircleAlert aria-hidden />
                 <AlertTitle>
                     <T>Something went wrong</T>
                 </AlertTitle>

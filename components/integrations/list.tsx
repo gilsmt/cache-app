@@ -452,11 +452,7 @@ function IntegrationsListTrigger({
                 }
             >
                 <span className="min-w-0 text-xs">{children}</span>
-                <ChevronDownFilledIcon
-                    aria-hidden
-                    className="-ml-0.5"
-                    focusable="false"
-                />
+                <ChevronDownFilledIcon aria-hidden className="-ml-0.5" />
                 <Kbd className="invisible ml-auto bg-transparent opacity-80 group-hover:visible group-focus-visible:visible group-data-open/collapsible:hidden">
                     <KbdCombo keys="mod+shift+i" />
                 </Kbd>
@@ -549,11 +545,7 @@ function IntegrationsListOverflowPreview() {
                 return (
                     <Avatar className="size-5 rounded-md" key={integration.id}>
                         <AvatarFallback className="bg-background ring-border rounded-md ring-1 ring-inset">
-                            <PreviewIcon
-                                aria-hidden
-                                className="size-3.5"
-                                focusable="false"
-                            />
+                            <PreviewIcon aria-hidden className="size-3.5" />
                         </AvatarFallback>
                     </Avatar>
                 );
@@ -630,11 +622,7 @@ function IntegrationsListItemIcon() {
     return (
         <Avatar aria-hidden className="size-6 rounded-md">
             <AvatarFallback className="rounded-md">
-                <IntegrationIcon
-                    aria-hidden
-                    className="size-3.5 shrink-0"
-                    focusable="false"
-                />
+                <IntegrationIcon aria-hidden className="size-3.5 shrink-0" />
             </AvatarFallback>
         </Avatar>
     );
@@ -792,7 +780,6 @@ function IntegrationsListDisclaimer() {
                         <ArrowUpRight
                             aria-hidden
                             className="text-muted-foreground inline-block size-3 shrink-0"
-                            focusable="false"
                         />
                     </Link>
                 </p>

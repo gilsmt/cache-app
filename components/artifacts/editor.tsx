@@ -984,13 +984,9 @@ function EditorExportControls() {
                 variant="ghost"
             >
                 {isCopied ? (
-                    <CheckIcon
-                        aria-hidden
-                        className="size-3.5"
-                        focusable="false"
-                    />
+                    <CheckIcon aria-hidden className="size-3.5" />
                 ) : (
-                    <Copy aria-hidden className="size-3.5" focusable="false" />
+                    <Copy aria-hidden className="size-3.5" />
                 )}
             </Button>
             <Menu>

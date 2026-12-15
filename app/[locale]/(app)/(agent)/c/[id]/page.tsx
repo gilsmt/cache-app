@@ -124,13 +124,9 @@ function ThreadPageHeader({ thread }: { thread: ThreadDetail }) {
             <h1 className="text-foreground flex min-w-0 items-center gap-3 text-sm font-semibold tracking-tight">
                 <span className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-lg">
                     {thread.run ? (
-                        <Zap aria-hidden className="size-4" focusable="false" />
+                        <Zap aria-hidden className="size-4" />
                     ) : (
-                        <MessageCircle
-                            aria-hidden
-                            className="size-4"
-                            focusable="false"
-                        />
+                        <MessageCircle aria-hidden className="size-4" />
                     )}
                 </span>
                 <span className="truncate">{thread.title}</span>

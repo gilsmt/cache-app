@@ -11,7 +11,6 @@ export function GithubIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 24 24"
         >
             <path
@@ -31,7 +30,6 @@ export function TikTokIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 352.28 398.67"
         >
             <path
@@ -67,7 +65,6 @@ export function InstagramIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 2500 2500"
         >
             <defs>
@@ -113,7 +110,6 @@ export function PinterestIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 256 256"
         >
             <path
@@ -133,7 +129,6 @@ export function RedditIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 256 256"
             x="0px"
             xmlSpace="preserve"
@@ -334,7 +329,6 @@ export function PhotosIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             preserveAspectRatio="xMidYMid"
             viewBox="0 0 256 256"
         >
@@ -368,7 +362,6 @@ export function XSocialIcon({
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
             fill="none"
-            focusable="false"
             viewBox="0 0 1200 1227"
         >
             <path
@@ -388,7 +381,6 @@ export function YouTubeIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 24 24"
         >
             <path
@@ -409,7 +401,6 @@ export function ChromeIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             preserveAspectRatio="xMidYMid"
             viewBox="0 0 190.5 190.5"
         >
@@ -446,7 +437,6 @@ export function GoogleIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-5 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 48 48"
         >
             <path
@@ -478,7 +468,6 @@ export function NotionIcon({
             {...props}
             aria-hidden="true"
             className={cn("inline-block size-4 shrink-0", className)}
-            focusable="false"
             height="268"
             preserveAspectRatio="xMidYMid"
             viewBox="0 0 256 268"
@@ -502,7 +491,6 @@ export function GoogleDocsIcon({
             {...props}
             aria-hidden="true"
             className={cn("inline-block size-4 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 64 88"
             x="0px"
             xmlSpace="preserve"
@@ -531,7 +519,6 @@ export function CheckmarkIcon({
             aria-label="Checkmark"
             className={cn("size-6 shrink-0", className)}
             fill="none"
-            focusable="false"
             height="24"
             role="img"
             stroke="currentColor"
@@ -553,7 +540,6 @@ export function PriorityNoneIcon({
             {...props}
             aria-label="No priority"
             className={cn("size-4 shrink-0", className)}
-            focusable="false"
             height="16"
             role="img"
             viewBox="0 0 16 16"
@@ -603,7 +589,6 @@ export function ChevronDownFilledIcon({
                 className
             )}
             fill="currentColor"
-            focusable="false"
             height="16"
             role="img"
             viewBox="0 0 16 16"
@@ -624,7 +609,6 @@ export function CrownFilledIcon({
             aria-label="Crown"
             className={cn("inline-block size-4 shrink-0", className)}
             fill="currentColor"
-            focusable="false"
             height="16"
             role="img"
             viewBox="0 0 16 16"
@@ -645,7 +629,6 @@ export function GDPRIcon({
             aria-label="GDPR"
             className={cn("inline-block size-5 shrink-0", className)}
             fill="none"
-            focusable="false"
             height="28"
             role="img"
             viewBox="0 0 52 52"
@@ -669,7 +652,6 @@ export function ShareArrowSolidIcon({
             aria-label="Share arrow"
             className={cn("inline-block size-5 shrink-0", className)}
             fill="currentColor"
-            focusable="false"
             height="28"
             role="img"
             viewBox="0 0 48 48"
@@ -692,7 +674,6 @@ export function ModelContextProtocolIcon({
             className={cn("inline-block size-5 shrink-0", className)}
             fill="currentColor"
             fillRule="evenodd"
-            focusable="false"
             height="28"
             role="img"
             viewBox="0 0 24 24"
@@ -714,7 +695,6 @@ export function OpenAIIcon({
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
             fill="currentColor"
-            focusable="false"
             viewBox="0 0 24 24"
         >
             <path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z" />
@@ -732,7 +712,6 @@ export function ClaudeIcon({
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
             fill="currentColor"
-            focusable="false"
             preserveAspectRatio="xMidYMid"
             viewBox="0 0 256 257"
         >
@@ -755,7 +734,6 @@ export function PerplexityIcon({
             className={cn("size-6 shrink-0", className)}
             fill="currentColor"
             fillRule="evenodd"
-            focusable="false"
             viewBox="0 0 24 24"
         >
             <path
@@ -776,7 +754,6 @@ export function GeminiIcon({
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
             fill="currentColor"
-            focusable="false"
             viewBox="0 0 24 24"
         >
             <path d="M20.2246 10.888C18.6066 10.1911 17.1915 9.23659 15.9769 8.02312C14.7634 6.80966 13.8077 5.39335 13.112 3.7754C12.846 3.15614 12.63 2.51778 12.4653 1.86392C12.4116 1.65034 12.2207 1.5 12 1.5C11.7793 1.5 11.5884 1.65034 11.5347 1.86392C11.37 2.51778 11.1552 3.15375 10.888 3.7754C10.1911 5.39335 9.23659 6.80966 8.02312 8.02312C6.80966 9.2354 5.39335 10.1911 3.7754 10.888C3.15614 11.154 2.51778 11.37 1.86392 11.5347C1.65034 11.5884 1.5 11.7793 1.5 12C1.5 12.2207 1.65034 12.4116 1.86392 12.4653C2.51778 12.63 3.15375 12.8448 3.7754 13.112C5.39335 13.8089 6.80847 14.7634 8.02312 15.9769C9.23659 17.1903 10.1923 18.6066 10.888 20.2246C11.1552 20.8451 11.37 21.4822 11.5347 22.1361C11.5607 22.2399 11.6206 22.332 11.7049 22.3979C11.7891 22.4638 11.893 22.4998 12 22.5C12.2207 22.5 12.4116 22.3497 12.4653 22.1361C12.63 21.4822 12.8448 20.8462 13.112 20.2246C13.8089 18.6066 14.7634 17.1915 15.9769 15.9769C17.1903 14.7634 18.6066 13.8077 20.2246 13.112C20.8451 12.8448 21.4822 12.63 22.1361 12.4653C22.2399 12.4393 22.332 12.3794 22.3979 12.2951C22.4638 12.2109 22.4998 12.107 22.5 12C22.5 11.7793 22.3497 11.5884 22.1361 11.5347C21.4822 11.37 20.8462 11.1552 20.2246 10.888Z" />
@@ -794,7 +771,6 @@ export function GrokIcon({
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
             fill="currentColor"
-            focusable="false"
             viewBox="0 0 24 24"
         >
             <path d="M9.23842 15.4055L17.3051 9.26292C17.7007 8.9618 18.2658 9.07925 18.4543 9.54702C19.446 12.0138 19.0029 14.9784 17.0297 17.0138C15.0566 19.0492 12.3111 19.4954 9.80163 18.4789L7.06027 19.7882C10.9922 22.5604 15.7667 21.8748 18.7504 18.795C21.117 16.3538 21.8498 13.0262 21.1646 10.0254L21.1708 10.0318C20.1769 5.62354 21.4151 3.86151 23.9515 0.258408C23.9703 0.231693 23.9351 0.202703 23.9123 0.226139L20.7939 3.44289V3.43221L9.23842 15.4055Z" />
@@ -813,7 +789,6 @@ export function CursorIcon({
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
             fill="currentColor"
-            focusable="false"
             viewBox="0 0 466.73 532.09"
         >
             <path d="M457.43,125.94L244.42,2.96c-6.84-3.95-15.28-3.95-22.12,0L9.3,125.94c-5.75,3.32-9.3,9.46-9.3,16.11v247.99c0,6.65,3.55,12.79,9.3,16.11l213.01,122.98c6.84,3.95,15.28,3.95,22.12,0l213.01-122.98c5.75-3.32,9.3-9.46,9.3-16.11v-247.99c0-6.65-3.55-12.79-9.3-16.11h-.01ZM444.05,151.99l-205.63,356.16c-1.39,2.4-5.06,1.42-5.06-1.36v-233.21c0-4.66-2.49-8.97-6.53-11.31L24.87,145.67c-2.4-1.39-1.42-5.06,1.36-5.06h411.26c5.84,0,9.49,6.33,6.57,11.39h-.01Z" />
@@ -832,7 +807,6 @@ export function CodexIcon({
             className={cn("size-6 shrink-0", className)}
             fill="currentColor"
             fillRule="evenodd"
-            focusable="false"
             viewBox="0 0 24 24"
         >
             <path
@@ -850,7 +824,6 @@ export function V0Icon({ className, ...props }: React.SVGProps<SVGSVGElement>) {
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
             fill="currentColor"
-            focusable="false"
             viewBox="0 0 147 70"
         >
             <path d="M56 50.2031V14H70V60.1562C70 65.5928 65.5928 70 60.1562 70C57.5605 70 54.9982 68.9992 53.1562 67.1573L0 14H19.7969L56 50.2031Z" />
@@ -869,7 +842,6 @@ export function MarkdownIcon({
             aria-hidden="true"
             className={cn("inline-block size-4 shrink-0", className)}
             fill="none"
-            focusable="false"
             stroke="currentColor"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -904,7 +876,6 @@ export function RaindropIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 38 31"
         >
             <defs>
@@ -958,7 +929,6 @@ export function MyMindIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 24 32"
         >
             <path
@@ -988,7 +958,6 @@ export function KarakeepIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             viewBox="27 26 96 96"
         >
             <path
@@ -1010,7 +979,6 @@ export function ResurfIcon({
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
             fill="none"
-            focusable="false"
             viewBox="0 0 130 145"
         >
             <path
@@ -1032,7 +1000,6 @@ export function PocketIcon({
             {...props}
             aria-hidden="true"
             className={cn("size-6 shrink-0", className)}
-            focusable="false"
             viewBox="0 0 448 512"
         >
             <path

@@ -1034,7 +1034,6 @@ function SceneSidebar({ scene }: SceneSidebarProps) {
                 <ChevronDownFilledIcon
                     aria-hidden
                     className="-ml-0.5 size-3 rotate-90"
-                    focusable="false"
                 />
                 <span className="text-muted-foreground/70 ml-auto flex items-center gap-2">
                     <ListFilter className="size-3" />
@@ -1112,7 +1111,6 @@ function SceneGroupHeader({ count, isOpen, label }: SceneGroupHeaderProps) {
             <ChevronDownFilledIcon
                 aria-hidden
                 className={cn("-ml-0.5 size-3", isOpen && "rotate-90")}
-                focusable="false"
             />
         </div>
     );
@@ -1135,7 +1133,7 @@ function SceneCollectionRow({ collection }: SceneCollectionRowProps) {
                     color: `color-mix(in srgb, ${collection.color}, light-dark(black, white) 20%)`,
                 }}
             >
-                <Icon aria-hidden className="size-3" focusable="false" />
+                <Icon aria-hidden className="size-3" />
             </span>
             <span className="text-foreground/90 truncate text-[10px] font-medium">
                 {m(collection.name)}
@@ -1261,13 +1259,11 @@ function SceneCardView({ card }: SceneCardViewProps) {
                     <Squircle
                         aria-hidden
                         className="text-muted-foreground size-3 shrink-0"
-                        focusable="false"
                     />
                 ) : (
                     <SquircleDashed
                         aria-hidden
                         className="text-muted-foreground size-3 shrink-0"
-                        focusable="false"
                     />
                 )}
                 <span className="text-foreground truncate text-[9px]">
@@ -1487,7 +1483,6 @@ function FailedPreview() {
             <GlobeX
                 aria-hidden
                 className="text-muted-foreground size-4 opacity-50"
-                focusable="false"
             />
         </div>
     );

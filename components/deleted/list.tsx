@@ -316,7 +316,7 @@ function DeletedListDeleteAllButton() {
                 />
             }
         >
-            <Trash aria-hidden className="size-4" focusable="false" />
+            <Trash aria-hidden className="size-4" />
             <T>Delete all</T>
         </DialogTrigger>
     );
@@ -344,11 +344,7 @@ function DeletedListEmpty() {
 
     return (
         <div className="bg-muted/50 flex min-h-64 flex-col items-center justify-center gap-2 rounded-2xl p-8 text-center">
-            <RotateCcw
-                aria-hidden
-                className="text-muted-foreground size-5"
-                focusable="false"
-            />
+            <RotateCcw aria-hidden className="text-muted-foreground size-5" />
             <p className="text-foreground text-sm font-medium">
                 <T>Nothing to restore right now</T>
             </p>
@@ -369,7 +365,7 @@ function DeletedListItemIcon() {
 
     return (
         <div className="bg-muted text-muted-foreground flex size-12 shrink-0 items-center justify-center rounded-lg">
-            <HostIcon aria-hidden className="size-5" focusable="false" />
+            <HostIcon aria-hidden className="size-5" />
         </div>
     );
 }
@@ -433,7 +429,7 @@ function DeletedListItemControls() {
                 payload={{ kind: "restore", item } satisfies TrashAction}
                 render={<Button size="sm" variant="outline" />}
             >
-                <RotateCcw aria-hidden className="size-4" focusable="false" />
+                <RotateCcw aria-hidden className="size-4" />
                 <T>Restore</T>
             </DialogTrigger>
             <DialogTrigger
@@ -441,7 +437,7 @@ function DeletedListItemControls() {
                 payload={{ kind: "purge", item } satisfies TrashAction}
                 render={<Button size="sm" variant="destructive" />}
             >
-                <Trash aria-hidden className="size-4" focusable="false" />
+                <Trash aria-hidden className="size-4" />
                 <T>Delete forever</T>
             </DialogTrigger>
         </div>

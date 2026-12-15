@@ -352,20 +352,12 @@ export function SidebarTriggerIcon() {
 
     if (isOpen) {
         return (
-            <PanelLeft
-                aria-hidden
-                className="inline-block size-4 shrink-0"
-                focusable="false"
-            />
+            <PanelLeft aria-hidden className="inline-block size-4 shrink-0" />
         );
     }
 
     return (
-        <PanelLeftOpen
-            aria-hidden
-            className="inline-block size-4 shrink-0"
-            focusable="false"
-        />
+        <PanelLeftOpen aria-hidden className="inline-block size-4 shrink-0" />
     );
 }
 

@@ -2753,11 +2753,7 @@ function CollectionsListTriggerImpl({
                 {children}&nbsp;
                 <TextMorph className="mx-0.5 opacity-80">{count}</TextMorph>
             </span>
-            <ChevronDownFilledIcon
-                aria-hidden
-                className="-ml-0.5"
-                focusable="false"
-            />
+            <ChevronDownFilledIcon aria-hidden className="-ml-0.5" />
         </CollapsibleTrigger>
     );
 }
@@ -2803,7 +2799,6 @@ function CollectionsListSummaryTrigger({
                     <LibraryBig
                         aria-hidden
                         className="text-muted-foreground inline-block size-3.5 shrink-0"
-                        focusable="false"
                     />
                     <span className="min-w-0 truncate text-xs">
                         {session?.user.name ?? <T>Account</T>}
@@ -2811,7 +2806,6 @@ function CollectionsListSummaryTrigger({
                     <ChevronRight
                         aria-hidden
                         className="text-muted-foreground inline-block size-3.5 shrink-0"
-                        focusable="false"
                     />
                     <span className="min-w-0 truncate text-xs">
                         {sectionTitle}
@@ -2829,7 +2823,6 @@ function CollectionsListSummaryTrigger({
                                             <Icon
                                                 aria-hidden
                                                 className="text-muted-foreground size-4 sm:size-3.5"
-                                                focusable="false"
                                             />
                                             {count}
                                         </DataListValue>
@@ -3053,11 +3046,7 @@ function CollectionsListFavoritesItem({
                 title={removeFavoriteLabel}
                 variant="ghost"
             >
-                <Trash2
-                    aria-hidden
-                    className="size-3.5 shrink-0"
-                    focusable="false"
-                />
+                <Trash2 aria-hidden className="size-3.5 shrink-0" />
             </Button>
         </div>
     );
@@ -3325,11 +3314,7 @@ function CollectionsListClear({
             title={clearLabel}
             variant="ghost"
         >
-            <X
-                aria-hidden
-                className="inline-block size-3.5 shrink-0"
-                focusable="false"
-            />
+            <X aria-hidden className="inline-block size-3.5 shrink-0" />
         </Button>
     );
 }
@@ -3459,7 +3444,6 @@ function CollectionsListCombobox({
                 <ListFilter
                     aria-hidden
                     className="inline-block size-3.5 shrink-0"
-                    focusable="false"
                 />
             </ComboboxTrigger>
             <ComboboxPopup
@@ -3527,11 +3511,7 @@ function CollectionsComboboxItem({
 }: CollectionsComboboxItemProps) {
     return (
         <span className="text-foreground flex min-w-0 items-center gap-2 text-sm">
-            <Icon
-                aria-hidden
-                className="text-muted-foreground size-4"
-                focusable="false"
-            />
+            <Icon aria-hidden className="text-muted-foreground size-4" />
             <span className="min-w-0 truncate">{children}</span>
         </span>
     );
@@ -3571,11 +3551,7 @@ function CollectionsListCreateButton({
             }
             variant="ghost"
         >
-            <Plus
-                aria-hidden
-                className="inline-block size-4 shrink-0"
-                focusable="false"
-            />
+            <Plus aria-hidden className="inline-block size-4 shrink-0" />
         </Button>
     );
 }
@@ -3767,7 +3743,7 @@ function CollectionsListSuggestionsItemValue() {
     return (
         <>
             <span className="border-input text-muted-foreground absolute top-1/2 left-1.25 flex size-6 -translate-y-1/2 items-center justify-center rounded-md border border-dashed">
-                <Plus aria-hidden className="size-4" focusable="false" />
+                <Plus aria-hidden className="size-4" />
             </span>
             <div className="flex min-w-0 flex-1 items-center gap-3">
                 <span
@@ -4115,11 +4091,7 @@ function CollectionsListItemPriorityCombobox() {
                     />
                 }
             >
-                <SelectedPriorityIcon
-                    aria-hidden
-                    className="size-4"
-                    focusable="false"
-                />
+                <SelectedPriorityIcon aria-hidden className="size-4" />
             </ComboboxTrigger>
             <ComboboxPopup
                 aria-label={gt("Change collection priority")}
@@ -4230,11 +4202,7 @@ function CollectionsListItemMenu() {
                     />
                 }
             >
-                <Ellipsis
-                    aria-hidden
-                    className="inline-block size-4"
-                    focusable="false"
-                />
+                <Ellipsis aria-hidden className="inline-block size-4" />
             </MenuTrigger>
             <MenuPopup align="start" side="right">
                 <MenuGroup>
@@ -4243,11 +4211,7 @@ function CollectionsListItemMenu() {
                         <Badge size="sm" variant="secondary">
                             {isCollectionPubliclyShared(collection) ? (
                                 <>
-                                    <Globe
-                                        aria-hidden
-                                        className="size-3"
-                                        focusable="false"
-                                    />
+                                    <Globe aria-hidden className="size-3" />
                                     <T>Public</T>
                                 </>
                             ) : (
@@ -4255,7 +4219,6 @@ function CollectionsListItemMenu() {
                                     <LockKeyhole
                                         aria-hidden
                                         className="size-3"
-                                        focusable="false"
                                     />
                                     <T>Private</T>
                                 </>
@@ -4269,7 +4232,6 @@ function CollectionsListItemMenu() {
                                 "text-muted-foreground size-4",
                                 isFavorite && "fill-current"
                             )}
-                            focusable="false"
                         />
                         {isFavorite ? <T>Unfavorite</T> : <T>Favorite</T>}
                         <MenuShortcut>
@@ -4280,7 +4242,6 @@ function CollectionsListItemMenu() {
                         <PenLine
                             aria-hidden
                             className="text-muted-foreground size-4"
-                            focusable="false"
                         />
                         <T>Rename</T>
                         <MenuShortcut>
@@ -4291,7 +4252,6 @@ function CollectionsListItemMenu() {
                         <CopyPlus
                             aria-hidden
                             className="text-muted-foreground size-4"
-                            focusable="false"
                         />
                         <T>Make a copy</T>
                     </MenuItem>
@@ -4303,13 +4263,11 @@ function CollectionsListItemMenu() {
                             <ArchiveX
                                 aria-hidden
                                 className="text-muted-foreground size-4"
-                                focusable="false"
                             />
                         ) : (
                             <Archive
                                 aria-hidden
                                 className="text-muted-foreground size-4"
-                                focusable="false"
                             />
                         )}
                         {isArchived ? <T>Unarchive</T> : <T>Archive</T>}
@@ -4426,7 +4384,6 @@ function CollectionsListItemShareSubmenu() {
                 <ShareArrowSolidIcon
                     aria-hidden
                     className="text-muted-foreground inline-block size-4"
-                    focusable="false"
                 />
                 <T>Share</T>
             </MenuSubTrigger>
@@ -4439,7 +4396,6 @@ function CollectionsListItemShareSubmenu() {
                         <Link
                             aria-hidden
                             className="text-muted-foreground size-4"
-                            focusable="false"
                         />
                         <T>Copy public link</T>
                     </MenuItem>
@@ -4452,7 +4408,6 @@ function CollectionsListItemShareSubmenu() {
                         <UserRoundPlus
                             aria-hidden
                             className="text-muted-foreground size-4"
-                            focusable="false"
                         />
                         <T>Create public link</T>
                     </MenuItem>
@@ -4461,7 +4416,6 @@ function CollectionsListItemShareSubmenu() {
                     <LockKeyhole
                         aria-hidden
                         className="text-muted-foreground size-4"
-                        focusable="false"
                     />
                     {isShared ? <T>Anyone with the link</T> : <T>Just me</T>}
                 </MenuItem>
@@ -4472,11 +4426,7 @@ function CollectionsListItemShareSubmenu() {
                         onClick={handleDisableShare}
                         variant="destructive"
                     >
-                        <Trash2
-                            aria-hidden
-                            className="size-4"
-                            focusable="false"
-                        />
+                        <Trash2 aria-hidden className="size-4" />
                         <T>Stop sharing</T>
                     </MenuItem>
                 ) : null}
@@ -4633,7 +4583,6 @@ function CollectionsListItemExportSubmenu() {
                 <Download
                     aria-hidden
                     className="text-muted-foreground inline-block size-4"
-                    focusable="false"
                 />
                 <T>Export</T>
             </MenuSubTrigger>
@@ -4642,7 +4591,6 @@ function CollectionsListItemExportSubmenu() {
                     <Copy
                         aria-hidden
                         className="text-muted-foreground size-4"
-                        focusable="false"
                     />
                     <T>Copy title</T>
                 </MenuItem>
@@ -4650,7 +4598,6 @@ function CollectionsListItemExportSubmenu() {
                     <CopyCheck
                         aria-hidden
                         className="text-muted-foreground size-4"
-                        focusable="false"
                     />
                     <T>Copy all links</T>
                 </MenuItem>
@@ -4664,7 +4611,6 @@ function CollectionsListItemExportSubmenu() {
                         <ExternalLink
                             aria-hidden
                             className="text-muted-foreground size-4"
-                            focusable="false"
                         />
                         <T>Open all links</T>
                     </MenuItem>
@@ -4702,7 +4648,6 @@ function CollectionsListItemExportSubmenu() {
                     <FileSpreadsheet
                         aria-hidden
                         className="text-muted-foreground size-4"
-                        focusable="false"
                     />
                     <T>Export to CSV</T>
                 </MenuItem>
@@ -4713,7 +4658,6 @@ function CollectionsListItemExportSubmenu() {
                     <FileText
                         aria-hidden
                         className="text-muted-foreground size-4"
-                        focusable="false"
                     />
                     {isMarkdownPending ? (
                         <T>Exporting Markdown…</T>
@@ -4728,7 +4672,6 @@ function CollectionsListItemExportSubmenu() {
                     <NotionIcon
                         aria-hidden
                         className="text-muted-foreground size-4"
-                        focusable="false"
                     />
                     {isNotionPending ? (
                         <T>Sending to Notion…</T>
@@ -4816,7 +4759,6 @@ export function CollectionShareDialog({
                         <LibraryBig
                             aria-hidden
                             className="text-muted-foreground size-4"
-                            focusable="false"
                         />
                         <DialogTitle>
                             <T>Share collection?</T>
@@ -5003,17 +4945,9 @@ export function ItemCollectionsCombobox({
             >
                 {children ??
                     (selectedCount === 0 ? (
-                        <SquircleDashed
-                            aria-hidden
-                            className="size-4"
-                            focusable="false"
-                        />
+                        <SquircleDashed aria-hidden className="size-4" />
                     ) : (
-                        <Squircle
-                            aria-hidden
-                            className="size-4"
-                            focusable="false"
-                        />
+                        <Squircle aria-hidden className="size-4" />
                     ))}
             </ComboboxTrigger>
             <ComboboxPopup aria-label={gt("Assign collections")}>
@@ -5067,7 +5001,7 @@ function CollectionShareDialogItem({
             size="sm"
             variant="ghost"
         >
-            <LibraryBig aria-hidden className="size-4" focusable="false" />
+            <LibraryBig aria-hidden className="size-4" />
             <span className="min-w-0 truncate">{collection.name}</span>
         </Button>
     );
@@ -5140,7 +5074,6 @@ function ItemCollectionsComboboxItem({
                             <LibraryBig
                                 aria-hidden
                                 className="size-3.5 shrink-0"
-                                focusable="false"
                             />
                             <span className="tabular-nums">
                                 {COMPACT_NUMBER_FORMATTER.format(
@@ -5155,17 +5088,9 @@ function ItemCollectionsComboboxItem({
                         </span>
                         <span className="flex shrink-0 items-center gap-1.5">
                             {isSharedPublicly ? (
-                                <Globe
-                                    aria-hidden
-                                    className="size-3.5"
-                                    focusable="false"
-                                />
+                                <Globe aria-hidden className="size-3.5" />
                             ) : (
-                                <LockKeyhole
-                                    aria-hidden
-                                    className="size-3.5"
-                                    focusable="false"
-                                />
+                                <LockKeyhole aria-hidden className="size-3.5" />
                             )}
                             {isSharedPublicly ? <T>Public</T> : <T>Private</T>}
                         </span>
@@ -5409,7 +5334,6 @@ function CollectionsCreateDialog() {
                             <ChevronRight
                                 aria-hidden
                                 className="inline-block size-3.5 shrink-0"
-                                focusable="false"
                             />
                             <DialogTitle className="text-sm font-medium">
                                 <T>New collection</T>
@@ -5484,10 +5408,7 @@ function CollectionsCreateDialog() {
                                         type="button"
                                         variant="ghost"
                                     >
-                                        <PencilSparkles
-                                            aria-hidden
-                                            focusable="false"
-                                        />
+                                        <PencilSparkles aria-hidden />
                                     </Button>
                                 ) : null}
                             </div>
@@ -5506,7 +5427,7 @@ function CollectionsCreateDialog() {
                             </ErrorMessage>
                         ) : null}
                         <Alert>
-                            <Lightbulb aria-hidden focusable="false" />
+                            <Lightbulb aria-hidden />
                             <AlertDescription>
                                 <p>
                                     Collections keep your best saves and content
@@ -5548,7 +5469,6 @@ function CollectionsCreateDialog() {
                                 <LibraryBig
                                     aria-hidden
                                     className="mr-0.5! size-4"
-                                    focusable="false"
                                 />
                                 <T>Explore Templates</T>
                             </ComboboxTrigger>
