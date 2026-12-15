@@ -318,25 +318,25 @@ const LINK_CHECK_RETRY_BACKOFF_BASE_MS = 3000;
 const LINK_CHECK_ESTIMATED_PER_MINUTE = 100;
 
 const EMPTY_PEEK_PLACEHOLDERS = [
-    { aspect: "aspect-[3/4]", id: "library-empty-peek-0" },
-    { aspect: "aspect-[4/5]", id: "library-empty-peek-1" },
+    { aspect: "aspect-3/4", id: "library-empty-peek-0" },
+    { aspect: "aspect-4/5", id: "library-empty-peek-1" },
     { aspect: "aspect-square", id: "library-empty-peek-2" },
-    { aspect: "aspect-[5/6]", id: "library-empty-peek-3" },
-    { aspect: "aspect-[3/4]", id: "library-empty-peek-4" },
+    { aspect: "aspect-5/6", id: "library-empty-peek-3" },
+    { aspect: "aspect-3/4", id: "library-empty-peek-4" },
     { aspect: "aspect-square", id: "library-empty-peek-5" },
-    { aspect: "aspect-[4/5]", id: "library-empty-peek-6" },
-    { aspect: "aspect-[3/4]", id: "library-empty-peek-7" },
-    { aspect: "aspect-[5/6]", id: "library-empty-peek-8" },
-    { aspect: "aspect-[4/5]", id: "library-empty-peek-9" },
+    { aspect: "aspect-4/5", id: "library-empty-peek-6" },
+    { aspect: "aspect-3/4", id: "library-empty-peek-7" },
+    { aspect: "aspect-5/6", id: "library-empty-peek-8" },
+    { aspect: "aspect-4/5", id: "library-empty-peek-9" },
 ] as const;
 
 const UNCATEGORIZED_GROUP_KEY = "__uncategorized__";
 
 const LOCKED_PEEK_ASPECT_CYCLE = [
-    "aspect-[3/4]",
-    "aspect-[4/5]",
+    "aspect-3/4",
+    "aspect-4/5",
     "aspect-square",
-    "aspect-[5/6]",
+    "aspect-5/6",
 ] as const;
 
 const LOCKED_PEEK_PLACEHOLDERS_MAX = 24;
@@ -6495,7 +6495,7 @@ function AssistantViewItemPreview({ item }: AssistantViewItemPreviewProps) {
     return (
         <div className="bg-background min-w-0 overflow-hidden rounded-lg border">
             <AssistantViewItemThumbnail
-                className="aspect-[4/3] w-full"
+                className="aspect-4/3 w-full"
                 item={item}
             />
             <p className="line-clamp-2 px-2 py-1.5 text-xs font-medium">

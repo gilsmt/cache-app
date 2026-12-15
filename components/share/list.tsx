@@ -14,20 +14,20 @@ import { Ticker } from "@/components/ui/ticker";
 import type { ArtifactKind } from "@/prisma/client/enums";
 
 const SHARE_SKELETON_PLACEHOLDERS = [
-    { aspect: "aspect-[3/4]", id: "share-skel-0" },
-    { aspect: "aspect-[4/5]", id: "share-skel-1" },
+    { aspect: "aspect-3/4", id: "share-skel-0" },
+    { aspect: "aspect-4/5", id: "share-skel-1" },
     { aspect: "aspect-square", id: "share-skel-2" },
-    { aspect: "aspect-[5/6]", id: "share-skel-3" },
-    { aspect: "aspect-[3/4]", id: "share-skel-4" },
+    { aspect: "aspect-5/6", id: "share-skel-3" },
+    { aspect: "aspect-3/4", id: "share-skel-4" },
     { aspect: "aspect-square", id: "share-skel-5" },
-    { aspect: "aspect-[4/5]", id: "share-skel-6" },
-    { aspect: "aspect-[3/4]", id: "share-skel-7" },
-    { aspect: "aspect-[5/6]", id: "share-skel-8" },
-    { aspect: "aspect-[4/5]", id: "share-skel-9" },
+    { aspect: "aspect-4/5", id: "share-skel-6" },
+    { aspect: "aspect-3/4", id: "share-skel-7" },
+    { aspect: "aspect-5/6", id: "share-skel-8" },
+    { aspect: "aspect-4/5", id: "share-skel-9" },
     { aspect: "aspect-square", id: "share-skel-10" },
-    { aspect: "aspect-[3/4]", id: "share-skel-11" },
-    { aspect: "aspect-[5/6]", id: "share-skel-12" },
-    { aspect: "aspect-[4/5]", id: "share-skel-13" },
+    { aspect: "aspect-3/4", id: "share-skel-11" },
+    { aspect: "aspect-5/6", id: "share-skel-12" },
+    { aspect: "aspect-4/5", id: "share-skel-13" },
 ] as const;
 
 export interface PublicShareGridItem {

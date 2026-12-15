@@ -105,7 +105,7 @@ type SuggestionIconId = "browse" | "filter" | "group";
 type PhotoId = "lifestyle" | "travel";
 
 interface SceneCard {
-    aspect: "aspect-[3/4]" | "aspect-[4/3]" | "aspect-[4/5]" | "aspect-square";
+    aspect: "aspect-3/4" | "aspect-4/3" | "aspect-4/5" | "aspect-square";
     hasCollections: boolean;
     id: string;
     isFeatured?: boolean;
@@ -284,7 +284,7 @@ const SCENES: Scene[] = [
         columns: [
             [
                 {
-                    aspect: "aspect-[3/4]",
+                    aspect: "aspect-3/4",
                     hasCollections: true,
                     id: "weekend-alfama",
                     isFeatured: true,
@@ -302,7 +302,7 @@ const SCENES: Scene[] = [
                     tone: "#FF6900",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "weekend-cheap",
                     preview: "text",
@@ -312,7 +312,7 @@ const SCENES: Scene[] = [
             ],
             [
                 {
-                    aspect: "aspect-[4/3]",
+                    aspect: "aspect-4/3",
                     hasCollections: false,
                     id: "weekend-tram",
                     preview: "video",
@@ -320,7 +320,7 @@ const SCENES: Scene[] = [
                     tone: "#F03",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "weekend-museums",
                     preview: "chart",
@@ -346,7 +346,7 @@ const SCENES: Scene[] = [
                     tone: "#8A2BE2",
                 },
                 {
-                    aspect: "aspect-[4/3]",
+                    aspect: "aspect-4/3",
                     hasCollections: false,
                     id: "weekend-market",
                     photo: "lifestyle",
@@ -355,7 +355,7 @@ const SCENES: Scene[] = [
                     tone: "#CB1F27",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "weekend-packing",
                     preview: "recipe",
@@ -365,7 +365,7 @@ const SCENES: Scene[] = [
             ],
             [
                 {
-                    aspect: "aspect-[4/3]",
+                    aspect: "aspect-4/3",
                     hasCollections: false,
                     id: "weekend-murals",
                     preview: "placeholder",
@@ -373,7 +373,7 @@ const SCENES: Scene[] = [
                     tone: "#00D084",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "weekend-mouraria",
                     preview: "text",
@@ -504,7 +504,7 @@ const SCENES: Scene[] = [
         columns: [
             [
                 {
-                    aspect: "aspect-[3/4]",
+                    aspect: "aspect-3/4",
                     hasCollections: true,
                     id: "coffee-bench",
                     photo: "lifestyle",
@@ -521,7 +521,7 @@ const SCENES: Scene[] = [
                     tone: "#FF6900",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "coffee-ratios",
                     preview: "text",
@@ -531,7 +531,7 @@ const SCENES: Scene[] = [
             ],
             [
                 {
-                    aspect: "aspect-[4/3]",
+                    aspect: "aspect-4/3",
                     hasCollections: false,
                     id: "coffee-dialin",
                     preview: "video",
@@ -539,7 +539,7 @@ const SCENES: Scene[] = [
                     tone: "#F03",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "coffee-grinders",
                     preview: "chart",
@@ -565,7 +565,7 @@ const SCENES: Scene[] = [
                     tone: "#FF4500",
                 },
                 {
-                    aspect: "aspect-[4/3]",
+                    aspect: "aspect-4/3",
                     hasCollections: false,
                     id: "coffee-recipe",
                     preview: "recipe",
@@ -573,7 +573,7 @@ const SCENES: Scene[] = [
                     tone: "#00D084",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "coffee-temp",
                     preview: "code",
@@ -583,7 +583,7 @@ const SCENES: Scene[] = [
             ],
             [
                 {
-                    aspect: "aspect-[4/3]",
+                    aspect: "aspect-4/3",
                     hasCollections: false,
                     id: "coffee-roasters",
                     preview: "placeholder",
@@ -591,7 +591,7 @@ const SCENES: Scene[] = [
                     tone: "#B5EAEA",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "coffee-water",
                     preview: "text",
@@ -728,7 +728,7 @@ const SCENES: Scene[] = [
         columns: [
             [
                 {
-                    aspect: "aspect-[4/3]",
+                    aspect: "aspect-4/3",
                     hasCollections: true,
                     id: "release-notes",
                     isFeatured: true,
@@ -745,7 +745,7 @@ const SCENES: Scene[] = [
                     tone: "#0693E3",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "release-issues",
                     preview: "text",
@@ -755,7 +755,7 @@ const SCENES: Scene[] = [
             ],
             [
                 {
-                    aspect: "aspect-[4/3]",
+                    aspect: "aspect-4/3",
                     hasCollections: false,
                     id: "release-walkthrough",
                     preview: "video",
@@ -763,7 +763,7 @@ const SCENES: Scene[] = [
                     tone: "#F03",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "release-imports",
                     preview: "chart",
@@ -789,7 +789,7 @@ const SCENES: Scene[] = [
                     tone: "#EB144C",
                 },
                 {
-                    aspect: "aspect-[4/3]",
+                    aspect: "aspect-4/3",
                     hasCollections: false,
                     id: "release-migration",
                     preview: "placeholder",
@@ -797,7 +797,7 @@ const SCENES: Scene[] = [
                     tone: "#A78BFA",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "release-changelog",
                     preview: "code",
@@ -807,7 +807,7 @@ const SCENES: Scene[] = [
             ],
             [
                 {
-                    aspect: "aspect-[4/3]",
+                    aspect: "aspect-4/3",
                     hasCollections: false,
                     id: "release-reactions",
                     preview: "placeholder",
@@ -815,7 +815,7 @@ const SCENES: Scene[] = [
                     tone: "#FF4500",
                 },
                 {
-                    aspect: "aspect-[4/5]",
+                    aspect: "aspect-4/5",
                     hasCollections: false,
                     id: "release-playbook",
                     preview: "text",
