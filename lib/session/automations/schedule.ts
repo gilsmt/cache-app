@@ -122,7 +122,7 @@ function buildMonthlyCandidate(
     localDate: Dayjs,
     schedule: AutomationScheduleInput
 ): Dayjs {
-    const monthStart = dayjs.tz(
+    const monthStart = parseZonedWallClock(
         `${localDate.format("YYYY-MM")}-01T00:00:00`,
         schedule.timezone
     );
@@ -140,10 +140,15 @@ function buildLocalWallClockCandidate(
     timeOfDayMinutes: number,
     timezone: string
 ): Dayjs {
-    return dayjs.tz(
+    return parseZonedWallClock(
         `${localDate.format(LOCAL_DATE_FORMAT)}T${formatTimeOfDayMinutes(timeOfDayMinutes)}:00`,
         timezone
     );
+}
+
+function parseZonedWallClock(value: string, timezone: string): Dayjs {
+    const parsed = dayjs.tz(value, timezone);
+    return dayjs(parsed.valueOf()).tz(timezone);
 }
 
 function isValidTimezone(timezone: string): boolean {
