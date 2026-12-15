@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { ARTIFACT_HOSTS } from "@/lib/artifacts/host";
+import { ArtifactKind } from "@/prisma/client/enums";
 import { AI_INPUT_MAX_LENGTH } from "../ai/constants";
 import {
     COLLECTION_MEMBERSHIP_FILTER_VALUES,
@@ -208,7 +209,7 @@ const AgentViewQuerySchema = z.strictObject({
         .max(ASSISTANT_LIBRARY_SEARCH_DOMAIN_FILTER_COUNT_MAX)
         .optional(),
     favoritedOnly: z.boolean().optional(),
-    kind: z.enum(["link", "document"]).optional(),
+    kind: z.enum(ArtifactKind).optional(),
     membership: z.enum(COLLECTION_MEMBERSHIP_FILTER_VALUES).optional(),
     hostFilters: z
         .array(z.enum(ARTIFACT_HOSTS))

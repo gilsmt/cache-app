@@ -12,6 +12,7 @@ import {
 import { MasonryItem, MasonryRoot } from "@/components/ui/masonry";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Ticker } from "@/components/ui/ticker";
+import type { ArtifactKind } from "@/prisma/client/enums";
 
 const SHARE_SKELETON_PLACEHOLDERS = [
     { aspect: "aspect-[3/4]", id: "share-skel-0" },
@@ -32,7 +33,7 @@ const SHARE_SKELETON_PLACEHOLDERS = [
 
 export interface PublicShareGridItem {
     id: string;
-    kind: "link" | "document";
+    kind: ArtifactKind;
     noteExcerpt: string | null;
     previewImageUrl: string | null;
     title: string;

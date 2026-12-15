@@ -1,4 +1,5 @@
 import { canonicalLinkUrl } from "@/lib/common/url";
+import type { ArtifactKind } from "@/prisma/client/enums";
 import type { ArtifactHost } from "./host";
 import { getArtifactHost } from "./host";
 
@@ -14,7 +15,7 @@ export const ARTIFACT_LINK_CHECK_BATCH_MAX = 25;
 export const ARTIFACT_LINK_URL_BYTES_MAX = 2048;
 
 export function canCheckArtifactLink(artifact: {
-    kind: "link" | "document";
+    kind: ArtifactKind;
     url: string | null;
 }): boolean {
     return (

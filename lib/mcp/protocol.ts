@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { ARTIFACT_HOSTS } from "@/lib/artifacts/host";
+import { ArtifactKind } from "@/prisma/client/enums";
 
 const ARTIFACT_ID_MAX_LENGTH = 64;
 const COLLECTION_ID_MAX_LENGTH = 64;
@@ -26,7 +27,7 @@ const McpArtifactFieldsSchema = z.object({
     favoritedAt: z.iso.datetime().nullable(),
     id: z.string(),
     isFavorite: z.boolean(),
-    kind: z.enum(["link", "document"]),
+    kind: z.enum(ArtifactKind),
     host: z.enum(ARTIFACT_HOSTS),
     updatedAt: z.iso.datetime(),
     url: z.string().nullable(),

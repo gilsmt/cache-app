@@ -28,7 +28,7 @@ import {
     MAX_COLLECTIONS_PER_ITEM,
 } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import type { CollectionPriority } from "@/prisma/client/enums";
+import { CollectionPriority } from "@/prisma/client/enums";
 import { LibraryCollectionError } from "./error";
 import * as service from "./service";
 
@@ -85,13 +85,7 @@ const CollectionPriorityUpdateInputSchema = z.object({
         .string()
         .trim()
         .min(1, COLLECTION_VALIDATION_MESSAGES.manageIdRequired),
-    priority: z.enum([
-        "none",
-        "very_relevant",
-        "relevant",
-        "peripheral",
-        "archive",
-    ] satisfies [CollectionPriority, ...CollectionPriority[]]),
+    priority: z.enum(CollectionPriority),
 });
 
 const CollectionRenameInputSchema = z.object({

@@ -1,4 +1,5 @@
 import { INTEGRATION_DEFINITIONS } from "@/lib/integrations/registry";
+import type { ArtifactKind } from "@/prisma/client/enums";
 
 const integrationHostDefinitions = INTEGRATION_DEFINITIONS.flatMap(
     (integration) =>
@@ -44,7 +45,7 @@ export function getArtifactHost({
     kind,
     url,
 }: {
-    kind: "link" | "document";
+    kind: ArtifactKind;
     url: string | null;
 }): ArtifactHost {
     if (kind === "document") {

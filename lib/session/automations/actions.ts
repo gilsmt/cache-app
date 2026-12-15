@@ -7,7 +7,10 @@ import {
     handleActionError,
 } from "@/lib/common/action";
 import { createLogger } from "@/lib/common/logs/console/logger";
-import { AutomationTemplateKey } from "@/prisma/client/enums";
+import {
+    AutomationPayloadScope,
+    AutomationTemplateKey,
+} from "@/prisma/client/enums";
 import { AutomationError } from "./error";
 import { AutomationScheduleSchema } from "./schedule";
 import * as service from "./service";
@@ -28,7 +31,7 @@ const STATUS_MAP = {
 
 const AutomationInputSchema = z.object({
     collectionId: z.string().trim().min(1).nullable().optional(),
-    payloadScope: z.enum(["all_library_items", "collection"]),
+    payloadScope: z.enum(AutomationPayloadScope),
     prompt: z.string().trim().min(1).max(5000),
     schedule: AutomationScheduleSchema,
     templateKey: z.enum(AutomationTemplateKey).nullable().optional(),
