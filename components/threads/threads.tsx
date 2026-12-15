@@ -734,7 +734,7 @@ function ThreadsListGroupLabel({
         <div
             {...props}
             className={cn(
-                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5 pr-0",
+                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5 pr-1",
                 className
             )}
         >

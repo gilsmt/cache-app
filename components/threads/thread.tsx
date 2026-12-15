@@ -5,7 +5,6 @@ import type {
     AutocompleteRootChangeEventDetails,
     BaseUIEvent,
 } from "@base-ui/react";
-import { useAnimationFrame } from "@base-ui/utils/useAnimationFrame";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
@@ -56,13 +55,19 @@ import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { CollapsibleListHorizontal } from "@/components/ui/collapsible-list";
 import { ErrorMessage } from "@/components/ui/error-message";
+import type { StickToBottomActions } from "@/components/ui/stick-to-bottom";
+import {
+    StickToBottom,
+    StickToBottomButton,
+    StickToBottomContent,
+    StickToBottomViewport,
+} from "@/components/ui/stick-to-bottom";
 import { Textarea } from "@/components/ui/textarea";
 import {
     Thinking,
     ThinkingIndicator,
     ThinkingValue,
 } from "@/components/ui/thinking";
-import { ToBottomButton } from "@/components/ui/to-bottom-button";
 import { getErrorMessage } from "@/lib/common/error";
 import { isComposingEvent, isSubmitKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
@@ -708,6 +713,7 @@ export function NewThread() {
     const draft = useNewThreadDraft();
     const localizeHref = useLocalizeHref();
     const { refresh, replace } = useRouter();
+
     if (!draft) {
         throw new Error(
             "NewThread must be used within NewThreadDraftProvider."
@@ -715,6 +721,7 @@ export function NewThread() {
     }
 
     const { generation, isCurrent } = draft;
+
     const handleCreated = React.useCallback(
         (id: string) => {
             if (
@@ -755,8 +762,8 @@ export function Thread({
     threadId,
 }: ThreadProps) {
     const gt = useGT();
-    const animationFrame = useAnimationFrame();
     const router = useRouter();
+
     const createdThreadIdRef = React.useRef<string | null>(
         threadId === THREAD_NEW_ROUTE_ID ? null : threadId
     );
@@ -798,12 +805,10 @@ export function Thread({
         },
         transport: createThreadTransport(threadId, createdThreadIdRef),
     });
-    const scrollViewportRef = React.useRef<HTMLDivElement | null>(null);
-    const shouldStickRef = React.useRef(true);
+    const stickToBottomRef = React.useRef<StickToBottomActions>(null);
 
     const isBusy = status === "submitted" || status === "streaming";
     const lastMessage = messages.at(-1);
-    const lastMessageId = lastMessage?.id;
     const lastMessageText = lastMessage ? getMessageText(lastMessage) : "";
     const isAwaitingFirstToken =
         isBusy &&
@@ -816,36 +821,10 @@ export function Thread({
     const hasActiveThreadTools = lastMessageTools.some((activity) =>
         isActiveThreadToolState(activity.state)
     );
-    const lastMessageToolCount = lastMessageTools.length;
-
-    // biome-ignore lint/correctness/useExhaustiveDependencies: streamed text and tool updates must trigger the effect so the viewport follows each new chunk; the effect only reads refs.
-    React.useEffect(() => {
-        if (!shouldStickRef.current) {
-            return;
-        }
-        animationFrame.request(() => {
-            const viewport = scrollViewportRef.current;
-            if (viewport && shouldStickRef.current) {
-                viewport.scrollTop = viewport.scrollHeight;
-            }
-        });
-        return animationFrame.cancel;
-    }, [
-        animationFrame,
-        hasActiveThreadTools,
-        lastMessageId,
-        lastMessageText,
-        lastMessageToolCount,
-        status,
-    ]);
-
-    const handleStickChange = useStableCallback((shouldStick: boolean) => {
-        shouldStickRef.current = shouldStick;
-    });
 
     const handleSubmit = useStableCallback(
         (text: string, files: FileUIPart[]) => {
-            shouldStickRef.current = true;
+            stickToBottomRef.current?.scrollToBottom("auto");
             if (threadId === THREAD_NEW_ROUTE_ID) {
                 draftNavigationRevisionRef.current =
                     getThreadNavigationRevision();
@@ -859,7 +838,7 @@ export function Thread({
     );
 
     const handleRetry = useStableCallback(() => {
-        shouldStickRef.current = true;
+        stickToBottomRef.current?.scrollToBottom("auto");
         if (threadId === THREAD_NEW_ROUTE_ID) {
             draftNavigationRevisionRef.current = getThreadNavigationRevision();
         }
@@ -867,64 +846,63 @@ export function Thread({
     });
 
     return (
-        <div className="flex min-h-0 w-full flex-1 flex-col">
+        <StickToBottom actionsRef={stickToBottomRef} className="w-full flex-1">
             <div className="relative min-h-0 flex-1">
-                <div
-                    className="h-full min-h-0 overflow-y-auto overscroll-contain"
-                    ref={scrollViewportRef}
-                >
-                    <ThreadListErrorBoundary threadId={threadId}>
-                        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-6">
-                            {messages.length > 0 ? (
-                                messages.map((message, index) => (
-                                    <ThreadMessage
-                                        isStreaming={
-                                            status === "streaming" &&
-                                            index === messages.length - 1
-                                        }
-                                        key={message.id}
-                                        message={message}
-                                        sources={
-                                            index === 0 ? sources : undefined
-                                        }
-                                    />
-                                ))
-                            ) : (
-                                <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
-                                    <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-2xl">
-                                        <MessageCircle
-                                            aria-hidden
-                                            className="size-5"
-                                            focusable="false"
+                <StickToBottomViewport>
+                    <StickToBottomContent>
+                        <ThreadListErrorBoundary threadId={threadId}>
+                            <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-6">
+                                {messages.length > 0 ? (
+                                    messages.map((message, index) => (
+                                        <ThreadMessage
+                                            isStreaming={
+                                                status === "streaming" &&
+                                                index === messages.length - 1
+                                            }
+                                            key={message.id}
+                                            message={message}
+                                            sources={
+                                                index === 0
+                                                    ? sources
+                                                    : undefined
+                                            }
                                         />
-                                    </span>
-                                    <p className="text-muted-foreground text-sm">
-                                        <T>
-                                            Ask a question, find something, or
-                                            work through an idea with Cache.
-                                        </T>
-                                    </p>
-                                </div>
-                            )}
-                            {(status === "submitted" || isAwaitingFirstToken) &&
-                            !hasActiveThreadTools ? (
-                                <Thinking className="px-1 py-1">
-                                    <ThinkingIndicator />
-                                    <ThinkingValue>
-                                        <T>Thinking…</T>
-                                    </ThinkingValue>
-                                </Thinking>
-                            ) : null}
-                        </div>
-                    </ThreadListErrorBoundary>
-                </div>
-                <ToBottomButton
-                    aria-label={gt("Scroll to bottom")}
-                    onStickChange={handleStickChange}
-                    viewportRef={scrollViewportRef}
-                >
+                                    ))
+                                ) : (
+                                    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
+                                        <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-2xl">
+                                            <MessageCircle
+                                                aria-hidden
+                                                className="size-5"
+                                                focusable="false"
+                                            />
+                                        </span>
+                                        <p className="text-muted-foreground text-sm">
+                                            <T>
+                                                Ask a question, find something,
+                                                or work through an idea with
+                                                Cache.
+                                            </T>
+                                        </p>
+                                    </div>
+                                )}
+                                {(status === "submitted" ||
+                                    isAwaitingFirstToken) &&
+                                !hasActiveThreadTools ? (
+                                    <Thinking className="px-1 py-1">
+                                        <ThinkingIndicator />
+                                        <ThinkingValue>
+                                            <T>Thinking…</T>
+                                        </ThinkingValue>
+                                    </Thinking>
+                                ) : null}
+                            </div>
+                        </ThreadListErrorBoundary>
+                    </StickToBottomContent>
+                </StickToBottomViewport>
+                <StickToBottomButton aria-label={gt("Scroll to bottom")}>
                     <ArrowDown aria-hidden focusable="false" />
-                </ToBottomButton>
+                </StickToBottomButton>
             </div>
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-6 pb-6">
                 {error ? (
@@ -965,7 +943,7 @@ export function Thread({
                     <ThreadComposerInput key={threadId} />
                 </Composer>
             </div>
-        </div>
+        </StickToBottom>
     );
 }
 
