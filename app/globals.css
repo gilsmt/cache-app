@@ -296,6 +296,14 @@
     }
 }
 
+/* Shimmer paints text via a clipped gradient; forced colors strip backgrounds. */
+@media (forced-colors: active) {
+    .shimmer {
+        -webkit-text-fill-color: currentColor;
+        background-image: none;
+    }
+}
+
 /* ── Keyframes ── */
 
 @keyframes carousel-progress {

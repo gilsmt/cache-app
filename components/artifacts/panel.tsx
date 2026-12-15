@@ -48,7 +48,6 @@ import {
     ScrollAreaViewport,
     ScrollBar,
 } from "@/components/ui/scroll-area";
-import { Spinner } from "@/components/ui/spinner";
 import type {
     ArtifactNoteMutationResult,
     SaveArtifactLinkResult,
@@ -1598,12 +1597,13 @@ function EditorLoading() {
         <div
             aria-busy="true"
             className="flex min-h-96 flex-1 items-center justify-center"
-            role="status"
         >
-            <Spinner aria-hidden className="text-muted-foreground size-5" />
-            <span className="sr-only">
+            <p
+                className="shimmer shimmer-duration-1000 text-muted-foreground text-sm"
+                role="status"
+            >
                 <T>Loading note editor…</T>
-            </span>
+            </p>
         </div>
     );
 }

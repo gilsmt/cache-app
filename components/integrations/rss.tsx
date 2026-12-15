@@ -192,7 +192,10 @@ function RssFeedList({
 
 function RssFeedListLoading() {
     return (
-        <p className="text-muted-foreground text-sm" role="status">
+        <p
+            className="shimmer shimmer-duration-1000 text-muted-foreground text-sm"
+            role="status"
+        >
             Loading feeds…
         </p>
     );

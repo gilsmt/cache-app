@@ -276,14 +276,13 @@ function OembedFrame({
 
 function OembedLoading() {
     return (
-        <div
-            aria-live="polite"
-            className="absolute inset-0 flex items-center justify-center"
-            role="status"
-        >
-            <span className="text-muted-foreground animate-pulse text-xs leading-none motion-reduce:animate-none">
+        <div className="absolute inset-0 flex items-center justify-center">
+            <p
+                className="shimmer shimmer-duration-1000 text-muted-foreground text-xs leading-none"
+                role="status"
+            >
                 <T>Loading preview…</T>
-            </span>
+            </p>
         </div>
     );
 }

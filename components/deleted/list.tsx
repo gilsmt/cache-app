@@ -18,7 +18,6 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { ErrorMessage } from "@/components/ui/error-message";
-import { Spinner } from "@/components/ui/spinner";
 import {
     purgeArtifact,
     purgeTrashedArtifacts,
@@ -332,12 +331,13 @@ function DeletedListEmpty() {
 
     if (isPending) {
         return (
-            <div
-                className="text-muted-foreground flex min-h-64 items-center justify-center gap-2 text-sm"
-                role="status"
-            >
-                <Spinner aria-hidden className="size-4" />
-                <T>Updating items…</T>
+            <div className="flex min-h-64 items-center justify-center">
+                <p
+                    className="shimmer shimmer-duration-1000 text-muted-foreground text-sm"
+                    role="status"
+                >
+                    <T>Updating items…</T>
+                </p>
             </div>
         );
     }

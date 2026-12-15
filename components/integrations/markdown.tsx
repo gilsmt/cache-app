@@ -1,7 +1,6 @@
 "use client";
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { createStore } from "stan-js";
@@ -478,14 +477,13 @@ interface MarkdownImportProgressProps {
 
 function MarkdownImportProgress({ count }: MarkdownImportProgressProps) {
     return (
-        <div
-            className="flex items-center justify-center gap-2 py-6"
-            role="status"
-        >
-            <Loader2 aria-hidden className="size-5 animate-spin" />
-            <span className="text-muted-foreground text-sm">
+        <div className="flex items-center justify-center py-6">
+            <p
+                className="shimmer shimmer-duration-1000 text-muted-foreground text-sm"
+                role="status"
+            >
                 Importing {count} {pluralize(count, "file")}…
-            </span>
+            </p>
         </div>
     );
 }

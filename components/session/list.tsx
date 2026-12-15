@@ -184,7 +184,6 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import {
     Thinking,
@@ -5476,13 +5475,11 @@ function ItemsListLocked({ length, lockedItemCount }: ItemsListLockedProps) {
 
 function ItemsListLinkCheckPending() {
     return (
-        <div
-            aria-live="polite"
-            className="border-border/70 bg-card/30 flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center"
-            role="status"
-        >
-            <Spinner aria-hidden className="text-muted-foreground size-5" />
-            <p className="text-muted-foreground max-w-md text-sm leading-snug text-balance">
+        <div className="border-border/70 bg-card/30 flex flex-col items-center rounded-2xl border border-dashed px-6 py-14 text-center">
+            <p
+                className="shimmer shimmer-duration-1000 text-muted-foreground max-w-md text-sm leading-snug text-balance"
+                role="status"
+            >
                 <T>Checking which links fail to load…</T>
             </p>
         </div>

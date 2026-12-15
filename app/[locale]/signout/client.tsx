@@ -3,7 +3,6 @@
 import { T } from "gt-next";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth/client";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { isDesktopApp } from "@/lib/desktop/platform";
@@ -34,17 +33,13 @@ export function SignoutPageClient() {
     }, [push, refresh]);
 
     return (
-        <div className="bg-muted flex h-dvh w-full flex-col items-center justify-center">
-            <div className="flex flex-col items-center gap-4">
-                <Spinner aria-hidden className="size-8" />
-                <p
-                    aria-live="polite"
-                    className="shimmer shimmer-duration-1000 text-muted-foreground text-sm"
-                    role="status"
-                >
-                    <T context="Signout redirect page">Signing out…</T>
-                </p>
-            </div>
+        <div className="flex flex-1 items-center justify-center">
+            <p
+                className="shimmer shimmer-duration-1000 text-muted-foreground text-sm"
+                role="status"
+            >
+                <T context="Signout redirect page">Signing out…</T>
+            </p>
         </div>
     );
 }
