@@ -118,7 +118,7 @@ export function Carousel({ autoPlayMs, children }: CarouselProps) {
     );
     const handlePointerLeave = useStableCallback(() => setIsHovered(false));
 
-    const contextValue = {
+    const contextValue: CarouselContext = {
         containerRef,
         id,
         isAutoplayRequested,

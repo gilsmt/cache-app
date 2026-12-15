@@ -5365,10 +5365,7 @@ function ItemsListEmpty() {
         <>
             <ItemsListIntro>
                 <h3 className="text-foreground text-sm font-medium">
-                    <GradientWaveText
-                        ariaLabel="Welcome to your Cache"
-                        className="inline"
-                    >
+                    <GradientWaveText className="inline">
                         <T>Welcome to your Cache</T>
                     </GradientWaveText>
                     <span className="ml-3 opacity-50">
@@ -5596,6 +5593,7 @@ function ItemsListGroup({ className, group, ...props }: ItemsListGroupProps) {
     const { collapsedSectionKeys, enableSectionCollapse, onToggleSection } =
         useItemsListContext();
     const labelId = React.useId();
+
     const contextValue: ItemsListGroupContext = {
         accentKey: group.key,
         collapsed: collapsedSectionKeys.has(group.key),
