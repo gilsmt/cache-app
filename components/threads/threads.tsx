@@ -1,5 +1,6 @@
 "use client";
 
+import type { BaseUIEvent } from "@base-ui/react";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
 import { T, useGT, useLocale, Var } from "gt-next";
@@ -11,14 +12,11 @@ import {
     LayoutList,
     ListFilter,
     MessageCircle,
-    Search,
     Trash2,
     X,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
-import { flushSync } from "react-dom";
-import { useHotkeys } from "react-hotkeys-hook";
 import { createStore } from "stan-js";
 import { storage } from "stan-js/storage";
 import useSWR from "swr";
@@ -42,8 +40,6 @@ import {
 import { ErrorMessage } from "@/components/ui/error-message";
 import { HighlightMark } from "@/components/ui/highlight-mark";
 import { ChevronDownFilledIcon } from "@/components/ui/icons";
-import { Input } from "@/components/ui/input";
-import { useSystemControlKey } from "@/components/ui/kbd";
 import {
     Menu,
     MenuGroupLabel,
@@ -70,6 +66,7 @@ import {
 import { ACTION_STATUS } from "@/lib/common/constants";
 import type { Dayjs } from "@/lib/common/dayjs";
 import { dayjs } from "@/lib/common/dayjs";
+import { getOwnerDocument, getOwnerWindow } from "@/lib/common/dom";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getTextMatchScore } from "@/lib/common/string";
 import { normalizePathname } from "@/lib/common/url";
@@ -80,19 +77,18 @@ import {
 } from "@/lib/session/threads/actions";
 import type { ThreadListItem } from "@/lib/session/threads/service";
 
-const THREADS_OPEN_STORAGE_KEY = "cache:threads:open";
+const THREADS_LIST_OPEN_STORAGE_KEY = "cache:threads:open";
 const THREADS_LIST_VIEW_STORAGE_KEY = "cache:threads:view:v1";
 const THREADS_LIST_TEXT_MATCH_QUERY_STORAGE_KEY =
     "cache:threads:text-match-query";
 
-const THREADS_LIST_GROUP_LABELS: Record<RelativeDateGroupId, React.ReactNode> =
-    {
-        "last-3-days": <T>Last 3 days</T>,
-        "last-7-days": <T>Last 7 days</T>,
-        "last-30-days": <T>Last 30 days</T>,
-        older: <T>Older</T>,
-        today: <T>Today</T>,
-    };
+const THREADS_LIST_GROUP_LABELS = {
+    "last-3-days": <T>Last 3 days</T>,
+    "last-7-days": <T>Last 7 days</T>,
+    "last-30-days": <T>Last 30 days</T>,
+    older: <T>Older</T>,
+    today: <T>Today</T>,
+} satisfies Record<RelativeDateGroupId, React.ReactNode>;
 
 type ThreadListView = "show-all" | "exclude-archives";
 
@@ -102,9 +98,11 @@ interface ThreadGroup {
 }
 
 interface ThreadsListContext {
+    onClearFilters: () => void;
     onClearSearch: () => void;
     textMatchQuery: string;
     threads: ThreadListItem[];
+    view: ThreadListView;
     visibleThreads: ThreadListItem[];
 }
 
@@ -122,9 +120,16 @@ function useThreadsListContext(): ThreadsListContext {
     return context;
 }
 
-const ThreadsListItemContext = React.createContext<ThreadListItem | null>(null);
+interface ThreadsListItemContext {
+    isArchivePending: boolean;
+    onToggleArchive: () => void;
+    thread: ThreadListItem;
+}
 
-function useThreadsListItemContext(): ThreadListItem {
+const ThreadsListItemContext =
+    React.createContext<ThreadsListItemContext | null>(null);
+
+function useThreadsListItemContext(): ThreadsListItemContext {
     const context = React.use(ThreadsListItemContext);
     if (!context) {
         throw new Error(
@@ -136,7 +141,7 @@ function useThreadsListItemContext(): ThreadListItem {
 
 const { useStore: useThreadsListStore } = createStore({
     isOpen: storage(true, {
-        storageKey: THREADS_OPEN_STORAGE_KEY,
+        storageKey: THREADS_LIST_OPEN_STORAGE_KEY,
     }),
     pendingDeleteThreadId: null as string | null,
     textMatchQuery: storage("", {
@@ -307,34 +312,41 @@ function useDeleteThread(threadId: string | null, onDeleted: () => void) {
 function scheduleAutomationRunRefresh(delay: number, refresh: () => void) {
     // The server provides the delay so a skewed browser clock cannot
     // hide a due run or cause repeated early refreshes.
+    const ownerDocument = getOwnerDocument();
+    const ownerWindow = getOwnerWindow();
     const deadline = performance.now() + delay;
     let timer: number | undefined;
 
     function refreshWhenDue() {
-        window.clearTimeout(timer);
+        ownerWindow.clearTimeout(timer);
 
         const remaining = deadline - performance.now();
         if (remaining > 0) {
-            timer = window.setTimeout(
+            timer = ownerWindow.setTimeout(
                 refreshWhenDue,
                 Math.min(remaining + 100, 2_147_483_647)
             );
             return;
         }
 
-        if (document.visibilityState === "visible") {
+        if (ownerDocument.visibilityState === "visible") {
             refresh();
-            timer = window.setTimeout(refreshWhenDue, 10_000);
+            timer = ownerWindow.setTimeout(refreshWhenDue, 10_000);
         }
     }
 
     refreshWhenDue();
-    document.addEventListener("visibilitychange", refreshWhenDue);
+    ownerDocument.addEventListener("visibilitychange", refreshWhenDue);
 
     return () => {
-        window.clearTimeout(timer);
-        document.removeEventListener("visibilitychange", refreshWhenDue);
+        ownerWindow.clearTimeout(timer);
+        ownerDocument.removeEventListener("visibilitychange", refreshWhenDue);
     };
+}
+
+interface ThreadsProps {
+    nextScheduledRunInMs: number | null;
+    threads: ThreadListItem[];
 }
 
 function useLiveAutomationRunRefresh({
@@ -364,7 +376,10 @@ function useLiveAutomationRunRefresh({
             }),
         {
             onSuccess(hasChanged) {
-                if (hasChanged && document.visibilityState === "visible") {
+                if (
+                    hasChanged &&
+                    getOwnerDocument().visibilityState === "visible"
+                ) {
                     refresh();
                 }
             },
@@ -381,24 +396,27 @@ function useLiveAutomationRunRefresh({
     }, [nextScheduledRunInMs, refresh]);
 }
 
-interface ThreadsProps {
-    nextScheduledRunInMs: number | null;
-    threads: ThreadListItem[];
-}
-
 export function Threads({ nextScheduledRunInMs, threads }: ThreadsProps) {
-    const { setTextMatchQuery, textMatchQuery, view } = useThreadsListStore();
+    const { setTextMatchQuery, setView, textMatchQuery, view } =
+        useThreadsListStore();
 
     useLiveAutomationRunRefresh({ nextScheduledRunInMs, threads });
 
     const visibleThreads = getVisibleThreads(threads, view, textMatchQuery);
 
+    const onClearFilters = useStableCallback(() => {
+        setTextMatchQuery("");
+        setView("exclude-archives");
+    });
+
     const onClearSearch = useStableCallback(() => setTextMatchQuery(""));
 
     const contextValue: ThreadsListContext = {
+        onClearFilters,
         onClearSearch,
         textMatchQuery,
         threads,
+        view,
         visibleThreads,
     };
 
@@ -412,35 +430,44 @@ export function Threads({ nextScheduledRunInMs, threads }: ThreadsProps) {
                     <ThreadsListTrigger>
                         <T>Recents</T>
                     </ThreadsListTrigger>
-                    <ThreadsListSearch />
-                    <ThreadsListFilterMenu />
+                    <div className="pointer-events-none absolute right-1 flex items-center justify-end gap-1 text-nowrap">
+                        <ThreadsListClear className="pointer-events-auto" />
+                        <ThreadsListMenu className="pointer-events-auto" />
+                    </div>
                 </div>
                 <ThreadsListPanel>
                     <ThreadsListEmpty />
                     <ThreadsListContent>
-                        {(item) =>
-                            item.liveRunStatus ? (
+                        {(thread) =>
+                            thread.liveRunStatus ? (
                                 <ThreadsListLiveRun
-                                    key={`run:${item.automationRunId}`}
-                                    status={item.liveRunStatus}
-                                    title={item.title}
+                                    key={`run:${thread.automationRunId}`}
+                                    status={thread.liveRunStatus}
+                                    title={thread.title}
                                 />
                             ) : (
                                 <ThreadsListItem
-                                    item={item}
                                     key={
-                                        item.automationRunId
-                                            ? `run:${item.automationRunId}`
-                                            : item.id
+                                        thread.automationRunId
+                                            ? `run:${thread.automationRunId}`
+                                            : thread.id
                                     }
+                                    thread={thread}
                                 >
                                     <ThreadsListItemTrigger>
                                         <ThreadsListItemIcon />
                                         <ThreadsListItemValue>
-                                            {item.title}
+                                            {thread.title}
                                         </ThreadsListItemValue>
                                     </ThreadsListItemTrigger>
-                                    <ThreadsListItemControls />
+                                    <ThreadsListItemControls>
+                                        <ThreadsListItemMeta>
+                                            {dayjs(thread.updatedAt).fromNow(
+                                                true
+                                            )}
+                                        </ThreadsListItemMeta>
+                                        <ThreadsListItemActions />
+                                    </ThreadsListItemControls>
                                 </ThreadsListItem>
                             )
                         }
@@ -484,9 +511,51 @@ function ThreadsListTrigger({
     );
 }
 
-function ThreadsListFilterMenu(
-    props: React.ComponentProps<typeof MenuTrigger>
-) {
+function ThreadsListClear({
+    onClick: onClickProp,
+    ...props
+}: React.ComponentProps<typeof Button>) {
+    const gt = useGT();
+    const { onClearFilters, textMatchQuery, view } = useThreadsListContext();
+
+    const hasActiveFilters =
+        textMatchQuery.trim().length > 0 || view !== "exclude-archives";
+    const clearLabel = gt("Clear search and filters");
+
+    const onClick = useStableCallback(onClickProp);
+    const handleClick = useStableCallback(
+        (event: BaseUIEvent<React.MouseEvent<HTMLButtonElement>>) => {
+            onClick?.(event);
+            if (event.defaultPrevented || event.baseUIHandlerPrevented) {
+                return;
+            }
+            onClearFilters();
+        }
+    );
+
+    if (!hasActiveFilters) {
+        return null;
+    }
+
+    return (
+        <Button
+            {...props}
+            aria-label={clearLabel}
+            onClick={handleClick}
+            size="icon-xs"
+            title={clearLabel}
+            variant="ghost"
+        >
+            <X
+                aria-hidden
+                className="inline-block size-3.5 shrink-0"
+                focusable="false"
+            />
+        </Button>
+    );
+}
+
+function ThreadsListMenu(props: React.ComponentProps<typeof MenuTrigger>) {
     const gt = useGT();
     const { setView, view } = useThreadsListStore();
 
@@ -496,15 +565,17 @@ function ThreadsListFilterMenu(
         }
     });
 
+    const filterLabel = gt("Filter chats");
+
     return (
         <Menu>
             <MenuTrigger
                 {...props}
                 render={
                     <Button
-                        aria-label={gt("Filter chats")}
+                        aria-label={filterLabel}
                         size="icon-xs"
-                        title={gt("Filter chats")}
+                        title={filterLabel}
                         variant="ghost"
                     />
                 }
@@ -546,110 +617,8 @@ function ThreadsListFilterMenu(
     );
 }
 
-function ThreadsListSearch() {
-    const controlKey = useSystemControlKey();
-    const gt = useGT();
-    const { setIsOpen, setTextMatchQuery, textMatchQuery } =
-        useThreadsListStore();
-    const { onClearSearch } = useThreadsListContext();
-
-    const [isEditing, setIsEditing] = React.useState(false);
-    const inputRef = React.useRef<HTMLInputElement>(null);
-    const buttonRef = React.useRef<HTMLButtonElement>(null);
-
-    const searchLabel = gt("Search chats");
-
-    const openSearch = useStableCallback(() => {
-        flushSync(() => {
-            setIsOpen(true);
-            setIsEditing(true);
-        });
-        inputRef.current?.focus();
-    });
-
-    const clearSearch = useStableCallback(() => {
-        flushSync(() => {
-            onClearSearch();
-            setIsEditing(false);
-        });
-        buttonRef.current?.focus();
-    });
-
-    const handleChange = useStableCallback(
-        (event: React.ChangeEvent<HTMLInputElement>) => {
-            setIsEditing(true);
-            setTextMatchQuery(event.target.value);
-        }
-    );
-
-    const handleKeyDown = useStableCallback(
-        (event: React.KeyboardEvent<HTMLInputElement>) => {
-            if (event.key === "Escape") {
-                event.preventDefault();
-                clearSearch();
-            }
-        }
-    );
-
-    useHotkeys("mod+f", openSearch, {
-        description: searchLabel,
-        preventDefault: true,
-    });
-
-    if (isEditing || textMatchQuery.length > 0) {
-        return (
-            <div className="relative min-w-0 flex-1">
-                <Input
-                    aria-label={searchLabel}
-                    className="[&_input]:pe-7"
-                    onChange={handleChange}
-                    onKeyDown={handleKeyDown}
-                    placeholder={gt("Filter chat titles…")}
-                    ref={inputRef}
-                    size="sm"
-                    type="search"
-                    value={textMatchQuery}
-                />
-                <ThreadsListSearchClear onClick={clearSearch} />
-            </div>
-        );
-    }
-
-    return (
-        <Button
-            aria-label={searchLabel}
-            onClick={openSearch}
-            ref={buttonRef}
-            size="icon-xs"
-            title={controlKey ? `${searchLabel} (${controlKey}F)` : searchLabel}
-            variant="ghost"
-        >
-            <Search aria-hidden className="size-3.5" focusable="false" />
-        </Button>
-    );
-}
-
-function ThreadsListSearchClear({
-    onClick,
-}: Pick<React.ComponentProps<typeof Button>, "onClick">) {
-    const gt = useGT();
-
-    return (
-        <Button
-            aria-label={gt("Clear search")}
-            className="absolute inset-e-1 top-1/2 -translate-y-1/2"
-            onClick={onClick}
-            size="icon-xs"
-            title={gt("Clear search")}
-            variant="ghost"
-        >
-            <X aria-hidden className="size-3.5" focusable="false" />
-        </Button>
-    );
-}
-
 interface ThreadsListContentProps {
-    children: (item: ThreadListItem, index: number) => React.ReactNode;
+    children: (thread: ThreadListItem, index: number) => React.ReactNode;
 }
 
 function ThreadsListContent({ children }: ThreadsListContentProps) {
@@ -760,7 +729,7 @@ function ThreadsListEmpty({
     className,
     ...props
 }: React.ComponentProps<"div">) {
-    const { onClearSearch, threads, textMatchQuery, visibleThreads } =
+    const { onClearSearch, textMatchQuery, threads, visibleThreads } =
         useThreadsListContext();
     const { setView } = useThreadsListStore();
 
@@ -837,16 +806,38 @@ function ThreadsListLiveRun({ status, title }: ThreadsListLiveRunProps) {
 }
 
 interface ThreadsListItemProps extends React.ComponentProps<"div"> {
-    item: ThreadListItem;
+    thread: ThreadListItem;
 }
 
-function ThreadsListItem({ className, item, ...props }: ThreadsListItemProps) {
+function ThreadsListItem({
+    children,
+    className,
+    thread,
+    ...props
+}: ThreadsListItemProps) {
+    const { errorMessage, isPending, setArchived } = useArchiveThread(
+        thread.id,
+        !thread.isArchived
+    );
+    const onToggleArchive = useStableCallback(() => setArchived());
+
+    const contextValue: ThreadsListItemContext = {
+        isArchivePending: isPending,
+        onToggleArchive,
+        thread,
+    };
+
     return (
-        <ThreadsListItemContext value={item}>
+        <ThreadsListItemContext value={contextValue}>
             <div
                 {...props}
                 className={cn("group/thread-item relative", className)}
-            />
+            >
+                {children}
+                <ErrorMessage className="px-2 py-1 text-[11px]">
+                    {errorMessage}
+                </ErrorMessage>
+            </div>
         </ThreadsListItemContext>
     );
 }
@@ -859,94 +850,100 @@ function ThreadsListItemIcon() {
     );
 }
 
-function ThreadsListItemControls({
+function ThreadsListItemControls({ children }: React.PropsWithChildren) {
+    return (
+        <div className="absolute top-1/2 right-1 flex h-9 -translate-y-1/2 items-center justify-end">
+            {children}
+        </div>
+    );
+}
+
+function ThreadsListItemMeta({
+    children,
     className,
     ...props
-}: React.ComponentProps<"div">) {
-    const gt = useGT();
-    const { id, isArchived, updatedAt } = useThreadsListItemContext();
-    const { errorMessage, isPending, setArchived } = useArchiveThread(
-        id,
-        !isArchived
+}: React.ComponentProps<"time">) {
+    const { isArchivePending, thread } = useThreadsListItemContext();
+
+    const { isArchived, updatedAt } = thread;
+
+    return (
+        <time
+            {...props}
+            className={cn(
+                "text-muted-foreground/80 pointer-events-none min-w-5 shrink-0 text-[11px] text-nowrap pointer-fine:group-focus-within/thread-item:opacity-0 pointer-fine:group-hover/thread-item:opacity-0",
+                isArchivePending && "opacity-0",
+                isArchived && "pointer-coarse:hidden",
+                className
+            )}
+            data-sidebar-collapsible=""
+            dateTime={updatedAt.toISOString()}
+            title={dayjs(updatedAt).format("MMM DD, YYYY, h:mm A")}
+        >
+            {children}&nbsp;
+        </time>
     );
+}
+
+function ThreadsListItemActions() {
+    const gt = useGT();
+    const { isArchivePending, onToggleArchive, thread } =
+        useThreadsListItemContext();
     const { setPendingDeleteThreadId } = useThreadsListStore();
 
-    const requestDelete = useStableCallback(() => setPendingDeleteThreadId(id));
+    const requestDelete = useStableCallback(() =>
+        setPendingDeleteThreadId(thread.id)
+    );
 
-    const label = isArchived ? gt("Unarchive chat") : gt("Archive chat");
+    const label = thread.isArchived ? gt("Unarchive chat") : gt("Archive chat");
     const deleteLabel = gt("Delete chat");
 
     return (
-        <>
-            <div
-                {...props}
+        <div className="absolute inline-flex items-center gap-px">
+            <Button
+                aria-label={label}
                 className={cn(
-                    "absolute top-1/2 right-1 flex h-9 -translate-y-1/2 items-center justify-end",
-                    className
+                    "relative size-6 shrink-0 group-focus-within/thread-item:pointer-events-auto group-focus-within/thread-item:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/thread-item:pointer-events-auto pointer-fine:group-hover/thread-item:opacity-100",
+                    isArchivePending &&
+                        "pointer-fine:pointer-events-auto pointer-fine:opacity-100"
                 )}
+                isLoading={isArchivePending}
+                onClick={onToggleArchive}
+                size="icon-xs"
+                title={label}
+                variant="ghost"
             >
-                <time
-                    className={cn(
-                        "text-muted-foreground/80 pointer-events-none min-w-5 shrink-0 text-[11px] text-nowrap tabular-nums pointer-fine:group-focus-within/thread-item:opacity-0 pointer-fine:group-hover/thread-item:opacity-0",
-                        isPending && "opacity-0",
-                        isArchived && "pointer-coarse:hidden"
-                    )}
-                    data-sidebar-collapsible=""
-                    dateTime={updatedAt.toISOString()}
-                    title={dayjs(updatedAt).format("MMM DD, YYYY, h:mm A")}
+                {thread.isArchived ? (
+                    <ArchiveRestore
+                        aria-hidden
+                        className="size-3.5"
+                        focusable="false"
+                    />
+                ) : (
+                    <Archive
+                        aria-hidden
+                        className="size-3.5"
+                        focusable="false"
+                    />
+                )}
+            </Button>
+            {thread.isArchived ? (
+                <Button
+                    aria-label={deleteLabel}
+                    className="relative size-6 shrink-0 group-focus-within/thread-item:pointer-events-auto group-focus-within/thread-item:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/thread-item:pointer-events-auto pointer-fine:group-hover/thread-item:opacity-100"
+                    onClick={requestDelete}
+                    size="icon-xs"
+                    title={deleteLabel}
+                    variant="ghost"
                 >
-                    {dayjs(updatedAt).fromNow(true)}&nbsp;
-                </time>
-                <div className="absolute inline-flex items-center gap-px">
-                    <Button
-                        aria-label={label}
-                        className={cn(
-                            "relative size-6 shrink-0 group-focus-within/thread-item:pointer-events-auto group-focus-within/thread-item:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/thread-item:pointer-events-auto pointer-fine:group-hover/thread-item:opacity-100",
-                            isPending &&
-                                "pointer-fine:pointer-events-auto pointer-fine:opacity-100"
-                        )}
-                        isLoading={isPending}
-                        onClick={setArchived}
-                        size="icon-xs"
-                        title={label}
-                        variant="ghost"
-                    >
-                        {isArchived ? (
-                            <ArchiveRestore
-                                aria-hidden
-                                className="size-3.5"
-                                focusable="false"
-                            />
-                        ) : (
-                            <Archive
-                                aria-hidden
-                                className="size-3.5"
-                                focusable="false"
-                            />
-                        )}
-                    </Button>
-                    {isArchived ? (
-                        <Button
-                            aria-label={deleteLabel}
-                            className="relative size-6 shrink-0 group-focus-within/thread-item:pointer-events-auto group-focus-within/thread-item:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/thread-item:pointer-events-auto pointer-fine:group-hover/thread-item:opacity-100"
-                            onClick={requestDelete}
-                            size="icon-xs"
-                            title={deleteLabel}
-                            variant="ghost"
-                        >
-                            <Trash2
-                                aria-hidden
-                                className="size-3.5"
-                                focusable="false"
-                            />
-                        </Button>
-                    ) : null}
-                </div>
-            </div>
-            <ErrorMessage className="px-2 py-1 text-[11px]">
-                {errorMessage}
-            </ErrorMessage>
-        </>
+                    <Trash2
+                        aria-hidden
+                        className="size-3.5"
+                        focusable="false"
+                    />
+                </Button>
+            ) : null}
+        </div>
     );
 }
 
@@ -954,10 +951,10 @@ function ThreadsListItemTrigger({
     render,
     ...props
 }: React.ComponentProps<typeof PreviewCardTrigger>) {
-    const item = useThreadsListItemContext();
+    const { thread } = useThreadsListItemContext();
     const localizeHref = useLocalizeHref();
 
-    const href = `/c/${item.id}`;
+    const href = `/c/${thread.id}`;
 
     return (
         <PreviewCard>
@@ -968,7 +965,7 @@ function ThreadsListItemTrigger({
                         <SidebarItem
                             className={cn(
                                 "pr-15 pl-8.5 pointer-fine:pr-8",
-                                item.isArchived &&
+                                thread.isArchived &&
                                     "pointer-fine:group-focus-within/thread-item:pr-13.5 pointer-fine:group-hover/thread-item:pr-13.5"
                             )}
                             render={
@@ -989,12 +986,12 @@ function ThreadsListItemTrigger({
             >
                 <div className="flex min-w-0 flex-col gap-2">
                     <PreviewCardTitle className="truncate">
-                        {item.preview.kind === "automation"
-                            ? item.preview.automationTitle
-                            : item.title}
+                        {thread.preview.kind === "automation"
+                            ? thread.preview.automationTitle
+                            : thread.title}
                     </PreviewCardTitle>
                     <PreviewCardDescription className="line-clamp-4 border-t pt-2">
-                        {item.preview.text || <T>No preview available.</T>}
+                        {thread.preview.text || <T>No preview available.</T>}
                     </PreviewCardDescription>
                 </div>
             </PreviewCardPopup>
@@ -1019,18 +1016,19 @@ function ThreadsListItemValue({ children }: ThreadsListItemValueProps) {
 }
 
 function ThreadsListDeleteDialog() {
+    const gt = useGT();
     const { threads } = useThreadsListContext();
     const { pendingDeleteThreadId, setPendingDeleteThreadId } =
         useThreadsListStore();
 
-    const handleDeleted = useStableCallback(() => {
+    const handleThreadDeleted = useStableCallback(() => {
         setPendingDeleteThreadId(null);
     });
 
     const { clearFailure, errorMessage, isPending, removeThread } =
-        useDeleteThread(pendingDeleteThreadId, handleDeleted);
+        useDeleteThread(pendingDeleteThreadId, handleThreadDeleted);
 
-    const thread = threads.find((item) => item.id === pendingDeleteThreadId);
+    const thread = threads.find((entry) => entry.id === pendingDeleteThreadId);
     const shouldOpen = thread !== undefined;
 
     const handleOpenChange = useStableCallback((isOpen: boolean) => {
@@ -1058,7 +1056,7 @@ function ThreadsListDeleteDialog() {
                     <DialogDescription>
                         <T>
                             This will permanently delete{" "}
-                            <Var>{thread?.title ?? "this chat"}</Var> from your
+                            <Var>{thread?.title ?? gt("this chat")}</Var> from
                             Cache.
                         </T>
                     </DialogDescription>
@@ -1071,13 +1069,14 @@ function ThreadsListDeleteDialog() {
                 <DialogFooter>
                     <DialogClose
                         disabled={isPending}
-                        render={<Button variant="ghost" />}
+                        render={<Button size="sm" variant="ghost" />}
                     >
                         <T>Cancel</T>
                     </DialogClose>
                     <Button
                         isLoading={isPending}
                         onClick={handleConfirm}
+                        size="sm"
                         variant="destructive"
                     >
                         <T>Delete</T>
