@@ -4,11 +4,11 @@ import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { T } from "gt-next";
 import { ChartPie } from "lucide-react";
 import {
-    DataListAction,
     DataListBarChart,
     DataListEmpty,
     DataListGroup,
     DataListItem,
+    DataListItemToggle,
     DataListLabel,
     DataListSection,
     DataListSectionContent,
@@ -34,7 +34,7 @@ export function SummaryHostsSection({
     linkCheckStatus,
     onToggleHost,
 }: SummaryHostsSectionProps) {
-    const { itemCount: hostItemCount, segments } = hostBreakdown;
+    const { segments } = hostBreakdown;
     const activeHostSet = new Set(activeHosts);
 
     const hasHostSegments = segments.length > 0;
@@ -59,7 +59,7 @@ export function SummaryHostsSection({
                             {segments.map((segment) => (
                                 <SummaryHostSegmentItem
                                     isActive={activeHostSet.has(segment.key)}
-                                    itemCount={hostItemCount}
+                                    itemCount={hostBreakdown.itemCount}
                                     key={segment.key}
                                     onToggleHost={onToggleHost}
                                     segment={segment}
@@ -140,11 +140,14 @@ function SummaryHostSegmentItem({
     });
 
     return (
-        <DataListItem className="relative" segmentKey={segment.key}>
+        <DataListItem segmentKey={segment.key}>
             <DataListLabel>
-                <DataListAction isActive={isActive} onClick={handleToggleHost}>
+                <DataListItemToggle
+                    isActive={isActive}
+                    onClick={handleToggleHost}
+                >
                     {segment.label}
-                </DataListAction>
+                </DataListItemToggle>
             </DataListLabel>
             <DataListValue>
                 <span className="flex size-4 shrink-0 items-center justify-center sm:size-3.5">

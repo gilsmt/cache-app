@@ -7,7 +7,7 @@ import type * as React from "react";
 import { TextMorph } from "torph/react";
 import {
     DataList,
-    DataListItemButton,
+    DataListButton,
     DataListSeparator,
 } from "@/components/ui/data-list";
 import {
@@ -133,10 +133,7 @@ export function SummaryPopupContent({
         <DataList {...props} className={cn("-my-2", className)}>
             {canClear ? (
                 <>
-                    <PopoverClose
-                        onClick={onClear}
-                        render={<DataListItemButton />}
-                    >
+                    <PopoverClose onClick={onClear} render={<DataListButton />}>
                         <T>Reset filters</T>
                     </PopoverClose>
                     <DataListSeparator />

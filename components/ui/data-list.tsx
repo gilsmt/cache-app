@@ -167,7 +167,7 @@ export function DataListItem({
             </dl>
         ),
         className: cn(
-            "data-[highlighted=true]:bg-accent/50 col-span-2 grid min-w-0 list-none grid-cols-subgrid rounded-md data-[dimmed=true]:opacity-50",
+            "data-[highlighted=true]:bg-accent/50 relative col-span-2 grid min-w-0 list-none grid-cols-subgrid rounded-md data-[dimmed=true]:opacity-50",
             className
         ),
         "data-dimmed":
@@ -292,21 +292,21 @@ export function DataListEmpty({
     );
 }
 
-interface DataListActionProps extends React.ComponentProps<"button"> {
+interface DataListItemToggleProps extends React.ComponentProps<"button"> {
     isActive?: boolean;
 }
 
-export function DataListAction({
+export function DataListItemToggle({
     children,
     className,
     isActive = false,
     type = "button",
     ...props
-}: DataListActionProps) {
+}: DataListItemToggleProps) {
     return (
         <button
             aria-pressed={isActive}
-            data-slot="data-list-action"
+            data-slot="data-list-item-toggle"
             type={type}
             {...props}
             className={cn(
@@ -322,7 +322,7 @@ export function DataListAction({
     );
 }
 
-export function DataListItemButton({
+export function DataListButton({
     className,
     size = "sm",
     type = "button",
@@ -330,22 +330,17 @@ export function DataListItemButton({
     ...props
 }: React.ComponentProps<typeof Button>) {
     return (
-        <li
-            className="col-span-2 min-w-0 list-none"
-            data-slot="data-list-item-button"
-        >
-            <Button
-                {...props}
-                className={cn(
-                    "text-muted-foreground flex shrink-0 justify-start text-xs! font-normal",
-                    FULL_WIDTH_BLEED,
-                    className
-                )}
-                size={size}
-                type={type}
-                variant={variant}
-            />
-        </li>
+        <Button
+            {...props}
+            className={cn(
+                "text-muted-foreground col-span-2 flex min-w-0 shrink-0 justify-start text-xs! font-normal",
+                FULL_WIDTH_BLEED,
+                className
+            )}
+            size={size}
+            type={type}
+            variant={variant}
+        />
     );
 }
 

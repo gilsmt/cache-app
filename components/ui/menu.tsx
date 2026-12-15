@@ -128,7 +128,7 @@ export function MenuItem({
         <MenuPrimitive.Item
             {...props}
             className={cn(
-                "squircle data-highlighted:bg-accent flex cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
+                "squircle data-highlighted:bg-accent flex w-full cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
                 variant === "default" &&
                     "data-highlighted:text-accent-foreground",
                 variant === "destructive" &&
@@ -156,7 +156,7 @@ export function MenuLinkItem({
         <MenuPrimitive.LinkItem
             {...props}
             className={cn(
-                "squircle data-highlighted:bg-accent flex cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
+                "squircle data-highlighted:bg-accent flex w-full cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
                 variant === "default" &&
                     "data-highlighted:text-accent-foreground",
                 variant === "destructive" &&

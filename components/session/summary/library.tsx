@@ -3,9 +3,9 @@
 import { T, useGT } from "gt-next";
 import { Clock, Files, Star } from "lucide-react";
 import {
-    DataListAction,
     DataListGroup,
     DataListItem,
+    DataListItemToggle,
     DataListLabel,
     DataListSection,
     DataListSectionContent,
@@ -65,9 +65,9 @@ export function SummaryLibrarySection({
                             />
                         </DataListValue>
                     </DataListItem>
-                    <DataListItem className="relative">
+                    <DataListItem>
                         <DataListLabel>
-                            <DataListAction
+                            <DataListItemToggle
                                 disabled={
                                     duplicateCount === 0 &&
                                     !isDuplicatesFilterActive
@@ -76,7 +76,7 @@ export function SummaryLibrarySection({
                                 onClick={onToggleDuplicates}
                             >
                                 <T>Duplicates</T>
-                            </DataListAction>
+                            </DataListItemToggle>
                         </DataListLabel>
                         <DataListValue>
                             <Files aria-hidden />
