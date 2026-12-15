@@ -7,6 +7,11 @@ const URL_ONLY_PROTOCOLS = new Set(["http:", "https:"]);
 const SCHEME_PREFIX_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):/u;
 const HOST_PORT_PREFIX_RE =
     /^(?:localhost|[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+)\.?:\d+(?:[/?#]|$)/iu;
+// Invisible paste artifacts the WHATWG parser skips at the edges (leading C0
+// controls and space), plus DEL and zero-width space. Without this the
+// anchored scheme check misses and the value is treated as a bare host.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching leading C0 controls is the point
+const LEADING_INVISIBLE_RE = /^[\u0000-\u0020\u007f\u200b]+/u;
 
 /**
  * Returns a URL object, or null when the URL parser rejects the value.
@@ -44,7 +49,7 @@ export function getSafeOrigin() {
 }
 
 const toUrl = (link: string): URL | null => {
-    const trimmed = link.trim();
+    const trimmed = link.trim().replace(LEADING_INVISIBLE_RE, "");
     if (!trimmed) {
         return null;
     }
@@ -109,10 +114,27 @@ export function isHttpUrl(value: string | null | undefined): value is string {
 }
 
 export function normalizePathname(pathname: string): string {
-    if (pathname.length > 1 && pathname.endsWith("/")) {
-        return pathname.slice(0, -1);
+    let end = pathname.length;
+    while (end > 1 && pathname[end - 1] === "/") {
+        end -= 1;
     }
-    return pathname || "/";
+    return pathname.slice(0, end) || "/";
+}
+
+const PERCENT_TRIPLET_PATTERN = /%([0-9a-fA-F]{2})/gu;
+const UNRESERVED_CHAR_PATTERN = /^[A-Za-z0-9\-._~]$/u;
+const TRAILING_DOTS_PATTERN = /\.+$/u;
+
+// Uppercase percent hex and decode percent-encoded unreserved characters, so
+// spellings like `%2f`, `%7e`, and `~` share one key. Reserved encodings stay
+// encoded (only their hex case is normalized).
+function normalizePercentEncoding(value: string): string {
+    return value.replace(PERCENT_TRIPLET_PATTERN, (_match, hex: string) => {
+        const decoded = String.fromCharCode(Number.parseInt(hex, 16));
+        return UNRESERVED_CHAR_PATTERN.test(decoded)
+            ? decoded
+            : `%${hex.toUpperCase()}`;
+    });
 }
 
 const TRACKING_QUERY_PARAMS = new Set([
@@ -153,7 +175,8 @@ function isTrackingQueryParam(name: string): boolean {
 
 /**
  * Stable content key for “same link” matching across sources.
- * Drops scheme, `www.`, trailing slash, and common tracking params.
+ * Drops scheme, `www.`, host trailing dots and trailing slashes, normalizes
+ * percent-encoding, and drops common tracking params.
  * Preserves fragment destinations when requested.
  * Returns null when the input is not an http(s) URL.
  */
@@ -179,7 +202,10 @@ export function canonicalLinkUrl(
         return null;
     }
 
-    let host = stripWwwPrefix(parsed.hostname.toLowerCase());
+    let host = stripWwwPrefix(parsed.hostname.toLowerCase()).replace(
+        TRAILING_DOTS_PATTERN,
+        ""
+    );
     if (!host) {
         return null;
     }
@@ -193,7 +219,9 @@ export function canonicalLinkUrl(
         }
     }
 
-    const pathname = normalizePathname(parsed.pathname || "/");
+    const pathname = normalizePercentEncoding(
+        normalizePathname(parsed.pathname || "/")
+    );
 
     const keptParams = new URLSearchParams();
     for (const [name, value] of parsed.searchParams) {
@@ -210,7 +238,9 @@ export function canonicalLinkUrl(
         canonical = `${canonical}?${query}`;
     }
 
-    return includeFragment ? `${canonical}${parsed.hash}` : canonical;
+    return includeFragment
+        ? `${canonical}${normalizePercentEncoding(parsed.hash)}`
+        : canonical;
 }
 
 export function openExternalUrl(url: string) {
