@@ -5,6 +5,12 @@ const content = `# Cache
 - Documentation: https://docs.cachd.app
 - Source code: https://github.com/gilsmt/cache-app
 
+## Pages
+
+- [Home (English)](https://www.cachd.app/en-US.md): Overview of Cache App in Markdown.
+- [Home (Español)](https://www.cachd.app/es-ES.md): Resumen de Cache App en Markdown.
+- [Sitemap](https://www.cachd.app/sitemap.md): Public pages and agent-readable endpoints.
+
 ## Product
 
 - **Library** — Save links and editable notes. An item can belong to more than one collection.

@@ -25,7 +25,7 @@ export default function robots(): MetadataRoute.Robots {
 
     return {
         rules: {
-            allow: "/",
+            allow: ["/", "/api/markdown/home/", "/api/markdown/sitemap"],
             disallow: [
                 ...DISALLOWED_TOP_LEVEL_PATHS,
                 ...DISALLOWED_PATHS,

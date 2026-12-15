@@ -100,6 +100,14 @@ const nextConfig: NextConfig = {
                 ],
                 source: "/(.*)\\.map$",
             },
+            {
+                headers: [{ key: "x-robots-tag", value: "noindex" }],
+                source: "/(index|en-US|es-ES|sitemap|agents)\\.md",
+            },
+            {
+                headers: [{ key: "x-robots-tag", value: "noindex" }],
+                source: "/api/markdown/:path*",
+            },
         ];
     },
     images: {
@@ -221,6 +229,18 @@ const nextConfig: NextConfig = {
             {
                 destination: "/llms.txt",
                 source: "/agents.md",
+            },
+            {
+                destination: "/api/markdown/home/en-US",
+                source: "/index.md",
+            },
+            {
+                destination: "/api/markdown/home/:locale",
+                source: "/:locale(en-US|es-ES)\\.md",
+            },
+            {
+                destination: "/api/markdown/sitemap",
+                source: "/sitemap.md",
             },
         ];
     },

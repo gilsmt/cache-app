@@ -17,7 +17,7 @@ const HOME_MARKDOWN: Record<SupportedLocale, string> = {
 
 ## What Cache App does
 
-- **Unify your bookmarks** — Bring saved content from Chrome, Instagram, TikTok, YouTube, X, GitHub, Pinterest, and Google Photos into one library.
+- **Unify your bookmarks** — Bring saved content from Chrome, Instagram, TikTok, YouTube, X, GitHub, Pinterest, Reddit, RSS feeds, Markdown files, and Google Photos into one library.
 - **Organize with collections** — Group saved items and use AI-assisted collections to keep related content together.
 - **Find and revisit saved content** — Search and browse your library, then use automations to resurface useful content.
 - **Work with your content** — Create notes, get AI summaries, share collections, and export to other tools.
@@ -29,7 +29,7 @@ Cache App provides an authenticated MCP server for working with your library. Se
 ## Links
 
 - [Open Cache App](${BASE_URL}/en-US)
-- [Markdown sitemap](${BASE_URL}/api/markdown/sitemap)
+- [Markdown sitemap](${BASE_URL}/sitemap.md)
 - [MCP endpoint](${BASE_URL}/mcp)
 - [Chrome extension](${CACHE_EXTENSION_DOWNLOAD_URL})
 - [GitHub repository](${GITHUB_URL})
@@ -40,7 +40,7 @@ Cache App provides an authenticated MCP server for working with your library. Se
 
 ## Qué hace Cache App
 
-- **Unifica tus marcadores** — Reúne en una biblioteca el contenido guardado en Chrome, Instagram, TikTok, YouTube, X, GitHub, Pinterest y Google Photos.
+- **Unifica tus marcadores** — Reúne en una biblioteca el contenido guardado en Chrome, Instagram, TikTok, YouTube, X, GitHub, Pinterest, Reddit, feeds RSS, archivos Markdown y Google Photos.
 - **Organiza con colecciones** — Agrupa los elementos guardados y usa colecciones con ayuda de IA para mantener junto el contenido relacionado.
 - **Encuentra lo que guardas** — Busca y explora tu biblioteca, y usa automatizaciones para recuperar contenido útil.
 - **Trabaja con tu contenido** — Crea notas, genera resúmenes con IA, comparte colecciones y exporta a otras herramientas.
@@ -52,7 +52,7 @@ Cache App ofrece un servidor MCP autenticado para trabajar con tu biblioteca. Co
 ## Enlaces
 
 - [Abrir Cache App](${BASE_URL}/es-ES)
-- [Mapa del sitio en Markdown](${BASE_URL}/api/markdown/sitemap)
+- [Mapa del sitio en Markdown](${BASE_URL}/sitemap.md)
 - [Endpoint MCP](${BASE_URL}/mcp)
 - [Extensión de Chrome](${CACHE_EXTENSION_DOWNLOAD_URL})
 - [Repositorio en GitHub](${GITHUB_URL})
@@ -82,6 +82,7 @@ export async function GET(
         headers: {
             "Cache-Control": "public, max-age=86400, s-maxage=86400",
             "Content-Type": `${MIME_TYPES.markdown}; charset=utf-8`,
+            Link: `<${BASE_URL}/${parsedLocale.data}>; rel="canonical", <${BASE_URL}/llms.txt>; rel="describedby"; type="${MIME_TYPES.markdown}"`,
         },
     });
 }
