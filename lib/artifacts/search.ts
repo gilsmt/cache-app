@@ -209,7 +209,9 @@ function buildDomainMatchPredicates(
                     predicates.push({
                         url: {
                             mode: "insensitive",
-                            startsWith: authority + delimiter,
+                            startsWith: escapeLikePattern(
+                                authority + delimiter
+                            ),
                         },
                     });
                 }
