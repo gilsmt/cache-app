@@ -22,7 +22,7 @@ export function CollectionCreateView({
     createCollection,
     onCreated,
     onCancel,
-}: CollectionCreateViewProps): React.ReactElement {
+}: CollectionCreateViewProps) {
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     const [error, setError] = useState<string | null>(null);

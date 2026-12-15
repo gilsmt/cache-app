@@ -133,11 +133,7 @@ interface ItemPreviewProps {
     videoSrc?: string | null;
 }
 
-export function ItemPreview({
-    hover,
-    src,
-    videoSrc,
-}: ItemPreviewProps): React.ReactElement {
+export function ItemPreview({ hover, src, videoSrc }: ItemPreviewProps) {
     return (
         <ItemPreviewImage src={src}>
             {hover?.shouldLoadVideo ? (
@@ -172,7 +168,7 @@ export function ItemNotePreview({
     className,
     contentMarkdown,
     contentText,
-}: ItemNotePreviewProps): React.ReactElement {
+}: ItemNotePreviewProps) {
     const isQuoted = hasWrappingQuotes(contentText);
 
     return (
@@ -243,10 +239,7 @@ interface ItemPreviewImageProps {
     src: string | null;
 }
 
-function ItemPreviewImage({
-    children,
-    src,
-}: ItemPreviewImageProps): React.ReactElement {
+function ItemPreviewImage({ children, src }: ItemPreviewImageProps) {
     const { displayDimensions, handleError, handleLoad, imgRef, isRenderable } =
         useItemPreviewDimensions(src);
 

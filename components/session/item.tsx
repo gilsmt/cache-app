@@ -930,7 +930,7 @@ function ItemCardToolbar({
     onToggleFavorite,
     onToggleSound,
     shouldLoadVideo,
-}: ItemCardToolbarProps): React.ReactElement {
+}: ItemCardToolbarProps) {
     const isLastVisited = useIsLastVisited(itemId);
     const shouldReduceMotion = useReducedMotion();
 
@@ -1071,7 +1071,7 @@ interface ItemCardToolbarSlotProps extends React.PropsWithChildren {
 function ItemCardToolbarSlot({
     children,
     transition,
-}: ItemCardToolbarSlotProps): React.ReactElement {
+}: ItemCardToolbarSlotProps) {
     return (
         <motion.span
             animate={{ opacity: 1, width: "auto" }}

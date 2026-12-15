@@ -2,7 +2,6 @@
 
 import { cn } from "cn";
 import { T } from "gt-next";
-import type * as React from "react";
 import { DimensionCacheProvider } from "@/components/artifacts/dimension-cache";
 import {
     ItemNotePreview,
@@ -44,9 +43,7 @@ interface PublicShareGridProps {
     items: PublicShareGridItem[];
 }
 
-export function PublicShareGrid({
-    items,
-}: PublicShareGridProps): React.ReactElement {
+export function PublicShareGrid({ items }: PublicShareGridProps) {
     if (items.length === 0) {
         return (
             <div className="flex min-h-[50vh] items-center justify-center">
@@ -74,7 +71,7 @@ export function PublicShareGrid({
     );
 }
 
-export function PublicShareGridSkeleton(): React.ReactElement {
+export function PublicShareGridSkeleton() {
     return (
         <div
             aria-busy="true"
@@ -108,9 +105,7 @@ interface PublicShareGridCardProps {
     data: PublicShareGridItem;
 }
 
-function PublicShareGridCard({
-    data,
-}: PublicShareGridCardProps): React.ReactElement {
+function PublicShareGridCard({ data }: PublicShareGridCardProps) {
     const isNote = data.kind === "document";
     const trimmedExcerpt = data.noteExcerpt?.trim() ?? "";
     const noteContent = trimmedExcerpt.length > 0 ? trimmedExcerpt : data.title;
