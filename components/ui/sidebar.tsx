@@ -213,6 +213,7 @@ export function SidebarProvider({
         (nextValue: boolean | ((prev: boolean) => boolean)) => {
             const nextOpen =
                 typeof nextValue === "function" ? nextValue(isOpen) : nextValue;
+
             onOpenChange?.(nextOpen);
 
             if (open === undefined) {

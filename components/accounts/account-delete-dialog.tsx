@@ -93,14 +93,14 @@ export function AccountDeleteDialogTrigger(
                 <DialogHeader>
                     <DialogTitle>
                         <T context="Delete account dialog title">
-                            Delete your account?
+                            Delete account?
                         </T>
                     </DialogTitle>
                     <DialogDescription>
                         <T context="Delete account dialog description">
                             This cancels any active subscription and permanently
-                            deletes your library, collections, and account data.
-                            This can't be undone.
+                            deletes the library, collections, and account data.
+                            This cannot be undone.
                         </T>
                     </DialogDescription>
                 </DialogHeader>
