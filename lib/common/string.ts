@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { compareCodeUnitStrings } from "@/lib/common/array";
 
 const TRAILING_NUMBER_RE = /(\d+)$/u;
 const WHITESPACE_PATTERN = /\s+/gu;
@@ -270,6 +271,15 @@ export const NAME_COLLATOR = new Intl.Collator(undefined, {
     numeric: true,
     sensitivity: "base",
 });
+
+// Human-name order with a code-unit tiebreak so names that collate equal
+// (case/punctuation-insensitive) still order deterministically.
+export function compareNames(first: string, second: string): number {
+    return (
+        NAME_COLLATOR.compare(first, second) ||
+        compareCodeUnitStrings(first, second)
+    );
+}
 
 export function normalizeAndTruncateText(
     text: string | null | undefined,

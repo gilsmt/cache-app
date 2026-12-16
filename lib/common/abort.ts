@@ -6,13 +6,13 @@ const MAX_TIMEOUT_MS = 2_147_483_647;
  * Call `clearTimeout` in a `finally` block once the guarded work settles,
  * so the timer does not hold the event loop past its use.
  *
- * @param ms Timeout in milliseconds, finite and within 0..MAX_TIMEOUT_MS
+ * @param timeoutMs Timeout in milliseconds, finite and within 0..MAX_TIMEOUT_MS
  * @returns Object with controller, signal, and clearTimeout function
  */
-export function abortAfter(ms: number) {
-    assertValidTimeoutMs(ms);
+export function abortAfter(timeoutMs: number) {
+    assertValidTimeoutMs(timeoutMs);
     const controller = new AbortController();
-    const id = setTimeout(() => controller.abort(), ms);
+    const id = setTimeout(() => controller.abort(), timeoutMs);
     if (typeof id === "object") {
         id.unref();
     }
@@ -29,19 +29,19 @@ export function abortAfter(ms: number) {
  * Skips arming the timer when an input signal is already aborted. Call
  * `clearTimeout` in a `finally` block once the guarded work settles.
  *
- * @param ms Timeout in milliseconds, finite and within 0..MAX_TIMEOUT_MS
+ * @param timeoutMs Timeout in milliseconds, finite and within 0..MAX_TIMEOUT_MS
  * @param signals Additional signals to combine
  * @returns Combined signal that aborts on timeout or when any input signal aborts
  */
-export function abortAfterAny(ms: number, ...signals: AbortSignal[]) {
-    assertValidTimeoutMs(ms);
+export function abortAfterAny(timeoutMs: number, ...signals: AbortSignal[]) {
+    assertValidTimeoutMs(timeoutMs);
     if (signals.some((source) => source.aborted)) {
         return {
             clearTimeout: () => undefined,
             signal: AbortSignal.any(signals),
         };
     }
-    const timeout = abortAfter(ms);
+    const timeout = abortAfter(timeoutMs);
     const signal = AbortSignal.any([timeout.signal, ...signals]);
     return {
         clearTimeout: timeout.clearTimeout,
@@ -114,10 +114,16 @@ export function raceAbort<T>(
     });
 }
 
-function assertValidTimeoutMs(ms: number): void {
-    if (!(Number.isFinite(ms) && ms >= 0 && ms <= MAX_TIMEOUT_MS)) {
+function assertValidTimeoutMs(timeoutMs: number): void {
+    if (
+        !(
+            Number.isFinite(timeoutMs) &&
+            timeoutMs >= 0 &&
+            timeoutMs <= MAX_TIMEOUT_MS
+        )
+    ) {
         throw new RangeError(
-            `Timeout must be finite within 0..${MAX_TIMEOUT_MS}, got ${ms}`
+            `Timeout must be finite within 0..${MAX_TIMEOUT_MS}, got ${timeoutMs}`
         );
     }
 }

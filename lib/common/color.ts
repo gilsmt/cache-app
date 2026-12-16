@@ -1,6 +1,6 @@
 import { converter, formatHex, parse } from "culori";
 import * as z from "zod";
-import { unique } from "@/lib/common/array";
+import { compareCodeUnitStrings, unique } from "@/lib/common/array";
 import { djb2Hash, fnv1aHash } from "@/lib/common/hash";
 import { clamp } from "@/lib/common/number";
 
@@ -192,9 +192,9 @@ function buildThemeAwareLch(
     chroma: number,
     hue: number
 ): string {
-    const c = Number(chroma.toFixed(3));
-    const h = Number(hue.toFixed(3));
-    return `light-dark(lch(${lightnessLight} ${c} ${h}), lch(${lightnessDark} ${c} ${h}))`;
+    const roundedChroma = Number(chroma.toFixed(3));
+    const roundedHue = Number(hue.toFixed(3));
+    return `light-dark(lch(${lightnessLight} ${roundedChroma} ${roundedHue}), lch(${lightnessDark} ${roundedChroma} ${roundedHue}))`;
 }
 
 export function getColorGradientFromName(name: string): string {
@@ -229,9 +229,8 @@ export function getColorGradientFromName(name: string): string {
 export function getChartColorsFromKeys(
     keys: readonly string[]
 ): Map<string, string> {
-    const uniqueKeys = unique(keys).sort((first, second) =>
-        first.localeCompare(second)
-    );
+    // Code-unit order: assigned colors must not depend on the runtime locale.
+    const uniqueKeys = unique(keys).sort(compareCodeUnitStrings);
     const count = uniqueKeys.length;
     const colors = new Map<string, string>();
     if (count === 0) {
@@ -263,22 +262,23 @@ export function getChartColorsFromKeys(
 const TO_LCH = converter("lch");
 
 function buildChartColor(hex: string): string {
-    const { c, h, l } = TO_LCH(parseToValidColor(hex));
+    const { c: chroma, h: hue, l: lightness } = TO_LCH(parseToValidColor(hex));
     const lightnessDark = Math.min(
-        l + CHART_DARK_LIGHTNESS_LIFT,
+        lightness + CHART_DARK_LIGHTNESS_LIFT,
         CHART_DARK_LIGHTNESS_MAX
     );
     return buildThemeAwareLch(
-        Number(l.toFixed(1)),
+        Number(lightness.toFixed(1)),
         Number(lightnessDark.toFixed(1)),
-        c,
-        h ?? HUE_DEFAULT
+        chroma,
+        hue ?? HUE_DEFAULT
     );
 }
 
 export function getContrastColor(hexColor: string) {
-    const { r, g, b } = parseToRgb(hexColor);
-    return (Math.min(r, g, b) + Math.max(r, g, b)) / 2 < LUMINANCE_THRESHOLD
+    const { r: red, g: green, b: blue } = parseToRgb(hexColor);
+    return (Math.min(red, green, blue) + Math.max(red, green, blue)) / 2 <
+        LUMINANCE_THRESHOLD
         ? "#FFFFFF"
         : "#000000";
 }

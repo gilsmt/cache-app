@@ -19,7 +19,6 @@ async function redactString(string: string): Promise<string> {
                 "email",
                 "phone-number",
                 "ip-address",
-                "credit-card",
                 "credit-card-number",
             ],
         });

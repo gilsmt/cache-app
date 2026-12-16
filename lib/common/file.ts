@@ -16,20 +16,26 @@ export const fileOpen = async <M extends boolean | undefined = false>(options: {
 }): Promise<M extends false | undefined ? File : File[]> => {
     type ReturnType = M extends false | undefined ? File : File[];
 
-    const mimeTypes = options.extensions?.reduce<string[]>((acc, type) => {
-        const mimeType = MIME_TYPES[type];
-        if (!acc.includes(mimeType)) {
-            acc.push(mimeType);
-        }
-        return acc;
-    }, []);
+    const mimeTypes = options.extensions?.reduce<string[]>(
+        (collectedMimeTypes, type) => {
+            const mimeType = MIME_TYPES[type];
+            if (!collectedMimeTypes.includes(mimeType)) {
+                collectedMimeTypes.push(mimeType);
+            }
+            return collectedMimeTypes;
+        },
+        []
+    );
 
-    const extensions = options.extensions?.reduce<string[]>((acc, ext) => {
-        if (ext === "jpg") {
-            return acc.concat(".jpg", ".jpeg");
-        }
-        return acc.concat(`.${ext}`);
-    }, []);
+    const extensions = options.extensions?.reduce<string[]>(
+        (collectedExtensions, extension) => {
+            if (extension === "jpg") {
+                return collectedExtensions.concat(".jpg", ".jpeg");
+            }
+            return collectedExtensions.concat(`.${extension}`);
+        },
+        []
+    );
 
     const files = await _fileOpen({
         description: options.description,

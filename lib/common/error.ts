@@ -32,10 +32,10 @@ export abstract class TaggedError extends Error {
             override readonly name: Name = name;
 
             constructor(payload: DataOutput, options?: ErrorOptions) {
-                const _payload = asRecord(payload);
+                const payloadRecord = asRecord(payload);
                 const message =
-                    typeof _payload?.message === "string"
-                        ? _payload.message
+                    typeof payloadRecord?.message === "string"
+                        ? payloadRecord.message
                         : name;
 
                 super(message, options);
@@ -72,18 +72,18 @@ export abstract class TaggedError extends Error {
     );
 }
 
-export function parseTaggedErrorMessage(e: unknown): {
+export function parseTaggedErrorMessage(error: unknown): {
     message: string;
     operation?: string;
 } {
-    const record = isRecord(e) ? e : undefined;
+    const record = isRecord(error) ? error : undefined;
     const data = record && isRecord(record.data) ? record.data : undefined;
 
     let errorMessage: string | undefined;
     if (typeof record?.message === "string") {
         errorMessage = record.message;
-    } else if (e instanceof Error) {
-        errorMessage = e.message;
+    } else if (error instanceof Error) {
+        errorMessage = error.message;
     }
 
     return {

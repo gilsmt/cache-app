@@ -1,6 +1,7 @@
 import type { RedisClientType } from "redis";
 import { createClient } from "redis";
 import * as z from "zod";
+import { serverEnv } from "@/env/server";
 import { hasWindow } from "@/lib/common/environment";
 import { TaggedError } from "@/lib/common/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
@@ -46,8 +47,8 @@ export function getRedisClient(): RedisClientType | null {
     }
 
     const url =
-        process.env.REDIS_URL ||
-        (process.env.NODE_ENV === "development"
+        serverEnv.REDIS_URL ??
+        (serverEnv.NODE_ENV === "development"
             ? "redis://localhost:6379"
             : undefined);
 

@@ -1,6 +1,11 @@
 import { isAbortError } from "@/lib/common/abort";
 import { isRecord } from "@/lib/common/object";
 
+/** Media type from a Content-Type header value, without parameters. */
+export function getMimeType(contentType: string): string {
+    return contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+}
+
 /**
  * Reads a response body as JSON. An unreadable or non-JSON body yields null,
  * matching a provider that answered without a JSON payload. Abort errors

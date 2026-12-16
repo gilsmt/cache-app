@@ -38,6 +38,18 @@ export function unique<T>(values: readonly T[]): T[] {
     return Array.from(new Set(values));
 }
 
+// UTF-16 code-unit order: deterministic across runtimes and locales, unlike
+// `String.prototype.localeCompare`. For internal identifiers, keys, and URLs.
+export function compareCodeUnitStrings(first: string, second: string): number {
+    if (first < second) {
+        return -1;
+    }
+    if (first > second) {
+        return 1;
+    }
+    return 0;
+}
+
 export function countBy<T, K extends PropertyKey>(
     items: readonly T[],
     getKey: (item: T) => K
@@ -77,7 +89,7 @@ export function mergeById<T extends { id: string }>(
 
 export async function mapConcurrent<T, R>(
     items: readonly T[],
-    fn: (item: T) => Promise<R>,
+    mapperFn: (item: T) => Promise<R>,
     concurrency: number
 ): Promise<R[]> {
     if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
@@ -94,7 +106,7 @@ export async function mapConcurrent<T, R>(
     const results = new Array<R>(items.length);
     // Shared iterator: each worker pulls the next entry. Entries preserve T
     // under noUncheckedIndexedAccess (unlike items[i]), and undefined slots
-    // still reach fn instead of retiring the worker early.
+    // still reach mapper instead of retiring the worker early.
     const iterator = items.entries();
     // Capture the first rejection, stop scheduling new work, and let in-flight
     // calls finish so sibling workers never produce unhandled rejections.
@@ -112,7 +124,7 @@ export async function mapConcurrent<T, R>(
             }
             const [index, item] = next.value;
             try {
-                results[index] = await fn(item);
+                results[index] = await mapperFn(item);
             } catch (error) {
                 if (!hasRejected) {
                     hasRejected = true;

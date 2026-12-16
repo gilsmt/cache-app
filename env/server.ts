@@ -59,6 +59,7 @@ export const serverEnv = createEnv({
         PINTEREST_CLIENT_SECRET: z.string().optional(),
         REDDIT_CLIENT_ID: z.string().optional(),
         REDDIT_CLIENT_SECRET: z.string().optional(),
+        REDIS_URL: z.url({ protocol: /^rediss?$/u }).optional(),
         RESEND_API_KEY: z.string().optional(),
         SELF_HOSTED: z
             .enum(["true", "false"])

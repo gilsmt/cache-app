@@ -22,15 +22,15 @@ export function encrypt(
 ): { encrypted: string; iv: string } {
     assertKey(key, "encrypt");
 
-    const iv = randomBytes(16);
-    const cipher = createCipheriv("aes-256-gcm", key, iv, {
+    const initializationVector = randomBytes(16);
+    const cipher = createCipheriv("aes-256-gcm", key, initializationVector, {
         authTagLength: 16,
     });
     let encrypted = cipher.update(plaintext, "utf8", "hex");
     encrypted += cipher.final("hex");
 
     const authTag = cipher.getAuthTag();
-    const ivHex = iv.toString("hex");
+    const ivHex = initializationVector.toString("hex");
 
     return {
         encrypted: `${ivHex}:${encrypted}:${authTag.toString("hex")}`,
@@ -57,13 +57,16 @@ export function decrypt(
         });
     }
 
-    const iv = Buffer.from(ivHex, "hex");
+    const initializationVector = Buffer.from(ivHex, "hex");
     const authTag = Buffer.from(authTagHex, "hex");
 
     try {
-        const decipher = createDecipheriv("aes-256-gcm", key, iv, {
-            authTagLength: 16,
-        });
+        const decipher = createDecipheriv(
+            "aes-256-gcm",
+            key,
+            initializationVector,
+            { authTagLength: 16 }
+        );
         decipher.setAuthTag(authTag);
 
         let decrypted = decipher.update(encrypted, "hex", "utf8");

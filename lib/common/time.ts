@@ -62,12 +62,9 @@ export interface TimeOfDayOption {
     value: string;
 }
 
-/**
- * Generate the full set of 15-minute interval options for a time-of-day
- * Combobox, using the locale to determine 12-hour vs 24-hour labels.
- */
-export function getTimeOfDayOptions(locale: string): TimeOfDayOption[] {
-    const shouldUse24HourClock = uses24HourClock(locale);
+function createTimeOfDayOptions(
+    shouldUse24HourClock: boolean
+): readonly TimeOfDayOption[] {
     const options: TimeOfDayOption[] = [];
     for (let hours = 0; hours < 24; hours += 1) {
         for (let minutes = 0; minutes < 60; minutes += 15) {
@@ -85,6 +82,24 @@ export function getTimeOfDayOptions(locale: string): TimeOfDayOption[] {
     return options;
 }
 
+export const TIME_OF_DAY_OPTIONS_12H: readonly TimeOfDayOption[] =
+    createTimeOfDayOptions(false);
+
+export const TIME_OF_DAY_OPTIONS_24H: readonly TimeOfDayOption[] =
+    createTimeOfDayOptions(true);
+
+/**
+ * Return the full set of 15-minute interval options for a time-of-day
+ * Combobox, using the locale to determine 12-hour vs 24-hour labels.
+ */
+export function getTimeOfDayOptions(
+    locale: string
+): readonly TimeOfDayOption[] {
+    return uses24HourClock(locale)
+        ? TIME_OF_DAY_OPTIONS_24H
+        : TIME_OF_DAY_OPTIONS_12H;
+}
+
 /**
  * Look up a time-of-day option by its serialised "HH:MM" value.
  *
@@ -92,7 +107,7 @@ export function getTimeOfDayOptions(locale: string): TimeOfDayOption[] {
  * pre-defined interval so the Combobox can still display and edit it.
  */
 export function getTimeOfDayOption(
-    options: TimeOfDayOption[],
+    options: readonly TimeOfDayOption[],
     timeValue: string
 ): TimeOfDayOption {
     return (
@@ -110,7 +125,7 @@ export function getTimeOfDayOption(
  * raw time strings like "09:00" and still find a match.
  */
 export function getTimeOfDayOptionByLabel(
-    options: TimeOfDayOption[],
+    options: readonly TimeOfDayOption[],
     label: string
 ): TimeOfDayOption | undefined {
     const normalizedLabel = label.trim().toLowerCase();

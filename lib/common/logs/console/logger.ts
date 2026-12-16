@@ -56,7 +56,8 @@ const LOG_CONFIG = {
     // so the platform log stream is the only surface an operator has. Routes
     // report partial failures they swallow and still return 200 for at WARN,
     // so dropping that level would hide them. The stack is dropped (see
-    // stringifyLogValue) and sensitive keys are redacted by formatLogValue.
+    // stringifyLogValue), sensitive keys are redacted by formatLogValue, and
+    // message/string values are entity-redacted before emission.
     production: {
         colorize: false,
         enabled: true,
@@ -83,6 +84,15 @@ const ANSI_COLOR_BY_LEVEL: Record<LogLevel, string> = {
 };
 const ANSI_CYAN = "\u001b[36m";
 const ANSI_GRAY = "\u001b[90m";
+
+/**
+ * Serializes asynchronous redaction + emission so log lines keep call order
+ * even though entity redaction is async. The stored promise never rejects:
+ * a failed emission falls back to a PII-free placeholder line.
+ */
+const MAX_PENDING_LOG_EMISSIONS = 256;
+let pendingLogEmission: Promise<void> = Promise.resolve();
+let pendingLogCount = 0;
 
 const getNodeEnvironment = (): NodeEnvironment => {
     if (isProduction) {
@@ -151,14 +161,14 @@ export class Logger {
     }
 
     static #formatArgs(args: unknown[], isDev: boolean): unknown[] {
-        return args.map((arg) => {
-            if (arg === null || arg === undefined) {
-                return arg;
+        return args.map((argument) => {
+            if (argument === null || argument === undefined) {
+                return argument;
             }
-            if (typeof arg === "object") {
-                return stringifyLogValue(arg, isDev);
+            if (typeof argument === "object") {
+                return stringifyLogValue(argument, isDev);
             }
-            return arg;
+            return argument;
         });
     }
 
@@ -176,22 +186,54 @@ export class Logger {
             : `[${timestamp}] [${level}] [${this.#module}]`;
         const formattedArgs = Logger.#formatArgs(args, isDev);
 
-        switch (level) {
-            case LOG_LEVEL.DEBUG:
-                console.debug(prefix, message, ...formattedArgs);
-                break;
-            case LOG_LEVEL.INFO:
-                console.info(prefix, message, ...formattedArgs);
-                break;
-            case LOG_LEVEL.WARN:
-                console.warn(prefix, message, ...formattedArgs);
-                break;
-            case LOG_LEVEL.ERROR:
-                console.error(prefix, message, ...formattedArgs);
-                break;
-            default:
-                throw new Error(`Unknown log level: ${level}`);
+        const emit = async () => {
+            // Loaded lazily: this module is imported by client components,
+            // where logging is disabled, so the WASM-backed redactor must
+            // stay out of the eagerly evaluated client bundle graph.
+            const { sanitizeLogSafe } = await import(
+                "@/lib/common/logs/sanitize"
+            );
+            const safeMessage = await sanitizeLogSafe(message);
+            const safeArgs = await Promise.all(
+                formattedArgs.map((argument) =>
+                    typeof argument === "string"
+                        ? sanitizeLogSafe(argument)
+                        : argument
+                )
+            );
+
+            switch (level) {
+                case LOG_LEVEL.DEBUG:
+                    console.debug(prefix, safeMessage, ...safeArgs);
+                    break;
+                case LOG_LEVEL.INFO:
+                    console.info(prefix, safeMessage, ...safeArgs);
+                    break;
+                case LOG_LEVEL.WARN:
+                    console.warn(prefix, safeMessage, ...safeArgs);
+                    break;
+                case LOG_LEVEL.ERROR:
+                    console.error(prefix, safeMessage, ...safeArgs);
+                    break;
+                default:
+                    throw new Error(`Unknown log level: ${level}`);
+            }
+        };
+
+        if (pendingLogCount >= MAX_PENDING_LOG_EMISSIONS) {
+            console.error(prefix, "[Log dropped: redaction queue full]");
+            return;
         }
+
+        pendingLogCount += 1;
+        pendingLogEmission = pendingLogEmission
+            .then(emit)
+            .catch(() => {
+                console.error(prefix, "[Redaction failed]");
+            })
+            .finally(() => {
+                pendingLogCount -= 1;
+            });
     }
 
     debug(message: string, ...args: unknown[]) {
@@ -226,11 +268,11 @@ export class Logger {
             const noop = () => undefined;
             return { stop: noop, [Symbol.dispose]: noop };
         }
-        const start = Date.now();
+        const start = performance.now();
         this.info(message, { status: "started", ...meta });
         const stop = () => {
             this.info(message, {
-                durationMs: Date.now() - start,
+                durationMs: performance.now() - start,
                 status: "completed",
                 ...meta,
             });

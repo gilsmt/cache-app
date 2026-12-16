@@ -7,8 +7,8 @@ const DJB2_HASH_INIT = 5381;
  */
 export function djb2Hash(value: string): number {
     let hash = DJB2_HASH_INIT;
-    const len = value.length;
-    for (let i = 0; i < len; i += 1) {
+    const length = value.length;
+    for (let i = 0; i < length; i += 1) {
         hash = (hash << 5) + hash + value.charCodeAt(i);
         hash |= 0; // Clamp to a signed 32-bit integer
     }
@@ -26,8 +26,8 @@ const FNV_PRIME = 16_777_619;
  */
 export function fnv1aHash(value: string): number {
     let hash = FNV_OFFSET_BASIS;
-    const len = value.length;
-    for (let i = 0; i < len; i += 1) {
+    const length = value.length;
+    for (let i = 0; i < length; i += 1) {
         hash ^= value.charCodeAt(i);
         hash = Math.imul(hash, FNV_PRIME);
     }
