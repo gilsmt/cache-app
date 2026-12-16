@@ -182,7 +182,7 @@ function SearchField({
             <input
                 className={styles.searchInput}
                 disabled={disabled}
-                onChange={(e) => onChange(e.target.value)}
+                onChange={(event) => onChange(event.target.value)}
                 placeholder="Search…"
                 type="text"
                 value={value}
@@ -263,7 +263,7 @@ function PageInfo({ tab }: { tab: ActiveTab }): React.ReactElement {
             <button
                 aria-expanded={isOpen}
                 className={styles.pageInfoTrigger}
-                onClick={() => setIsOpen((v) => !v)}
+                onClick={() => setIsOpen((previousIsOpen) => !previousIsOpen)}
                 type="button"
             >
                 <span className={styles.pageInfoLabel}>
@@ -459,7 +459,7 @@ function PopupPanel({
             const response = await listCollections();
             const list = response.collections ?? [];
             const lastIds = await readLastClipCollectionIds();
-            const liveIds = new Set(list.map((c) => c.id));
+            const liveIds = new Set(list.map((collection) => collection.id));
             const restored = lastIds.filter((id) => liveIds.has(id));
             setCollections(list);
             setSelectedIds(new Set(restored));
@@ -601,8 +601,10 @@ function PopupPanel({
     const filteredCollections =
         search.trim() === ""
             ? collections
-            : collections.filter((c) =>
-                  c.name.toLowerCase().includes(search.trim().toLowerCase())
+            : collections.filter((collection) =>
+                  collection.name
+                      .toLowerCase()
+                      .includes(search.trim().toLowerCase())
               );
 
     const hasCollections = collections.length > 0;

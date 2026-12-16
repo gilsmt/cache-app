@@ -25,12 +25,12 @@ const INNER_SCROLL_STEPS = 28;
 const INNER_SCROLL_STEP_PAUSE_MS = 72;
 
 /**
- * @param {number} ms
+ * @param {number} milliseconds
  * @returns {Promise<void>}
  */
-function sleep(ms: any) {
+function sleep(milliseconds: any) {
     return new Promise((resolve) => {
-        setTimeout(resolve, ms);
+        setTimeout(resolve, milliseconds);
     });
 }
 
@@ -56,16 +56,21 @@ function isInnerScrolledToBottom(inner: any) {
 function findBestScrollContainer(start: any) {
     let best = /** @type {HTMLElement | null} */ (null);
     let bestRoom = 0;
-    let el = start;
-    while (el && el !== document.documentElement && el !== document.body) {
-        if (el instanceof HTMLElement) {
-            const room = el.scrollHeight - el.clientHeight;
+    let currentElement = start;
+    while (
+        currentElement &&
+        currentElement !== document.documentElement &&
+        currentElement !== document.body
+    ) {
+        if (currentElement instanceof HTMLElement) {
+            const room =
+                currentElement.scrollHeight - currentElement.clientHeight;
             if (room > bestRoom && room > 16) {
                 bestRoom = room;
-                best = el;
+                best = currentElement;
             }
         }
-        el = el.parentElement;
+        currentElement = currentElement.parentElement;
     }
     return best;
 }
@@ -120,16 +125,18 @@ function getFeedScrollMetrics(anchor: any, findAnchor: any) {
 }
 
 /**
- * @param {{ scrollTop: number, scrollHeight: number, clientHeight: number }} a
- * @param {{ scrollTop: number, scrollHeight: number, clientHeight: number }} b
+ * @param {{ scrollTop: number, scrollHeight: number, clientHeight: number }} firstMetrics
+ * @param {{ scrollTop: number, scrollHeight: number, clientHeight: number }} secondMetrics
  * @returns {boolean}
  */
-function feedScrollMetricsNearlyEqual(a: any, b: any) {
-    const eps = 12;
+function feedScrollMetricsNearlyEqual(firstMetrics: any, secondMetrics: any) {
+    const tolerance = 12;
     return (
-        Math.abs(a.scrollTop - b.scrollTop) < eps &&
-        Math.abs(a.scrollHeight - b.scrollHeight) < eps &&
-        Math.abs(a.clientHeight - b.clientHeight) < eps
+        Math.abs(firstMetrics.scrollTop - secondMetrics.scrollTop) < tolerance &&
+        Math.abs(firstMetrics.scrollHeight - secondMetrics.scrollHeight) <
+            tolerance &&
+        Math.abs(firstMetrics.clientHeight - secondMetrics.clientHeight) <
+            tolerance
     );
 }
 
@@ -138,16 +145,19 @@ function feedScrollMetricsNearlyEqual(a: any, b: any) {
  */
 function scrollAllAncestorsToBottom(start: any) {
     const seen = new WeakSet();
-    let el = start;
-    while (el) {
-        if (el instanceof HTMLElement) {
-            const { clientHeight, scrollHeight } = el;
-            if (scrollHeight > clientHeight + 24 && !seen.has(el)) {
-                seen.add(el);
-                el.scrollTop = scrollHeight;
+    let currentElement = start;
+    while (currentElement) {
+        if (currentElement instanceof HTMLElement) {
+            const { clientHeight, scrollHeight } = currentElement;
+            if (
+                scrollHeight > clientHeight + 24 &&
+                !seen.has(currentElement)
+            ) {
+                seen.add(currentElement);
+                currentElement.scrollTop = scrollHeight;
             }
         }
-        el = el.parentElement;
+        currentElement = currentElement.parentElement;
     }
 }
 
@@ -332,9 +342,9 @@ function getPostedAtFromInstagramAlt(alt: any) {
     // English: "on October 25, 2023"
     const enMatch = alt.match(/on\s+([A-Z][a-z]+\s+\d{1,2},\s+\d{4})/u);
     if (enMatch?.[1]) {
-        const d = new Date(enMatch[1]);
-        if (!Number.isNaN(d.getTime())) {
-            return d.toISOString();
+        const date = new Date(enMatch[1]);
+        if (!Number.isNaN(date.getTime())) {
+            return date.toISOString();
         }
     }
     // Spanish: "el 25 de octubre de 2023"
@@ -357,13 +367,13 @@ function getPostedAtFromInstagramAlt(alt: any) {
         };
         const parts = esMatch[1].toLowerCase().split(/\s+de\s+/u);
         if (parts.length === 3) {
-            const d = new Date(
+            const date = new Date(
                 Number(parts[2]),
                 months[parts[1]] ?? 0,
                 Number(parts[0])
             );
-            if (!Number.isNaN(d.getTime())) {
-                return d.toISOString();
+            if (!Number.isNaN(date.getTime())) {
+                return date.toISOString();
             }
         }
     }
@@ -514,10 +524,10 @@ function isInstagramSavedPageByDomFallback() {
         "h1",
         "h2",
     ];
-    for (const sel of selectors) {
-        for (const el of document.querySelectorAll(sel)) {
-            const label = el.getAttribute("aria-label") ?? "";
-            const text = (el.textContent ?? "").trim();
+    for (const selector of selectors) {
+        for (const element of document.querySelectorAll(selector)) {
+            const label = element.getAttribute("aria-label") ?? "";
+            const text = (element.textContent ?? "").trim();
             const combined = `${label} ${text}`.trim();
             if (
                 (/^saved$/iu.test(text) ||
@@ -595,15 +605,15 @@ function findInstagramScrollAnchorElement() {
  */
 function parseInstagramPostHref(href: any) {
     try {
-        const u = new URL(href, "https://www.instagram.com");
-        if (u.hostname.replace(/^www\./u, "") !== "instagram.com") {
+        const url = new URL(href, "https://www.instagram.com");
+        if (url.hostname.replace(/^www\./u, "") !== "instagram.com") {
             return null;
         }
-        const match = u.pathname.match(IG_POST_PATH_RE);
+        const match = url.pathname.match(IG_POST_PATH_RE);
         if (!match) {
             return null;
         }
-        return { pathname: u.pathname, shortcode: match[2] };
+        return { pathname: url.pathname, shortcode: match[2] };
     } catch {
         return null;
     }
@@ -619,14 +629,14 @@ function mergeInstagramDomIntoAccumulated(accumulated: any, delta: any) {
     const root = getInstagramPostLinkRoot();
     const anchors = root.querySelectorAll('a[href*="/p/"], a[href*="/reel/"]');
 
-    for (const a of anchors) {
+    for (const anchor of anchors) {
         if (accumulated.size >= MAX_ITEMS) {
             break;
         }
-        if (!(a instanceof HTMLAnchorElement)) {
+        if (!(anchor instanceof HTMLAnchorElement)) {
             continue;
         }
-        const href = a.getAttribute("href");
+        const href = anchor.getAttribute("href");
         if (!href) {
             continue;
         }
@@ -635,13 +645,13 @@ function mergeInstagramDomIntoAccumulated(accumulated: any, delta: any) {
             continue;
         }
 
-        const img = findInstagramImageForAnchor(a);
+        const image = findInstagramImageForAnchor(anchor);
         const caption = (
-            img?.getAttribute("alt") ??
-            a.getAttribute("aria-label") ??
+            image?.getAttribute("alt") ??
+            anchor.getAttribute("aria-label") ??
             ""
         ).trim();
-        const postedAt = getInstagramPostedAt(a, parsed.shortcode, caption);
+        const postedAt = getInstagramPostedAt(anchor, parsed.shortcode, caption);
         const row = {
             caption,
             postedAt,
@@ -813,10 +823,10 @@ async function runInstagramSync() {
 /**
  * TikTok Web often mounts tabs and grids inside **closed** or open shadow roots.
  * Light-DOM `querySelector` misses them, so page detection and saving both fail.
- * @param {string} sel
+ * @param {string} selector
  * @returns {Element[]}
  */
-function querySelectorAllDeep(sel: any) {
+function querySelectorAllDeep(selector: any) {
     /** @type {Element[]} */
     const out = [];
     /**
@@ -826,12 +836,12 @@ function querySelectorAllDeep(sel: any) {
         if (!root || typeof root.querySelectorAll !== "function") {
             return;
         }
-        for (const el of root.querySelectorAll(sel)) {
-            out.push(el);
+        for (const element of root.querySelectorAll(selector)) {
+            out.push(element);
         }
-        for (const el of root.querySelectorAll("*")) {
-            if (el.shadowRoot) {
-                walk(el.shadowRoot);
+        for (const element of root.querySelectorAll("*")) {
+            if (element.shadowRoot) {
+                walk(element.shadowRoot);
             }
         }
     }
@@ -846,11 +856,13 @@ function querySelectorAllDeep(sel: any) {
  * @returns {string}
  */
 function tiktokPathWithoutOptionalLocale(pathname: any) {
-    const m = pathname.match(/^\/([a-z]{2}(?:-[a-zA-Z0-9]{2,10})?)\/(.+)$/iu);
-    if (!m) {
+    const localeMatch = pathname.match(
+        /^\/([a-z]{2}(?:-[a-zA-Z0-9]{2,10})?)\/(.+)$/iu
+    );
+    if (!localeMatch) {
         return pathname;
     }
-    const rest = `/${m[2]}`;
+    const rest = `/${localeMatch[2]}`;
     if (
         rest.startsWith("/@") ||
         rest.startsWith("/discover") ||
@@ -874,28 +886,30 @@ function tiktokNormalizedPath() {
  * @returns {boolean}
  */
 function isTikTokFavoritesByUrl() {
-    const p = tiktokNormalizedPath();
-    if (/^\/@[^/]+\/favorites?(?:\/|$)/iu.test(p)) {
+    const path = tiktokNormalizedPath();
+    if (/^\/@[^/]+\/favorites?(?:\/|$)/iu.test(path)) {
         return true;
     }
     if (
-        /\/favorites?(?:\/|$)/iu.test(p) &&
+        /\/favorites?(?:\/|$)/iu.test(path) &&
         /@/iu.test(window.location.pathname)
     ) {
         return true;
     }
-    const sp = new URLSearchParams(window.location.search);
-    const tab = (sp.get("tab") ?? sp.get("from_tab") ?? "").toLowerCase();
+    const searchParams = new URLSearchParams(window.location.search);
+    const tab = (
+        searchParams.get("tab") ?? searchParams.get("from_tab") ?? ""
+    ).toLowerCase();
     if (
         (tab === "favorites" || tab === "favorite") &&
-        /^\/@[^/]+\/?$/iu.test(p)
+        /^\/@[^/]+\/?$/iu.test(path)
     ) {
         return true;
     }
     const hash = window.location.hash.toLowerCase();
     if (
         (hash.includes("favorite") || hash.includes("favorites")) &&
-        /^\/@[^/]+\/?$/iu.test(p)
+        /^\/@[^/]+\/?$/iu.test(path)
     ) {
         return true;
     }
@@ -908,14 +922,14 @@ function isTikTokFavoritesByUrl() {
  * @returns {boolean}
  */
 function isTikTokProfileSurfacePath() {
-    const p = tiktokNormalizedPath();
-    if (/^\/profile\b/iu.test(p)) {
+    const path = tiktokNormalizedPath();
+    if (/^\/profile\b/iu.test(path)) {
         return true;
     }
-    if (!/^\/@[^/]+/iu.test(p)) {
+    if (!/^\/@[^/]+/iu.test(path)) {
         return false;
     }
-    if (/^\/@[^/]+\/(?:video|photo)\/\d+/iu.test(p)) {
+    if (/^\/@[^/]+\/(?:video|photo)\/\d+/iu.test(path)) {
         return false;
     }
     return true;
@@ -926,48 +940,51 @@ function isTikTokProfileSurfacePath() {
  * @returns {boolean}
  */
 function textSuggestsTikTokFavorites(text: any) {
-    const t = text.toLowerCase();
+    const lowercasedText = text.toLowerCase();
     return (
-        /\bfavorites?\b/u.test(t) ||
-        /\bfavourites?\b/u.test(t) ||
-        /\bfavoritos?\b/u.test(t) ||
-        /\bfavoris\b/u.test(t) ||
-        /\bfavoriten\b/u.test(t) ||
+        /\bfavorites?\b/u.test(lowercasedText) ||
+        /\bfavourites?\b/u.test(lowercasedText) ||
+        /\bfavoritos?\b/u.test(lowercasedText) ||
+        /\bfavoris\b/u.test(lowercasedText) ||
+        /\bfavoriten\b/u.test(lowercasedText) ||
         /\b收藏\b/u.test(text) ||
         /\bお気に入り\b/u.test(text)
     );
 }
 
 /**
- * @param {Element} el
+ * @param {Element} element
  * @returns {boolean}
  */
-function tiktokTabLooksSelected(el: any) {
-    if (el.getAttribute("aria-selected") === "true") {
+function tiktokTabLooksSelected(element: any) {
+    if (element.getAttribute("aria-selected") === "true") {
         return true;
     }
-    if (el.getAttribute("aria-pressed") === "true") {
+    if (element.getAttribute("aria-pressed") === "true") {
         return true;
     }
-    if (el.getAttribute("aria-current") === "true") {
+    if (element.getAttribute("aria-current") === "true") {
         return true;
     }
-    const cls = el.className;
-    const s = typeof cls === "string" ? cls : String(cls);
-    return /\bactive\b/iu.test(s) || /\bselected\b/iu.test(s);
+    const elementClassName = element.className;
+    const classText =
+        typeof elementClassName === "string"
+            ? elementClassName
+            : String(elementClassName);
+    return /\bactive\b/iu.test(classText) || /\bselected\b/iu.test(classText);
 }
 
 /**
- * @param {Element} el
+ * @param {Element} element
  * @returns {boolean}
  */
-function tiktokElementLooksVisible(el: any) {
-    const r = el.getBoundingClientRect();
+function tiktokElementLooksVisible(element: any) {
+    const rect = element.getBoundingClientRect();
     return (
-        r.width > 4 &&
-        r.height > 4 &&
-        r.bottom > 0 &&
-        r.top < window.innerHeight
+        rect.width > 4 &&
+        rect.height > 4 &&
+        rect.bottom > 0 &&
+        rect.top < window.innerHeight
     );
 }
 
@@ -989,13 +1006,13 @@ function isTikTokFavoritesTabActive() {
         const tabCandidates = scope.querySelectorAll(
             '[role="tab"], [role="tablist"] button, [data-e2e*="tab" i], a[href*="favorite" i]'
         );
-        for (const el of tabCandidates) {
-            if (!tiktokTabLooksSelected(el)) {
+        for (const element of tabCandidates) {
+            if (!tiktokTabLooksSelected(element)) {
                 continue;
             }
-            const label = el.getAttribute("aria-label") ?? "";
-            const text = (el.textContent ?? "").trim();
-            const href = el.getAttribute("href") ?? "";
+            const label = element.getAttribute("aria-label") ?? "";
+            const text = (element.textContent ?? "").trim();
+            const href = element.getAttribute("href") ?? "";
             if (
                 textSuggestsTikTokFavorites(`${label} ${text}`) ||
                 /\/favorites/iu.test(href)
@@ -1008,24 +1025,24 @@ function isTikTokFavoritesTabActive() {
     const favMarkers = querySelectorAllDeep(
         '[data-e2e*="user-favorite" i], [data-e2e*="user-fav" i], [data-e2e*="favorite-list" i], [data-e2e*="fav-list" i], [data-e2e*="favorite" i]'
     );
-    for (const el of favMarkers) {
-        if (tiktokElementLooksVisible(el)) {
+    for (const element of favMarkers) {
+        if (tiktokElementLooksVisible(element)) {
             return true;
         }
     }
 
-    for (const el of querySelectorAllDeep(
+    for (const element of querySelectorAllDeep(
         '[role="tab"], button, a[href], div[tabindex="0"], [role="menuitem"]'
     )) {
-        if (!tiktokElementLooksVisible(el)) {
+        if (!tiktokElementLooksVisible(element)) {
             continue;
         }
-        const r = el.getBoundingClientRect();
-        if (r.top > 420 || r.top < 0) {
+        const rect = element.getBoundingClientRect();
+        if (rect.top > 420 || rect.top < 0) {
             continue;
         }
-        const label = el.getAttribute("aria-label") ?? "";
-        const text = (el.textContent ?? "").trim();
+        const label = element.getAttribute("aria-label") ?? "";
+        const text = (element.textContent ?? "").trim();
         if (text.length > 80) {
             continue;
         }
@@ -1061,9 +1078,9 @@ function isTikTokFavoritesVideosView() {
 }
 
 function findTikTokVideoScrollAnchor() {
-    for (const el of querySelectorAllDeep('a[href*="/video/"]')) {
-        if (el instanceof HTMLElement && tiktokElementLooksVisible(el)) {
-            return el;
+    for (const element of querySelectorAllDeep('a[href*="/video/"]')) {
+        if (element instanceof HTMLElement && tiktokElementLooksVisible(element)) {
+            return element;
         }
     }
     const first = querySelectorAllDeep('a[href*="/video/"]')[0];
@@ -1078,15 +1095,15 @@ const TIKTOK_VIDEO_ID_RE = /\/video\/(\d+)/u;
  */
 function parseTikTokVideoHref(href: any) {
     try {
-        const u = new URL(href, "https://www.tiktok.com");
-        if (u.hostname.replace(/^www\./u, "") !== "tiktok.com") {
+        const url = new URL(href, "https://www.tiktok.com");
+        if (url.hostname.replace(/^www\./u, "") !== "tiktok.com") {
             return null;
         }
-        const match = u.pathname.match(TIKTOK_VIDEO_ID_RE);
+        const match = url.pathname.match(TIKTOK_VIDEO_ID_RE);
         if (!match) {
             return null;
         }
-        return { id: match[1], url: u.href.split("#")[0] };
+        return { id: match[1], url: url.href.split("#")[0] };
     } catch {
         return null;
     }
@@ -1101,14 +1118,14 @@ function parseTikTokVideoHref(href: any) {
 function mergeTikTokDomIntoAccumulated(accumulated: any, delta: any) {
     const anchors = querySelectorAllDeep('a[href*="/video/"]');
 
-    for (const a of anchors) {
+    for (const anchor of anchors) {
         if (accumulated.size >= MAX_ITEMS) {
             break;
         }
-        if (!(a instanceof HTMLAnchorElement)) {
+        if (!(anchor instanceof HTMLAnchorElement)) {
             continue;
         }
-        const href = a.getAttribute("href");
+        const href = anchor.getAttribute("href");
         if (!href) {
             continue;
         }
@@ -1118,16 +1135,16 @@ function mergeTikTokDomIntoAccumulated(accumulated: any, delta: any) {
         }
 
         const scope =
-            a.closest("[data-e2e='user-post-item']") ??
-            a.closest("article") ??
-            a.parentElement ??
-            a;
-        const img =
-            a.querySelector("img") ??
+            anchor.closest("[data-e2e='user-post-item']") ??
+            anchor.closest("article") ??
+            anchor.parentElement ??
+            anchor;
+        const image =
+            anchor.querySelector("img") ??
             (scope instanceof Element ? scope.querySelector("img") : null);
         const caption = (
-            img?.getAttribute("alt") ??
-            a.getAttribute("aria-label") ??
+            image?.getAttribute("alt") ??
+            anchor.getAttribute("aria-label") ??
             ""
         ).trim();
         const row = {
@@ -1486,21 +1503,21 @@ function findYouTubePlaylistScrollAnchor() {
  * `parseYouTubePlaylistVideoRenderer` already handles); DOM selectors are a
  * fallback when the polymer property is unavailable.
  *
- * @param {Element} el
+ * @param {Element} element
  * @param {number} fallbackIndex
  * @returns {YouTubeWatchLaterItem | null}
  */
-function parseYouTubePlaylistVideoRendererFromDom(el, fallbackIndex) {
-    const data = el?.data;
+function parseYouTubePlaylistVideoRendererFromDom(element, fallbackIndex) {
+    const data = element?.data;
     if (data && typeof data === "object" && typeof data.videoId === "string") {
         return parseYouTubePlaylistVideoRenderer(data, fallbackIndex);
     }
 
-    if (!(el instanceof HTMLElement)) {
+    if (!(element instanceof HTMLElement)) {
         return null;
     }
 
-    const link = el.querySelector("a#video-title, a#video-title-link");
+    const link = element.querySelector("a#video-title, a#video-title-link");
     if (!link) {
         return null;
     }
@@ -1512,7 +1529,7 @@ function parseYouTubePlaylistVideoRendererFromDom(el, fallbackIndex) {
     }
 
     const title = (link.textContent || "").trim();
-    const channelLink = el.querySelector(
+    const channelLink = element.querySelector(
         "a.yt-formatted-string, .ytd-channel-name a"
     );
     const channelName = (channelLink?.textContent || "").trim();
@@ -1521,15 +1538,15 @@ function parseYouTubePlaylistVideoRendererFromDom(el, fallbackIndex) {
         channelHref.match(/\/channel\/([a-zA-Z0-9_-]+)/u) ||
         channelHref.match(/\/@([^/?#]+)/u);
     const channelId = channelMatch?.[1] || "";
-    const durationEl = el.querySelector(
+    const durationElement = element.querySelector(
         "ytd-thumbnail-overlay-time-status-renderer"
     );
-    const duration = (durationEl?.textContent || "").trim();
-    const indexEl = el.querySelector("#index");
-    const positionText = (indexEl?.textContent || "").trim();
+    const duration = (durationElement?.textContent || "").trim();
+    const indexElement = element.querySelector("#index");
+    const positionText = (indexElement?.textContent || "").trim();
     const positionDigits = positionText.replace(/[^\d]/gu, "");
     const position = Number.parseInt(positionDigits, 10);
-    const availability = deriveYouTubeAvailabilityFromDom(el, title);
+    const availability = deriveYouTubeAvailabilityFromDom(element, title);
 
     return {
         availability,
@@ -1557,10 +1574,10 @@ function parseYouTubePlaylistVideoRendererFromDom(el, fallbackIndex) {
  *
  * @returns {"available" | "private" | "deleted" | "unavailable"}
  */
-function deriveYouTubeAvailabilityFromDom(el, title) {
+function deriveYouTubeAvailabilityFromDom(element, title) {
     const normalizedTitle = (title || "").toLowerCase();
     const tokens = [];
-    const badgeHosts = el.querySelectorAll(
+    const badgeHosts = element.querySelectorAll(
         [
             "ytd-badge-supported-renderer",
             "ytd-thumbnail-overlay-playability-status-renderer",
@@ -1583,7 +1600,7 @@ function deriveYouTubeAvailabilityFromDom(el, title) {
     const unavailableCue =
         haystack.includes("unavailable") ||
         haystack.includes("video unavailable") ||
-        el.querySelector("yt-img-shadow, .yt-core-image") === null;
+        element.querySelector("yt-img-shadow, .yt-core-image") === null;
     if (unavailableCue) {
         return "unavailable";
     }
@@ -1596,12 +1613,12 @@ function deriveYouTubeAvailabilityFromDom(el, title) {
  */
 function mergeYouTubeDomIntoAccumulated(accumulated: any, delta: any) {
     const renderers = document.querySelectorAll("ytd-playlist-video-renderer");
-    for (const el of renderers) {
+    for (const rendererElement of renderers) {
         if (accumulated.size >= MAX_YOUTUBE_ITEMS) {
             break;
         }
         const row = parseYouTubePlaylistVideoRendererFromDom(
-            el,
+            rendererElement,
             accumulated.size + 1
         );
         if (!row) {

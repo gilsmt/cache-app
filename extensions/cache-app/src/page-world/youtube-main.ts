@@ -4,19 +4,19 @@ const REQUEST_EVENT = "cache-request-yt-bootstrap";
 
 function readYtCfg(key: string): unknown {
     try {
-        const cfg = (
+        const ytcfg = (
             window as Window & {
                 ytcfg?: {
-                    get?: (k: string) => unknown;
+                    get?: (key: string) => unknown;
                     data_?: Record<string, unknown>;
                 };
             }
         ).ytcfg;
-        if (cfg && typeof cfg.get === "function") {
-            return cfg.get(key);
+        if (ytcfg && typeof ytcfg.get === "function") {
+            return ytcfg.get(key);
         }
-        if (cfg?.data_) {
-            return cfg.data_[key];
+        if (ytcfg?.data_) {
+            return ytcfg.data_[key];
         }
     } catch {
         return null;

@@ -108,7 +108,7 @@ export function CollectionCreateView({
                 className={styles.createNameInput}
                 disabled={isSubmitting}
                 maxLength={NAME_MAX_LENGTH}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(event) => setName(event.target.value)}
                 onKeyDown={handleNameKeyDown}
                 placeholder="Collection name"
                 ref={focusCollectionName}
@@ -120,7 +120,7 @@ export function CollectionCreateView({
                 className={styles.createDescriptionTextarea}
                 disabled={isSubmitting}
                 maxLength={DESCRIPTION_MAX_LENGTH}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(event) => setDescription(event.target.value)}
                 placeholder="Describe what belongs here…"
                 value={description}
             />
