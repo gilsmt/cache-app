@@ -99,7 +99,7 @@ export async function webFetch(args: {
             const requestHeaders = hopHeaders;
             const response = await withRetry(
                 async () => {
-                    const res = await fetchPublicHop(host, {
+                    const hopResponse = await fetchPublicHop(host, {
                         headers: requestHeaders,
                         method: "GET",
                         redirect: "manual",
@@ -107,15 +107,15 @@ export async function webFetch(args: {
                         timeoutMs: WEB_FETCH_TIMEOUT_MS,
                     });
 
-                    if (isRetryableStatus(res.status)) {
-                        await res.body?.cancel().catch(() => undefined);
+                    if (isRetryableStatus(hopResponse.status)) {
+                        await hopResponse.body?.cancel().catch(() => undefined);
                         throw new HttpError(
-                            res.status,
-                            parseRetryAfterMs(res) ?? undefined
+                            hopResponse.status,
+                            parseRetryAfterMs(hopResponse) ?? undefined
                         );
                     }
 
-                    return res;
+                    return hopResponse;
                 },
                 {
                     factor: 1,

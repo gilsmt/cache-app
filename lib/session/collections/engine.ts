@@ -10,7 +10,11 @@ import { unique } from "@/lib/common/array";
 import { ITEM_KIND_DOCUMENT, SORT_ASC } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { withRetry } from "@/lib/common/retry";
-import { normalizeCollectionName, truncateText } from "@/lib/common/string";
+import {
+    compareNames,
+    normalizeCollectionName,
+    truncateText,
+} from "@/lib/common/string";
 import { GenAiProtectionError } from "@/lib/session/ai/error";
 import { generateStructured } from "@/lib/session/ai/generate";
 import { protectGenAiRequest } from "@/lib/session/ai/quotas";
@@ -199,7 +203,7 @@ function mergeCollections(
     }
 
     return [...byNameKey.values()].toSorted((left, right) =>
-        left.name.localeCompare(right.name)
+        compareNames(left.name, right.name)
     );
 }
 
@@ -492,7 +496,11 @@ export async function autoTagArtifactsByIds(args: {
         return;
     }
 
-    let collections = withTemplateDescriptionsOnCatalog(initialCollections);
+    let collections = withTemplateDescriptionsOnCatalog(
+        initialCollections.toSorted((first, second) =>
+            compareNames(first.name, second.name)
+        )
+    );
     const itemsById = new Map(items.map((item) => [item.id, item]));
 
     for (const itemId of validItemIds) {

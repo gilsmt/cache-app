@@ -336,10 +336,10 @@ async function handleListCollections(
     try {
         const collections = await listCollections({ userId });
         const payload = {
-            collections: collections.map((c) => ({
-                id: c.id,
-                itemCount: c.itemCount,
-                name: c.name,
+            collections: collections.map((collection) => ({
+                id: collection.id,
+                itemCount: collection.itemCount,
+                name: collection.name,
             })),
             total: collections.length,
         };

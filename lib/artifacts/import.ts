@@ -1,6 +1,6 @@
 import { ARTIFACT_LINK_URL_BYTES_MAX } from "@/lib/artifacts/link";
 import { buildRecoverableArtifactFilter } from "@/lib/artifacts/trash";
-import { chunk } from "@/lib/common/array";
+import { chunk, compareCodeUnitStrings } from "@/lib/common/array";
 import { ITEM_KIND_LINK } from "@/lib/common/constants";
 import { tryParseUrl } from "@/lib/common/url";
 import { prisma } from "@/prisma";
@@ -52,7 +52,7 @@ export async function importArtifactLinks(args: {
     const createdItemIds: string[] = [];
     if (rows.size > 0) {
         const sorted = [...rows.values()].sort((left, right) =>
-            left.url < right.url ? -1 : 1
+            compareCodeUnitStrings(left.url, right.url)
         );
         async function insertRows(
             tx: Pick<Prisma.TransactionClient, "artifact">

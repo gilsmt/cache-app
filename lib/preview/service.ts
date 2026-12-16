@@ -1,5 +1,6 @@
 import { Parser } from "htmlparser2";
 import { MIME_TYPES, USER_AGENT } from "@/lib/common/constants";
+import { getMimeType } from "@/lib/common/http";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { fetchPublicRedirect } from "@/lib/common/security/fetch";
 import { isHttpUrl, parseStandaloneUrl, tryParseUrl } from "@/lib/common/url";
@@ -113,7 +114,7 @@ async function fetchLinkFavicon(url: string): Promise<string | null> {
 }
 
 function isHtmlPreviewContentType(contentType: string): boolean {
-    const mime = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+    const mime = getMimeType(contentType);
     return mime === MIME_TYPES.html || mime === MIME_TYPES.xhtml;
 }
 

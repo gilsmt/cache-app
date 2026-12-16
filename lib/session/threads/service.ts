@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { compareCodeUnitStrings } from "@/lib/common/array";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { normalizeWhitespace, truncateText } from "@/lib/common/string";
 import { prisma } from "@/prisma";
@@ -267,15 +268,15 @@ export async function haveLiveThreadRunsChanged(args: {
     return unchanged !== args.pendingIds.length + args.runningIds.length;
 }
 
-function compareThreadRecords(a: ThreadListItem, b: ThreadListItem): number {
-    const byUpdatedAt = b.updatedAt.getTime() - a.updatedAt.getTime();
+function compareThreadRecords(
+    first: ThreadListItem,
+    second: ThreadListItem
+): number {
+    const byUpdatedAt = second.updatedAt.getTime() - first.updatedAt.getTime();
     if (byUpdatedAt !== 0) {
         return byUpdatedAt;
     }
-    if (a.id === b.id) {
-        return 0;
-    }
-    return a.id < b.id ? 1 : -1;
+    return -compareCodeUnitStrings(first.id, second.id);
 }
 
 function toThreadListItem(thread: ThreadListRecord): ThreadListItem {

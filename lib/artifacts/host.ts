@@ -1,3 +1,5 @@
+import { compareCodeUnitStrings } from "@/lib/common/array";
+import { parseStandaloneUrl } from "@/lib/common/url";
 import { INTEGRATION_DEFINITIONS } from "@/lib/integrations/registry";
 import type { ArtifactKind } from "@/prisma/client/enums";
 
@@ -14,7 +16,7 @@ const integrationHostDefinitions = INTEGRATION_DEFINITIONS.flatMap(
             : []
 );
 integrationHostDefinitions.sort((first, second) =>
-    first.key.localeCompare(second.key)
+    compareCodeUnitStrings(first.key, second.key)
 );
 
 export const HOST_DEFINITIONS = [
@@ -28,10 +30,6 @@ export const ARTIFACT_HOSTS = HOST_DEFINITIONS.map(({ key }) => key);
 export type ArtifactHost = (typeof ARTIFACT_HOSTS)[number];
 
 export const DEFAULT_HOST_PORT = { http: 80, https: 443 } as const;
-
-const HOST_AUTHORITY_PATTERN =
-    /^(https?):\/\/([^/:?#]+)(?::([0-9]+))?(?:[/?#]|$)/iu;
-const BARE_AUTHORITY_PATTERN = /^[^/:?#]+$/u;
 
 const hostKeyByHostname = new Map<string, ArtifactHost>();
 for (const { key, hosts } of HOST_DEFINITIONS) {
@@ -55,24 +53,18 @@ export function getArtifactHost({
         return "other";
     }
 
-    const match = HOST_AUTHORITY_PATTERN.exec(url);
-    if (!match) {
-        return BARE_AUTHORITY_PATTERN.test(url)
-            ? (hostKeyByHostname.get(url.toLowerCase()) ?? "other")
-            : "other";
-    }
-
-    const [, scheme, host, port] = match;
-    const defaultPort =
-        scheme.toLowerCase() === "https"
-            ? DEFAULT_HOST_PORT.https
-            : DEFAULT_HOST_PORT.http;
-
-    if (port !== undefined && Number(port) !== defaultPort) {
+    const parsed = parseStandaloneUrl(url);
+    if (!parsed) {
         return "other";
     }
 
-    return hostKeyByHostname.get(host.toLowerCase()) ?? "other";
+    // WHATWG URL drops the scheme's default port, so any port that survives
+    // parsing is a non-default port, which is a different site.
+    if (parsed.port !== "") {
+        return "other";
+    }
+
+    return hostKeyByHostname.get(parsed.hostname) ?? "other";
 }
 
 export function getHostLabel(host: ArtifactHost): string {

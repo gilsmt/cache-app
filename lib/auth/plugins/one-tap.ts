@@ -29,7 +29,8 @@ const log = createLogger("auth:one-tap");
 
 export function startGoogleOneTap(
     google: unknown,
-    clientId: string
+    clientId: string,
+    callbackURL: string
 ): () => void {
     const identity = GOOGLE_IDENTITY_SCHEMA.parse(google).accounts.id;
     const controller = new AbortController();
@@ -50,7 +51,7 @@ export function startGoogleOneTap(
         try {
             const { credential } = GOOGLE_CREDENTIAL_SCHEMA.parse(response);
             const result = await authClient.$fetch("/one-tap/callback", {
-                body: { callbackURL: "/library", idToken: credential },
+                body: { callbackURL, idToken: credential },
                 method: "POST",
                 signal: controller.signal,
             });
@@ -64,7 +65,7 @@ export function startGoogleOneTap(
                 return;
             }
 
-            window.location.assign("/library");
+            window.location.assign(callbackURL);
         } catch (error) {
             if (!controller.signal.aborted) {
                 log.error("Google One Tap sign-in failed", error);

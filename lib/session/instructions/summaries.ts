@@ -208,24 +208,24 @@ function truncateItemToPromptBudget(
             Math.ceil(item.title.length / 0.3),
             Math.ceil(item.primaryText.length / 0.7)
         ) + 1;
-    let low = 0;
-    let high = maxCharBudget;
+    let minimumChars = 0;
+    let maximumChars = maxCharBudget;
     let best: OverviewContextItem | undefined;
 
-    while (low <= high) {
-        const maxChars = Math.floor((low + high) / 2);
-        const candidate = truncateItem(item, maxChars);
+    while (minimumChars <= maximumChars) {
+        const midpointChars = Math.floor((minimumChars + maximumChars) / 2);
+        const candidate = truncateItem(item, midpointChars);
 
         if (
             countPromptTokens([...keptItems, candidate], sectionTitle) <=
             promptBudget
         ) {
             best = candidate;
-            low = maxChars + 1;
+            minimumChars = midpointChars + 1;
             continue;
         }
 
-        high = maxChars - 1;
+        maximumChars = midpointChars - 1;
     }
 
     return best;

@@ -1,7 +1,9 @@
 import type { ArtifactHost } from "@/lib/artifacts/host";
 import { getHostLabel } from "@/lib/artifacts/host";
+import { compareCodeUnitStrings } from "@/lib/common/array";
 import { getChartColorsFromKeys } from "@/lib/common/color";
 import { parseDate, toLocalDateKey } from "@/lib/common/date";
+import { compareNames } from "@/lib/common/string";
 
 const RECENT_ITEM_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -111,7 +113,8 @@ function buildHostBreakdown(
     segments.sort(
         (first, second) =>
             second.value - first.value ||
-            first.label.localeCompare(second.label)
+            compareNames(first.label, second.label) ||
+            compareCodeUnitStrings(first.key, second.key)
     );
 
     return { itemCount, segments };

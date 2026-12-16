@@ -6,29 +6,9 @@ import { tryParseUrl } from "@/lib/common/url";
 
 const OEMBED_TIMEOUT_MS = 5000;
 const OEMBED_FETCH_HEADERS = { Accept: "application/json" } as const;
-const NUMERIC_PATH_SEGMENT_PATTERN = /^\d+$/u;
-const YOUTUBE_HOSTS = new Set([
-    "youtube.com",
-    "www.youtube.com",
-    "m.youtube.com",
-]);
-const YOUTUBE_SHORT_HOST = "youtu.be";
-const VIMEO_HOSTS = new Set(["vimeo.com", "www.vimeo.com"]);
-const TWITTER_HOSTS = new Set([
-    "twitter.com",
-    "www.twitter.com",
-    "x.com",
-    "www.x.com",
-]);
-const SPOTIFY_HOST = "open.spotify.com";
-const SOUNDCLOUD_HOSTS = new Set(["soundcloud.com", "www.soundcloud.com"]);
-const TIKTOK_HOSTS = new Set(["tiktok.com", "www.tiktok.com"]);
 const INSTAGRAM_HOSTS = new Set(["instagram.com", "www.instagram.com"]);
 const INSTAGRAM_OEMBED_ENDPOINT =
     "https://graph.facebook.com/v26.0/instagram_oembed";
-const CODEPEN_HOST = "codepen.io";
-const CODESANDBOX_HOST = "codesandbox.io";
-const FIGMA_HOSTS = new Set(["figma.com", "www.figma.com"]);
 const INSTAGRAM_OEMBED_RESPONSE_SCHEMA = z.object({
     html: z.string().min(1),
     provider_name: z.string().min(1),
@@ -77,13 +57,13 @@ const OEMBED_PROVIDERS: OembedProvider[] = [
         endpoint: (url) =>
             oembedEndpoint("https://vimeo.com/api/oembed.json", url),
         name: "vimeo",
-        pattern: /vimeo\.com\/(\d+)/u,
+        pattern: /vimeo\.com\/(\d+)(?:[/?]|$)/u,
     },
     {
         endpoint: (url) =>
             oembedEndpoint("https://publish.twitter.com/oembed", url),
         name: "twitter",
-        pattern: /(?:twitter\.com|x\.com)\/\w+\/status\/(\d+)/u,
+        pattern: /(?:twitter\.com|x\.com)\/\w+\/status\/(\d+)(?:[/?]|$)/u,
     },
     {
         endpoint: (url) =>
@@ -105,7 +85,7 @@ const OEMBED_PROVIDERS: OembedProvider[] = [
     {
         endpoint: (url) => oembedEndpoint("https://www.tiktok.com/oembed", url),
         name: "tiktok",
-        pattern: /tiktok\.com\/@[\w.-]+\/video\/(\d+)/u,
+        pattern: /tiktok\.com\/@[\w.-]+\/video\/(\d+)(?:[/?]|$)/u,
     },
     {
         // Instagram uses the Graph API instead of the retired public endpoint.
@@ -161,9 +141,6 @@ export async function resolveOembed(
     targetUrl: URL,
     requestSignal: AbortSignal
 ): Promise<OembedLookup> {
-    if (!isSupportedOembedUrl(targetUrl)) {
-        return { status: "unsupported" };
-    }
     const provider = detectProvider(targetUrl);
     if (!provider) {
         return { status: "unsupported" };
@@ -209,7 +186,7 @@ export function isAllowedOembedIframeUrl(url: URL, provider: string): boolean {
         return false;
     }
     const hostname = url.hostname.toLowerCase();
-    const isPath = (p: string) => url.pathname.startsWith(p);
+    const isPath = (pathPrefix: string) => url.pathname.startsWith(pathPrefix);
 
     switch (provider) {
         case "youtube":
@@ -341,78 +318,6 @@ async function fetchInstagramOembed(
 
 function isInstagramUrl(url: URL): boolean {
     return INSTAGRAM_HOSTS.has(url.hostname.toLowerCase());
-}
-
-function isSupportedOembedUrl(url: URL): boolean {
-    const hostname = url.hostname.toLowerCase();
-    if (YOUTUBE_HOSTS.has(hostname)) {
-        return url.pathname === "/watch" || url.pathname.startsWith("/embed/");
-    }
-    if (hostname === YOUTUBE_SHORT_HOST) {
-        return firstPathSegment(url) !== null;
-    }
-    if (VIMEO_HOSTS.has(hostname)) {
-        const videoId = firstPathSegment(url);
-        return videoId !== null && NUMERIC_PATH_SEGMENT_PATTERN.test(videoId);
-    }
-    if (TWITTER_HOSTS.has(hostname)) {
-        return hasStatusPath(url);
-    }
-    if (hostname === SPOTIFY_HOST) {
-        const pathSegments = pathSegmentsFromUrl(url);
-        const resourceType = pathSegments[0];
-        return (
-            pathSegments.length >= 2 &&
-            resourceType !== undefined &&
-            ["album", "artist", "playlist", "track"].includes(resourceType)
-        );
-    }
-    if (SOUNDCLOUD_HOSTS.has(hostname)) {
-        return pathSegmentsFromUrl(url).length >= 2;
-    }
-    if (TIKTOK_HOSTS.has(hostname)) {
-        const pathSegments = pathSegmentsFromUrl(url);
-        const accountSegment = pathSegments[0];
-        return (
-            pathSegments.length >= 3 &&
-            accountSegment !== undefined &&
-            accountSegment.startsWith("@") &&
-            pathSegments[1] === "video"
-        );
-    }
-    if (INSTAGRAM_HOSTS.has(hostname)) {
-        const pathSegments = pathSegmentsFromUrl(url);
-        return (
-            pathSegments.length >= 2 &&
-            (pathSegments[0] === "p" || pathSegments[0] === "reel")
-        );
-    }
-    if (hostname === CODEPEN_HOST) {
-        const pathSegments = pathSegmentsFromUrl(url);
-        return pathSegments.length >= 3 && pathSegments[1] === "pen";
-    }
-    if (hostname === CODESANDBOX_HOST) {
-        return firstPathSegment(url) === "s";
-    }
-    if (FIGMA_HOSTS.has(hostname)) {
-        return ["design", "file", "proto"].includes(
-            firstPathSegment(url) ?? ""
-        );
-    }
-    return false;
-}
-
-function hasStatusPath(url: URL): boolean {
-    const pathSegments = pathSegmentsFromUrl(url);
-    return pathSegments.length >= 3 && pathSegments[1] === "status";
-}
-
-function firstPathSegment(url: URL): string | null {
-    return pathSegmentsFromUrl(url)[0] ?? null;
-}
-
-function pathSegmentsFromUrl(url: URL): string[] {
-    return url.pathname.split("/").filter(Boolean);
 }
 
 function fetchWithRequestSignal(requestSignal: AbortSignal) {

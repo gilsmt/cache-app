@@ -101,42 +101,42 @@ async function fetchOAuthUser<T>(
 }
 
 export function buildIntegrationOAuthConfig<T>(
-    def: IntegrationOAuthDef<T>
+    definition: IntegrationOAuthDef<T>
 ): GenericOAuthConfig | null {
-    if (!(def.clientId && def.clientSecret)) {
+    if (!(definition.clientId && definition.clientSecret)) {
         return null;
     }
 
     return {
-        accessTokenExpiresIn: def.accessTokenExpiresIn,
-        authentication: def.authentication,
-        authorizationHeaders: def.authorizationHeaders,
-        authorizationUrl: def.authorizationUrl,
-        authorizationUrlParams: def.authorizationUrlParams,
-        clientId: def.clientId,
-        clientSecret: def.clientSecret,
+        accessTokenExpiresIn: definition.accessTokenExpiresIn,
+        authentication: definition.authentication,
+        authorizationHeaders: definition.authorizationHeaders,
+        authorizationUrl: definition.authorizationUrl,
+        authorizationUrlParams: definition.authorizationUrlParams,
+        clientId: definition.clientId,
+        clientSecret: definition.clientSecret,
         disableSignUp: true,
         getUserInfo: (tokens) =>
             fetchOAuthUser(
                 tokens,
-                def.providerId,
-                def.userInfoUrl,
-                def.schema,
+                definition.providerId,
+                definition.userInfoUrl,
+                definition.schema,
                 (data) => {
-                    const profile = def.mapUser(data);
+                    const profile = definition.mapUser(data);
                     return {
                         ...profile,
                         email: integrationPlaceholderEmail(
-                            def.providerId,
+                            definition.providerId,
                             profile.id
                         ),
                         emailVerified: false,
                     };
                 },
-                def.extraHeaders
+                definition.extraHeaders
             ),
-        providerId: def.providerId,
-        scopes: def.scopes,
-        tokenUrl: def.tokenUrl,
+        providerId: definition.providerId,
+        scopes: definition.scopes,
+        tokenUrl: definition.tokenUrl,
     };
 }

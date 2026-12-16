@@ -1,5 +1,6 @@
 import type { UIMessage } from "ai";
 import { isTextUIPart } from "ai";
+import { parseDate } from "@/lib/common/date";
 
 export function getMessageText(message: UIMessage): string {
     let text = "";
@@ -15,8 +16,7 @@ export function getMessageCreatedAt(message: UIMessage): Date | null {
     if (!isThreadMessageMetadata(message.metadata)) {
         return null;
     }
-    const createdAt = new Date(message.metadata.createdAt);
-    return Number.isNaN(createdAt.getTime()) ? null : createdAt;
+    return parseDate(message.metadata.createdAt);
 }
 
 interface ThreadMessageMetadata {

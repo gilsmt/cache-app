@@ -74,7 +74,7 @@ export async function githubRepo(args: {
         : timeout;
 
     try {
-        const res = await fetch(`https://api.github.com/repos/${repo}`, {
+        const response = await fetch(`https://api.github.com/repos/${repo}`, {
             headers: {
                 accept: "application/vnd.github+json",
                 "User-Agent": GITHUB_USER_AGENT,
@@ -82,18 +82,18 @@ export async function githubRepo(args: {
             },
             signal,
         });
-        if (res.status === 404) {
+        if (response.status === 404) {
             return { error: `Could not find repository ${repo}.`, ok: false };
         }
-        if (!res.ok) {
+        if (!response.ok) {
             const payload = GitHubErrorPayloadSchema.safeParse(
-                await res.json().catch(() => null)
+                await response.json().catch(() => null)
             );
             const isRateLimited =
-                res.status === 429 ||
-                (res.status === 403 &&
-                    (res.headers.get("x-ratelimit-remaining") === "0" ||
-                        res.headers.has("retry-after") ||
+                response.status === 429 ||
+                (response.status === 403 &&
+                    (response.headers.get("x-ratelimit-remaining") === "0" ||
+                        response.headers.has("retry-after") ||
                         GITHUB_RATE_LIMIT_PATTERN.test(
                             payload.data?.message ?? ""
                         )));
@@ -104,12 +104,12 @@ export async function githubRepo(args: {
                 };
             }
             return {
-                error: `GitHub request for ${repo} failed with status ${res.status}.`,
+                error: `GitHub request for ${repo} failed with status ${response.status}.`,
                 ok: false,
             };
         }
         const parsedPayload = GitHubRepoPayloadSchema.safeParse(
-            await res.json().catch(() => null)
+            await response.json().catch(() => null)
         );
         if (!parsedPayload.success) {
             return {

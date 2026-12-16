@@ -9,7 +9,9 @@ import {
 } from "@/lib/common/abort";
 import { MIME_TYPES, USER_AGENT } from "@/lib/common/constants";
 import { TaggedError } from "@/lib/common/error";
+import { getMimeType } from "@/lib/common/http";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import { waitForRetry } from "@/lib/common/retry";
 import {
     fetchPublicRedirect,
     isUpstreamRefusal,
@@ -1822,7 +1824,7 @@ async function waitForImagePreview(
     deadlineMs: number
 ): Promise<ImagePreviewOutcome | null> {
     do {
-        await wait(
+        await waitForRetry(
             Math.min(PREVIEW_RESOLUTION_POLL_MS, deadlineMs - Date.now())
         );
         const cached = await readCachedImagePreview(targetHref);
@@ -1838,7 +1840,7 @@ async function waitForVideoPreview(
     deadlineMs: number
 ): Promise<VideoPreviewWaitResult> {
     do {
-        await wait(
+        await waitForRetry(
             Math.min(PREVIEW_RESOLUTION_POLL_MS, deadlineMs - Date.now())
         );
         const record = await readPreviewRecord(targetHref, "video");
@@ -1853,12 +1855,6 @@ async function waitForVideoPreview(
         }
     } while (Date.now() < deadlineMs);
     return { status: "miss" };
-}
-
-function wait(timeoutMs: number): Promise<void> {
-    return new Promise((resolve) => {
-        setTimeout(resolve, timeoutMs);
-    });
 }
 
 type PreviewResolutionLease =
@@ -1986,10 +1982,6 @@ function normalizePreviewContentType(contentType: string): string {
 function shouldReadPreviewResponseBody(contentType: string): boolean {
     const mimeType = getMimeType(contentType);
     return !mimeType || mimeType.startsWith("text/");
-}
-
-function getMimeType(contentType: string): string {
-    return contentType.split(";")[0]?.trim().toLowerCase() ?? "";
 }
 
 function parseRangeHeader(

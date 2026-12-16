@@ -11,6 +11,7 @@ import { abortAfter } from "@/lib/common/abort";
 import { unique } from "@/lib/common/array";
 import { MIME_TYPES } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import { waitForRetry } from "@/lib/common/retry";
 import { fetchPublicRedirect } from "@/lib/common/security/fetch";
 import { isHttpUrl, tryParseUrl } from "@/lib/common/url";
 import { resolveCobaltDownloadUrl } from "@/lib/integrations/cobalt/service";
@@ -224,10 +225,6 @@ async function downloadRemoteAsset(
     }
 }
 
-function delay(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 async function waitForGeminiFile(
     ai: GoogleGenAI,
     file: {
@@ -270,7 +267,7 @@ async function waitForGeminiFile(
             );
         }
 
-        await delay(ATTACHMENT_FILE_READY_DELAY_MS);
+        await waitForRetry(ATTACHMENT_FILE_READY_DELAY_MS);
         currentFile = await ai.files.get({ name: file.name });
     }
 

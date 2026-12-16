@@ -200,7 +200,7 @@ If you are another client, use the endpoint and Bearer token above.`;
  * `rotateMcpTokens` without rotating `BETTER_AUTH_SECRET`.
  */
 export async function verifyMcpAuthToken(
-    _req: Request,
+    _request: Request,
     bearerToken?: string
 ): Promise<AuthInfo | undefined> {
     if (!bearerToken) {

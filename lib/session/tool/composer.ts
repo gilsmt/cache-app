@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { ARTIFACT_HOSTS } from "@/lib/artifacts/host";
+import { compareCodeUnitStrings } from "@/lib/common/array";
 import { ArtifactKind } from "@/prisma/client/enums";
 import { AI_INPUT_MAX_LENGTH } from "../ai/constants";
 import {
@@ -286,8 +287,8 @@ function arraysEqual(left: string[], right: string[]): boolean {
     if (left.length !== right.length) {
         return false;
     }
-    const sortedLeft = left.toSorted((a, b) => a.localeCompare(b));
-    const sortedRight = right.toSorted((a, b) => a.localeCompare(b));
+    const sortedLeft = left.toSorted(compareCodeUnitStrings);
+    const sortedRight = right.toSorted(compareCodeUnitStrings);
     for (let i = 0; i < sortedLeft.length; i += 1) {
         if (sortedLeft[i] !== sortedRight[i]) {
             return false;

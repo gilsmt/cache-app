@@ -52,9 +52,9 @@ export function stripePlugin() {
         // Dashboard endpoint to exactly: {baseURL}/api/auth/stripe/webhook
         subscription: {
             enabled: true,
-            getCheckoutSessionParams: async ({ user }, _request, ctx) => {
+            getCheckoutSessionParams: async ({ user }, _request, context) => {
                 if (!(await canStartCheckout(user.id))) {
-                    throw ctx.error("CONFLICT", {
+                    throw context.error("CONFLICT", {
                         message: CHECKOUT_ACCOUNT_ERROR_MESSAGE,
                     });
                 }
@@ -70,18 +70,22 @@ export function stripePlugin() {
         },
     });
     const { upgradeSubscription, createBillingPortal } = plugin.endpoints;
-    const isUpgradeRequest = (ctx: { path?: string }) =>
-        ctx.path === upgradeSubscription.path;
+    const isUpgradeRequest = (context: { path?: string }) =>
+        context.path === upgradeSubscription.path;
 
     // Better Auth inserts an incomplete subscription before getCheckoutSessionParams
     // runs. Recover the existing subscription instead of opening a second one.
     const recoverPastDueSubscription = createAuthMiddleware(
         { use: [sensitiveSessionMiddleware] },
-        async (ctx) => {
-            if (!(await hasPastDueSubscription(ctx.context.session.user.id))) {
+        async (context) => {
+            if (
+                !(await hasPastDueSubscription(context.context.session.user.id))
+            ) {
                 return;
             }
-            const input = upgradeSubscription.options.body.safeParse(ctx.body);
+            const input = upgradeSubscription.options.body.safeParse(
+                context.body
+            );
             if (!input.success) {
                 return;
             }
@@ -90,9 +94,9 @@ export function stripePlugin() {
                     ...input.data,
                     returnUrl: input.data.returnUrl ?? input.data.cancelUrl,
                 },
-                context: ctx.context,
-                headers: ctx.headers,
-                request: ctx.request,
+                context: context.context,
+                headers: context.headers,
+                request: context.request,
             });
         }
     );
@@ -109,9 +113,9 @@ export function stripePlugin() {
             after: [
                 {
                     matcher: isUpgradeRequest,
-                    handler: createAuthMiddleware(async (ctx) => {
+                    handler: createAuthMiddleware(async (context) => {
                         const result = CheckoutSessionSchema.safeParse(
-                            ctx.context.returned
+                            context.context.returned
                         );
                         if (
                             !result.success ||
@@ -124,7 +128,7 @@ export function stripePlugin() {
                         await getStripeClient().checkout.sessions.expire(
                             result.data.id
                         );
-                        throw ctx.error("CONFLICT", {
+                        throw context.error("CONFLICT", {
                             message: CHECKOUT_ACCOUNT_ERROR_MESSAGE,
                         });
                     }),

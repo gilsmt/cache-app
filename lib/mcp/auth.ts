@@ -147,7 +147,9 @@ export async function verifyMcpToken(
         payload = atob(payloadB64);
         // TS6 narrows `Uint8Array<ArrayBufferLike>` away from `BufferSource`;
         // copy into a fresh `ArrayBuffer` so `crypto.subtle.verify` accepts it.
-        const sigBytes = Uint8Array.from(atob(sigB64), (c) => c.charCodeAt(0));
+        const sigBytes = Uint8Array.from(atob(sigB64), (character) =>
+            character.charCodeAt(0)
+        );
         signature = new Uint8Array(sigBytes);
     } catch {
         return null;

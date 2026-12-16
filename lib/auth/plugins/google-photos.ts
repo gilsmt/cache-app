@@ -9,11 +9,11 @@ export function googlePhotosPlugin() {
                 databaseHooks: {
                     account: {
                         create: {
-                            before: async (account, ctx) => {
+                            before: async (account, context) => {
                                 if (account.providerId !== "google") {
                                     return;
                                 }
-                                if (ctx?.path === "/link-social") {
+                                if (context?.path === "/link-social") {
                                     throw new APIError("FORBIDDEN", {
                                         message:
                                             "Use the Google account you signed in with.",

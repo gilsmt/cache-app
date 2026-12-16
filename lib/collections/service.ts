@@ -22,6 +22,7 @@ import { unique } from "@/lib/common/array";
 import { FREE_LIBRARY_PREVIEW_ITEMS, SORT_ASC } from "@/lib/common/constants";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import {
+    compareNames,
     getCollectionCopyName,
     normalizeCollectionName,
     normalizeWhitespace,
@@ -191,6 +192,8 @@ async function ensureCollectionNameAvailable(
  *
  * A summary counts the items in the collection, so it must be read after the
  * membership change it describes.
+ *
+ * Order is database collation only: callers re-sort by priority and name.
  */
 export async function findCollectionSummariesOwnedByIds(
     tx: CollectionTransaction,
@@ -1250,15 +1253,19 @@ interface ListCollectionsArgs {
     userId: string;
 }
 
-export function listCollectionOptions(
+export async function listCollectionOptions(
     args: ListCollectionsArgs
 ): Promise<Array<{ id: string; name: string }>> {
-    return prisma.collection.findMany({
+    const collections = await prisma.collection.findMany({
         orderBy: { name: SORT_ASC },
         select: { id: true, name: true },
         take: COLLECTION_LIST_LIMIT_MAX,
         where: { userId: args.userId },
     });
+
+    return collections.toSorted((first, second) =>
+        compareNames(first.name, second.name)
+    );
 }
 
 export async function listCollections(
@@ -1271,16 +1278,18 @@ export async function listCollections(
         where: { userId: args.userId },
     });
 
-    return collections.map((collection) =>
-        toLibraryCollectionSummary(
-            collection,
-            mapMembershipRelations(
-                collection.memberships,
-                "artifact",
-                (artifact) => artifact
+    return collections
+        .toSorted((first, second) => compareNames(first.name, second.name))
+        .map((collection) =>
+            toLibraryCollectionSummary(
+                collection,
+                mapMembershipRelations(
+                    collection.memberships,
+                    "artifact",
+                    (artifact) => artifact
+                )
             )
-        )
-    );
+        );
 }
 
 /**

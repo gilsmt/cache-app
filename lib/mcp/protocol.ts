@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { ARTIFACT_HOSTS } from "@/lib/artifacts/host";
+import { isHttpUrl } from "@/lib/common/url";
 import { ArtifactKind } from "@/prisma/client/enums";
 
 const ARTIFACT_ID_MAX_LENGTH = 64;
@@ -7,6 +8,7 @@ const COLLECTION_ID_MAX_LENGTH = 64;
 const SEARCH_QUERY_MIN_LENGTH = 2;
 const SEARCH_QUERY_MAX_LENGTH = 200;
 const URL_MAX_LENGTH = 2048;
+const HTTP_URL_PREFIX_RE = /^https?:\/\//iu;
 const CAPTION_MAX_LENGTH = 500;
 const NOTE_TEXT_MAX_LENGTH = 100_000;
 const IDEMPOTENCY_KEY_MAX_LENGTH = 128;
@@ -134,8 +136,10 @@ export const McpDeleteArtifactInputSchema = McpItemIdInputSchema;
 // `add_library_item` enforces these semantic rules:
 //
 //   1. A save accepts exactly one of `url`, `contentText`, and `contentMarkdown`.
-//   2. `url` must be http(s); `parseStandaloneUrl` (lib/common/url) also
-//      rejects non-http schemes, so the validator must match.
+//   2. `url` must be fully qualified http(s) (`scheme://...`);
+//      `parseStandaloneUrl` (lib/common/url) also rejects non-http
+//      schemes, so the validator must match. The `//` is required even
+//      though WHATWG parsing normalizes `https:example.com` forms.
 //   3. Note creation requires an idempotency key so retries return the same
 //      note instead of creating duplicates.
 //
@@ -174,11 +178,9 @@ const McpAddLibraryBookmarkSchema = z.strictObject({
         .string()
         .trim()
         .max(URL_MAX_LENGTH)
-        .refine(
-            (value) =>
-                value.startsWith("http://") || value.startsWith("https://"),
-            { message: "URL must use the http or https scheme." }
-        )
+        .refine((value) => HTTP_URL_PREFIX_RE.test(value) && isHttpUrl(value), {
+            message: "URL must use the http or https scheme.",
+        })
         .describe(
             "Fully qualified http(s) URL to save as a bookmark. Saving the same URL again is safe and reuses the existing item."
         ),

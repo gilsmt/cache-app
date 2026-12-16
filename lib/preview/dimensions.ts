@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/common/timeout";
 import { getPreviewMetadataUrl } from "./url";
 
 export interface Dimensions {
@@ -16,6 +17,7 @@ const PREVIEW_MIN_HEIGHT = 1;
 const PREVIEW_MAX_IMAGE_SIDE_PX = 32_768;
 const IMAGE_SIDE_INTEGER_PATTERN = /^\d+$/u;
 const IMAGE_PRELOAD_TIMEOUT_MS = 10_000;
+const METADATA_FETCH_TIMEOUT_MS = 10_000;
 
 const PREVIEW_DIMENSIONS_CACHE_MAX = 500;
 
@@ -224,9 +226,13 @@ async function fetchPreviewDimensions(src: string): Promise<Dimensions | null> {
     }
     let response: Response;
     try {
-        response = await fetch(metadataUrl, {
-            headers: { Accept: "application/json" },
-        });
+        response = await fetchWithTimeout(
+            metadataUrl,
+            {
+                headers: { Accept: "application/json" },
+            },
+            METADATA_FETCH_TIMEOUT_MS
+        );
     } catch {
         return null;
     }

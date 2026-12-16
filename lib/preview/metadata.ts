@@ -314,7 +314,7 @@ export function parsePreviewMetadata(
     // Either way the first image_src link in document order wins, matching
     // cheerio's `.attr("href")` on the first match.
     let imageSrcLinkUrl: string | null = null;
-    const imgSources = new Set<string>();
+    const imageSources = new Set<string>();
 
     let propertyOgTitle: string | undefined;
     let nameOgTitle: string | undefined;
@@ -464,7 +464,7 @@ export function parsePreviewMetadata(
                     !imageSrcLinkUrl &&
                     propertyOgImages.length === 0
                 ) {
-                    imgSources.add(attrs.src);
+                    imageSources.add(attrs.src);
                 }
             },
             ontext(text) {
@@ -509,7 +509,7 @@ export function parsePreviewMetadata(
     const imagesFromOpenGraph = ogImages.length > 0;
     const images = imagesFromOpenGraph
         ? ogImages
-        : resolveFallbackImages(imageSrcLinkUrl, imgSources, base);
+        : resolveFallbackImages(imageSrcLinkUrl, imageSources, base);
 
     const videoUrls =
         videoByProperty.urls.length > 0
@@ -592,7 +592,7 @@ export function parsePreviewMetadata(
 
 function resolveFallbackImages(
     imageSrcLinkUrl: string | null,
-    imgSources: ReadonlySet<string>,
+    imageSources: ReadonlySet<string>,
     base: URL
 ): string[] {
     if (imageSrcLinkUrl) {
@@ -600,7 +600,7 @@ function resolveFallbackImages(
     }
 
     const images: string[] = [];
-    for (const src of imgSources) {
+    for (const src of imageSources) {
         const url = resolveUrl(decodeMetadataValue(src), base);
         if (url) {
             images.push(url);
