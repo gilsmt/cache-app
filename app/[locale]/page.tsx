@@ -101,7 +101,7 @@ const HOME_JSON_LD: Record<string, unknown> = {
                 email: NOTICES_ADDRESS,
             },
             description:
-                "Cache App is the AI bookmark manager for busy people. Collect, organize, and rediscover everything you've saved across platforms.",
+                "Cache App is the AI bookmark platform for busy people. Collect, organize, and rediscover everything you've saved across platforms.",
             foundingDate: FOUNDING_DATE.toISOString().slice(0, 10),
             logo: {
                 "@type": "ImageObject",
@@ -117,7 +117,7 @@ const HOME_JSON_LD: Record<string, unknown> = {
             "@type": "SoftwareApplication",
             applicationCategory: "ProductivityApplication",
             description:
-                "Cache App is the AI bookmark manager for busy people. Collect, organize, and rediscover everything you've saved across platforms.",
+                "Cache App is the AI bookmark platform for busy people. Collect, organize, and rediscover everything you've saved across platforms.",
             name: APP_NAME,
             offers: {
                 "@type": "Offer",
@@ -168,10 +168,10 @@ export async function generateMetadata({
 
     const metadata = buildPageMetadata({
         description: gt(
-            "The AI bookmark manager for busy people. View, manage, and organize bookmarks across platforms."
+            "The AI bookmark platform for busy people. View, manage, and organize bookmarks across platforms."
         ),
         keywords: [
-            "bookmark manager",
+            "bookmark platform",
             "unify bookmarks",
             "save content",
             "notion",
@@ -219,7 +219,7 @@ export default async function Home() {
                                 </GradientWaveText>
                             </h1>
                             <p className="text-foreground text-base leading-[1.22] font-medium tracking-[-3%] opacity-50 lg:max-w-80">
-                                Cache is the AI bookmark manager for busy
+                                Cache is the AI bookmark platform for busy
                                 people. A smarter way to collect, organize, and
                                 rediscover everything you've saved across
                                 platforms.

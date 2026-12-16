@@ -1,6 +1,7 @@
 "use client";
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
+import { useLocalizeHref } from "gt-next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import type { DeviceSession } from "@/components/hooks/queries/use-device-sessions";
@@ -15,6 +16,7 @@ const log = createLogger("use-account-switcher");
 
 export function useAccountSwitcher() {
     const router = useRouter();
+    const localizeHref = useLocalizeHref();
     const { data: activeSession, refetch } = useSession();
 
     const [, startAccountChangeTransition] = React.useTransition();
@@ -75,8 +77,8 @@ export function useAccountSwitcher() {
         startAddAccountTransition(async () => {
             try {
                 const result = await authClient.signIn.social({
-                    callbackURL: "/library",
-                    errorCallbackURL: "/library",
+                    callbackURL: localizeHref("/library"),
+                    errorCallbackURL: localizeHref("/library"),
                     provider: "google",
                 });
 

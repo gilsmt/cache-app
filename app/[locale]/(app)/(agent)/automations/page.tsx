@@ -1,5 +1,5 @@
 import { T } from "gt-next";
-import { getGT } from "gt-next/server";
+import { getGT, getLocalizeHref } from "gt-next/server";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -69,7 +69,8 @@ async function AutomationsPageBody() {
     const userId = await getSessionUserId();
 
     if (!userId) {
-        return redirect("/");
+        const localizeHref = await getLocalizeHref();
+        return redirect(localizeHref("/"));
     }
 
     const [{ automations, suggestions }, collections] = await Promise.all([

@@ -170,6 +170,11 @@ const nextConfig: NextConfig = {
                 source: "/github",
             },
             {
+                destination: "https://github.com/gilsmt/cache-app",
+                permanent: false,
+                source: "/:locale/github",
+            },
+            {
                 destination: "/legal/privacy-policy",
                 permanent: true,
                 source: "/privacy-policy",
@@ -198,6 +203,11 @@ const nextConfig: NextConfig = {
                 destination: "https://docs.cachd.app/docs/security",
                 permanent: false,
                 source: "/security",
+            },
+            {
+                destination: "https://docs.cachd.app/docs/security",
+                permanent: false,
+                source: "/:locale/security",
             },
             {
                 destination: "https://docs.cachd.app",

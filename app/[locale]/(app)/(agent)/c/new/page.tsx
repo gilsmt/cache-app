@@ -1,5 +1,5 @@
 import { T } from "gt-next";
-import { getGT } from "gt-next/server";
+import { getGT, getLocalizeHref } from "gt-next/server";
 import { MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -47,7 +47,8 @@ async function NewThreadPageBody() {
 
     const userId = await getSessionUserId();
     if (!userId) {
-        return redirect("/");
+        const localizeHref = await getLocalizeHref();
+        return redirect(localizeHref("/"));
     }
 
     return (

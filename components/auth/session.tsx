@@ -38,6 +38,7 @@ export function SessionDesktopRedirect() {
  */
 export function GoogleOneTapTrigger() {
     const { data: session, isPending } = useSession();
+    const localizeHref = useLocalizeHref();
     const { isDesktopApp } = useDesktopApp();
     const [isScriptReady, setIsScriptReady] = React.useState(false);
 
@@ -62,12 +63,13 @@ export function GoogleOneTapTrigger() {
         try {
             return startGoogleOneTap(
                 "google" in window ? window.google : undefined,
-                GOOGLE_ONE_TAP_CLIENT_ID
+                GOOGLE_ONE_TAP_CLIENT_ID,
+                localizeHref("/library")
             );
         } catch (error) {
             log.error("Google One Tap init failed", error);
         }
-    }, [isPending, sessionId, isDesktopApp, isScriptReady]);
+    }, [isPending, sessionId, isDesktopApp, isScriptReady, localizeHref]);
 
     if (isPending || sessionId || isDesktopApp || !GOOGLE_ONE_TAP_CLIENT_ID) {
         return null;

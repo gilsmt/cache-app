@@ -3,7 +3,7 @@
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
 import { LocaleSelector, T, useGT, Var } from "gt-next";
-import Link from "gt-next/link";
+import Link, { useLocalizeHref } from "gt-next/link";
 import {
     ArrowUpRight,
     ChevronDown,
@@ -75,6 +75,7 @@ export function AccountMenu(
     props: Omit<React.ComponentProps<typeof Menu>, "open" | "onOpenChange">
 ) {
     const router = useRouter();
+    const localizeHref = useLocalizeHref();
     const [isOpen, setIsOpen] = React.useState(false);
 
     const toggle = useStableCallback(() => {
@@ -86,7 +87,7 @@ export function AccountMenu(
         preventDefault: true,
     });
 
-    useHotkeys("alt+shift+q", () => router.push("/signout"), {
+    useHotkeys("alt+shift+q", () => router.push(localizeHref("/signout")), {
         description: "Sign out",
     });
 

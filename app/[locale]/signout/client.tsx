@@ -1,6 +1,7 @@
 "use client";
 
 import { T } from "gt-next";
+import { useLocalizeHref } from "gt-next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { authClient } from "@/lib/auth/client";
@@ -11,17 +12,18 @@ const log = createLogger("signout-page-client");
 
 export function SignoutPageClient() {
     const { push, refresh } = useRouter();
+    const localizeHref = useLocalizeHref();
 
     useEffect(() => {
         const handleSignOut = async () => {
-            const returnUrl = isDesktopApp() ? "/signin" : "/";
+            const returnUrl = localizeHref(isDesktopApp() ? "/signin" : "/");
             try {
                 const result = await authClient.signOut();
                 if (result.data?.success) {
                     push(returnUrl);
                     refresh();
                 } else {
-                    push("/library");
+                    push(localizeHref("/library"));
                 }
             } catch (error) {
                 log.error("signOut failed", error);
@@ -30,7 +32,7 @@ export function SignoutPageClient() {
         };
 
         handleSignOut();
-    }, [push, refresh]);
+    }, [localizeHref, push, refresh]);
 
     return (
         <div className="flex flex-1 items-center justify-center">

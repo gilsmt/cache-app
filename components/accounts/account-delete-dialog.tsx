@@ -2,6 +2,7 @@
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { T, useGT } from "gt-next";
+import { useLocalizeHref } from "gt-next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ export function AccountDeleteDialogTrigger(
 ) {
     const gt = useGT();
     const router = useRouter();
+    const localizeHref = useLocalizeHref();
     const confirmCheckboxId = React.useId();
     const [isOpen, setIsOpen] = React.useState(false);
     const [isConfirmed, setIsConfirmed] = React.useState(false);
@@ -69,7 +71,7 @@ export function AccountDeleteDialogTrigger(
                 }
 
                 await signOutDeletedAccount();
-                router.push(result.redirect ?? "/signout");
+                router.push(localizeHref(result.redirect ?? "/signout"));
             } catch (error) {
                 log.error("deleteAccountAction failed", error);
                 setErrorMessage(

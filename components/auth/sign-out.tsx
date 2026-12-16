@@ -2,6 +2,7 @@
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { T } from "gt-next";
+import { useLocalizeHref } from "gt-next/link";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -20,9 +21,10 @@ export function SignOutDialogTrigger(
     props: React.ComponentProps<typeof DialogTrigger>
 ) {
     const router = useRouter();
+    const localizeHref = useLocalizeHref();
 
     const handleSignOut = useStableCallback(() => {
-        router.push("/signout");
+        router.push(localizeHref("/signout"));
     });
 
     return (

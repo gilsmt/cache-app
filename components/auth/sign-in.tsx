@@ -55,6 +55,7 @@ export function SignInButton({ hasServerSession }: SignInButtonProps) {
 }
 
 function GoogleSignInButton() {
+    const localizeHref = useLocalizeHref();
     const [isPending, startTransition] = React.useTransition();
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -63,8 +64,8 @@ function GoogleSignInButton() {
         startTransition(async () => {
             try {
                 const result = await authClient.signIn.social({
-                    callbackURL: "/library",
-                    errorCallbackURL: "/",
+                    callbackURL: localizeHref("/library"),
+                    errorCallbackURL: localizeHref("/"),
                     provider: "google",
                 });
 

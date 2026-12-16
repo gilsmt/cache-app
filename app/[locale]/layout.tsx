@@ -30,9 +30,9 @@ export async function generateMetadata(): Promise<Metadata> {
     const locale = await getLocale();
     const gt = await getGT();
     const description = gt(
-        "The AI bookmark manager for busy people. View, manage, and organize bookmarks across platforms."
+        "The AI bookmark platform for busy people. View, manage, and organize bookmarks across platforms."
     );
-    const title = gt("Bookmark manager | {appName}", { appName: APP_NAME });
+    const title = gt("Bookmark platform | {appName}", { appName: APP_NAME });
 
     return {
         alternates: buildLocaleAlternates("/", locale),
@@ -42,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
         creator: APP_NAME,
         description,
         keywords: [
-            "bookmark manager",
+            "bookmark platform",
             "bookmarks",
             "unify bookmarks",
             "save content",
