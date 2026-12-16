@@ -1,3 +1,5 @@
+import { compareCodeUnitStrings } from "@/lib/common/array";
+
 const OAUTH_SCOPE_SEPARATOR_PATTERN = /[\s,]+/u;
 
 const SOFT_TOKEN_RESOLUTION_ERROR_CODES = new Set([
@@ -42,7 +44,7 @@ export function compareProviderAccountsForScopePreference(
         return linkOrder;
     }
 
-    return left.id.localeCompare(right.id);
+    return compareCodeUnitStrings(left.id, right.id);
 }
 
 export function getProviderTokenApiErrorCode(error: unknown): string | null {

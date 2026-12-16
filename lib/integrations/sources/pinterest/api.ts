@@ -212,9 +212,9 @@ export async function listPinterestBoards(
         }
     }
 
-    boards.sort((a, b) => {
-        const left = a.updatedAt?.getTime() ?? 0;
-        const right = b.updatedAt?.getTime() ?? 0;
+    boards.sort((first, second) => {
+        const left = first.updatedAt?.getTime() ?? 0;
+        const right = second.updatedAt?.getTime() ?? 0;
         return right - left;
     });
     return { boards, truncated };

@@ -1,5 +1,7 @@
+import { isAbortError } from "@/lib/common/abort";
 import { getErrorMessage } from "@/lib/common/error";
 import { waitForRetry } from "@/lib/common/retry";
+import { fetchWithTimeout } from "@/lib/common/timeout";
 import {
     IntegrationApiError,
     IntegrationConnectionError,
@@ -11,6 +13,12 @@ import {
     SessionCreateResponseSchema,
     SessionPollResponseSchema,
 } from "./shared";
+
+// Mirrors GOOGLE_PHOTOS_PICKER_TIMEOUT_MS on the server side.
+const PICKER_REQUEST_TIMEOUT_MS = 30_000;
+// Importing candidates is sequential server-side work with no server deadline,
+// so the bound only prevents an indefinite hang; it is not a latency budget.
+const PICKER_IMPORT_TIMEOUT_MS = 5 * 60_000;
 
 function createGooglePhotosApiError(args: {
     cause?: unknown;
@@ -51,11 +59,12 @@ function createGooglePhotosConnectionError(args: {
 }
 
 async function createPickerSessionRequest(): Promise<SessionCreateResponse> {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
         "/api/integrations/google-photos/picker/session",
         {
             method: "POST",
-        }
+        },
+        PICKER_REQUEST_TIMEOUT_MS
     );
     const raw = await response.json().catch(() => null);
     const parsed = SessionCreateResponseSchema.safeParse(raw);
@@ -90,10 +99,21 @@ async function pollUntilMediaSelected(
     const deadlineMs = startedAt + timeoutMs;
 
     while (Date.now() < deadlineMs) {
-        const response = await fetch(
+        const response = await fetchWithTimeout(
             `/api/integrations/google-photos/picker/session?id=${encodeURIComponent(sessionId)}&accountId=${encodeURIComponent(accountId)}`,
-            { method: "GET" }
-        );
+            { method: "GET" },
+            Math.max(0, deadlineMs - Date.now())
+        ).catch((error: unknown) => {
+            // A deadline abort falls through to the timeout error below.
+            if (isAbortError(error)) {
+                return null;
+            }
+            throw error;
+        });
+
+        if (response === null) {
+            break;
+        }
         const raw = await response.json().catch(() => null);
         const parsed = SessionPollResponseSchema.safeParse(raw);
 
@@ -130,13 +150,14 @@ async function importSelectedMedia(
     sessionId: string,
     accountId: string
 ): Promise<ImportResponse> {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
         "/api/integrations/google-photos/picker/import",
         {
             body: JSON.stringify({ accountId, sessionId }),
             headers: { "Content-Type": "application/json" },
             method: "POST",
-        }
+        },
+        PICKER_IMPORT_TIMEOUT_MS
     );
     const raw = await response.json().catch(() => null);
     const parsed = ImportResponseSchema.safeParse(raw);

@@ -101,7 +101,7 @@ export async function sendNoteToNotion(input: {
 }
 
 async function sendToNotion(
-    fn: (args: {
+    senderFn: (args: {
         accessToken: string;
         userId: string;
     }) => Promise<NotionServiceResult>
@@ -135,7 +135,7 @@ async function sendToNotion(
     }
 
     try {
-        const result = await fn({ accessToken, userId: actor.userId });
+        const result = await senderFn({ accessToken, userId: actor.userId });
         return {
             ...result,
             status: "SUCCESS",

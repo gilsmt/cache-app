@@ -1,6 +1,7 @@
 import type { AnyFeed, AtomFeed, JsonFeed } from "feedsmith";
 import { parseFeed as parseFeedContent } from "feedsmith";
 import { abortAfter } from "@/lib/common/abort";
+import { parseDate } from "@/lib/common/date";
 import {
     fetchPublicRedirect,
     readResponseText,
@@ -263,14 +264,5 @@ function findAlternateLink(
 }
 
 function toIsoDate(value: string | undefined): string | undefined {
-    if (!value) {
-        return undefined;
-    }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-        return undefined;
-    }
-
-    return date.toISOString();
+    return parseDate(value)?.toISOString();
 }

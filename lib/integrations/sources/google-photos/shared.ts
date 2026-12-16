@@ -12,7 +12,7 @@ export function parseGooglePhotosDuration(
     if (!match) {
         return null;
     }
-    const seconds = Number(match[1]);
+    const seconds = Number.parseFloat(value.slice(0, -1));
     return Number.isNaN(seconds) ? null : seconds;
 }
 

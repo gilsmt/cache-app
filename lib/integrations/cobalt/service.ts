@@ -93,7 +93,10 @@ export async function resolveCobaltDownloadUrl(
             };
         }
 
-        if (!parsed.data.url) {
+        const downloadUrl = parsed.data.url
+            ? normalizeCobaltMediaUrl(parsed.data.url)
+            : null;
+        if (downloadUrl === null) {
             return {
                 message:
                     "Could not find a downloadable media URL for this item.",
@@ -102,7 +105,7 @@ export async function resolveCobaltDownloadUrl(
         }
 
         return {
-            downloadUrl: parsed.data.url,
+            downloadUrl,
             status: "SUCCESS",
         };
     } catch (error) {
@@ -182,15 +185,33 @@ function normalizeCandidateType(
     }
 }
 
-function normalizeCobaltMediaUrl(url: string): string {
-    return new URL(url, COBALT_API_BASE).href;
+/**
+ * Resolves a resolver-supplied media URL against the Cobalt base, keeping
+ * only http(s) results. Everything else (`javascript:`, `data:`, `blob:`,
+ * unparseable input) becomes null so callers drop the candidate.
+ */
+function normalizeCobaltMediaUrl(url: string): string | null {
+    let parsed: URL;
+    try {
+        parsed = new URL(url, COBALT_API_BASE);
+    } catch {
+        return null;
+    }
+    return parsed.protocol === "http:" || parsed.protocol === "https:"
+        ? parsed.href
+        : null;
 }
 
-function previewFromDirectUrl(
-    url: string
-): Extract<ResolveCobaltPreviewResult, { status: "SUCCESS" }> {
+function previewFromDirectUrl(url: string): ResolveCobaltPreviewResult {
     const sourceUrl = normalizeCobaltMediaUrl(url);
     log.debug("sourceUrl", sourceUrl);
+    if (sourceUrl === null) {
+        return {
+            errorCode: null,
+            message: "Could not find preview media for this item.",
+            status: "UNAVAILABLE",
+        };
+    }
     return {
         mediaType: "video",
         sourceUrl,

@@ -1,5 +1,7 @@
 import copy from "copy-to-clipboard";
 import type { useMessages } from "gt-next";
+import type { useLocalizeHref } from "gt-next/link";
+import * as z from "zod";
 import { authClient } from "@/lib/auth/client";
 import { CACHE_SITE_OPEN_AND_SYNC_EVENT } from "@/lib/common/constants";
 import { getErrorMessage } from "@/lib/common/error";
@@ -22,6 +24,17 @@ import { GOOGLE_PHOTOS_PICKER_SCOPE } from "./sources/google-photos/shared";
 
 const CONNECTION_FLOW_ERROR_MESSAGE = "Failed to start the connection";
 
+const RedirectUrlSchema = z.object({ url: z.string().min(1) });
+
+const RouteSyncResponseSchema = z.object({
+    errors: z.array(z.unknown()).optional(),
+    importedCount: z.number(),
+    truncated: z.boolean().optional(),
+});
+type RouteSyncResponse = z.infer<typeof RouteSyncResponseSchema>;
+
+const CopyPromptResponseSchema = z.object({ prompt: z.string().min(1) });
+
 export type TranslateMessage = ReturnType<typeof useMessages>;
 
 function navigateTo(url: string) {
@@ -31,13 +44,9 @@ function navigateTo(url: string) {
 function extractRedirectUrl(payload: unknown): string | null {
     const root = asRecord(payload);
     const data = asRecord(root?.data) ?? root;
-    const redirectUrl = data?.url;
+    const parsed = RedirectUrlSchema.safeParse(data);
 
-    if (typeof redirectUrl !== "string" || redirectUrl.length === 0) {
-        return null;
-    }
-
-    return redirectUrl;
+    return parsed.success ? parsed.data.url : null;
 }
 
 // The extension opens its own tab for auto-sync. Opening one here too would duplicate it.
@@ -69,12 +78,13 @@ export function executeOpenBehavior(
 }
 
 export async function executeConnectBehavior(
-    behavior: OAuthLinkConnectBehavior
+    behavior: OAuthLinkConnectBehavior,
+    localizeHref: ReturnType<typeof useLocalizeHref>
 ) {
     const linkSocialResponse = await authClient.linkSocial({
-        callbackURL: behavior.callbackURL,
+        callbackURL: localizeHref(behavior.callbackURL),
         disableRedirect: true,
-        errorCallbackURL: behavior.errorCallbackURL,
+        errorCallbackURL: localizeHref(behavior.errorCallbackURL),
         provider: behavior.providerId,
         ...(behavior.providerId === "google" && {
             scopes: [GOOGLE_PHOTOS_PICKER_SCOPE],
@@ -121,17 +131,17 @@ export async function executeConnectBehavior(
 function formatSyncSuccessMessage(
     behavior: GooglePhotosPickerSyncBehavior | RouteSyncBehavior,
     importedCount: number,
-    payload: Record<string, unknown>,
+    payload: Pick<RouteSyncResponse, "errors" | "truncated">,
     m: TranslateMessage
 ): string {
     const parts = [m(behavior.successMessage, { count: importedCount })];
 
-    if (payload.truncated === true) {
+    if (payload.truncated) {
         parts.push(m(SYNC_NOTICE_MESSAGES.truncated));
     }
     if (
         behavior.failureMessage &&
-        Array.isArray(payload.errors) &&
+        payload.errors !== undefined &&
         payload.errors.length > 0
     ) {
         parts.push(m(behavior.failureMessage));
@@ -149,8 +159,8 @@ export async function executeRouteSyncBehavior(
     });
     const payload = await response.json().catch(() => null);
 
-    const payloadRecord = asRecord(payload);
-    if (!(response.ok && payloadRecord)) {
+    const parsedPayload = RouteSyncResponseSchema.safeParse(payload);
+    if (!(response.ok && parsedPayload.success)) {
         throw new IntegrationApiError(
             {
                 cause: payload,
@@ -162,20 +172,12 @@ export async function executeRouteSyncBehavior(
         );
     }
 
-    const importedCount = payloadRecord.importedCount;
-    if (typeof importedCount !== "number") {
-        throw new IntegrationApiError(
-            {
-                cause: payload,
-                message: m(behavior.errorMessage),
-                operation: "executeRouteSyncBehavior",
-                status: response.status,
-            },
-            { cause: payload }
-        );
-    }
-
-    return formatSyncSuccessMessage(behavior, importedCount, payloadRecord, m);
+    return formatSyncSuccessMessage(
+        behavior,
+        parsedPayload.data.importedCount,
+        parsedPayload.data,
+        m
+    );
 }
 
 export async function executeSyncBehavior(
@@ -211,9 +213,8 @@ export async function executeCopyPromptBehavior(
     }
 
     const data = await response.json().catch(() => null);
-    const record = asRecord(data);
-    const prompt =
-        typeof record?.prompt === "string" ? record.prompt : undefined;
+    const parsedPrompt = CopyPromptResponseSchema.safeParse(data);
+    const prompt = parsedPrompt.success ? parsedPrompt.data.prompt : undefined;
 
     if (!prompt) {
         throw new IntegrationConnectionError({

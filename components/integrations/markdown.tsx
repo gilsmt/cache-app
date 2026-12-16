@@ -4,7 +4,7 @@ import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { createStore } from "stan-js";
-import { useCollectionsContext } from "@/components/collections/collections";
+import { useCollectionsContext } from "@/components/session/collections";
 import { useItemsActionsContext } from "@/components/session/items";
 import { Button } from "@/components/ui/button";
 import {

@@ -5,7 +5,7 @@ import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { cn } from "cn";
 import { T, useGT, useMessages } from "gt-next";
-import Link from "gt-next/link";
+import Link, { useLocalizeHref } from "gt-next/link";
 import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -165,6 +165,7 @@ function useIntegrationActions({
     m,
 }: UseIntegrationActionsArgs): UseIntegrationActionsResult {
     const gt = useGT();
+    const localizeHref = useLocalizeHref();
     const router = useRouter();
 
     const [actionStatus, setActionStatus] =
@@ -199,7 +200,13 @@ function useIntegrationActions({
 
             try {
                 const result = await executeIntegrationAction(
-                    { action, integration, isExtensionInstalled, m },
+                    {
+                        action,
+                        integration,
+                        isExtensionInstalled,
+                        localizeHref,
+                        m,
+                    },
                     gt
                 );
 
@@ -315,6 +322,7 @@ interface ExecuteIntegrationActionArgs {
     action: IntegrationAction;
     integration: Integration;
     isExtensionInstalled: boolean;
+    localizeHref: ReturnType<typeof useLocalizeHref>;
     m: TranslateMessage;
 }
 
@@ -322,7 +330,7 @@ async function executeIntegrationAction(
     args: ExecuteIntegrationActionArgs,
     gt: ReturnType<typeof useGT>
 ): Promise<IntegrationActionResult> {
-    const { action, integration, isExtensionInstalled, m } = args;
+    const { action, integration, isExtensionInstalled, localizeHref, m } = args;
     const behavior: IntegrationBehavior = action.behavior;
 
     switch (behavior.kind) {
@@ -333,7 +341,7 @@ async function executeIntegrationAction(
             openRssManageDialog();
             return NO_ACTION_FEEDBACK;
         case "oauth-link":
-            await executeConnectBehavior(behavior);
+            await executeConnectBehavior(behavior, localizeHref);
             return NO_ACTION_FEEDBACK;
         case "copy-prompt":
             await executeCopyPromptBehavior(behavior);
