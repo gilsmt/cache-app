@@ -1,5 +1,5 @@
 ---
-name: release
+name: releasing
 description: Prepare a release - draft the CHANGELOG section from the pull requests merged since the last tag, bump the desktop version, open the release PR, and tag it once merged. Use when asked to cut, prepare, or ship a release or a new version.
 ---
 

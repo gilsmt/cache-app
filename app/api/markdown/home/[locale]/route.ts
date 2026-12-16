@@ -13,7 +13,7 @@ const LOCALE_SCHEMA = z.enum(SUPPORTED_LOCALES);
 const HOME_MARKDOWN: Record<SupportedLocale, string> = {
     "en-US": `# Cache App
 
-> The AI bookmark manager for busy people. Collect, organize, and rediscover everything you've saved across platforms.
+> The AI bookmark platform for busy people. Collect, organize, and rediscover everything you've saved across platforms.
 
 ## What Cache App does
 

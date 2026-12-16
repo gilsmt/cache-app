@@ -32,8 +32,6 @@ Cache exists because that signal is too valuable to waste. It treats the act of 
 - Send your saved content to other tools you already use.
 - Designed to be simple, low maintenance, and portable.
 
-The Cache App is still evolving, and its features and workflows will continue to change.
-
 ## Quickstart
 
 ### Cloud-hosted: [cachd.app](https://www.cachd.app)
