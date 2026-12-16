@@ -1,6 +1,7 @@
 "use client";
 
 import type { BaseUIEvent } from "@base-ui/react";
+import type { ComboboxItemCollection } from "@base-ui/react/combobox";
 import { Combobox as BaseUICombobox } from "@base-ui/react/combobox";
 import { useRefWithInit } from "@base-ui/utils/useRefWithInit";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
@@ -80,6 +81,7 @@ import {
     ComboboxGroupLabel,
     ComboboxInput,
     ComboboxItem,
+    ComboboxItemValue,
     ComboboxList,
     ComboboxPopup,
     ComboboxSeparator,
@@ -372,10 +374,9 @@ const SORT_OPTION_BY_VALUE = new Map(
     SORT_OPTIONS.map((option) => [option.value, option])
 );
 
-const TEMPLATE_COMBOBOX_ITEMS = BaseUICombobox.createItems(TEMPLATES, {
-    getLabel: (template) => template.name,
-    getValue: (template) => template.value,
-});
+function getTemplateLabel(template: CollectionTemplateOption) {
+    return template.name;
+}
 
 const VIEW_OPTIONS = [
     { icon: LayoutList, label: "Show all", value: "show-all" },
@@ -506,6 +507,10 @@ type SummarySorter = Record<
 interface CollectionsContext {
     collectionSummaries: LibraryCollectionSummary[];
     collections: LibraryCollectionSummary[];
+    collectionsComboboxItems: ComboboxItemCollection<
+        LibraryCollectionSummary,
+        string
+    >;
     mergeCollectionSummaries: (collections: LibraryCollectionSummary[]) => void;
     onClearCollectionFilters: () => void;
     onCloseCreate: () => void;
@@ -1155,7 +1160,7 @@ function useCollectionRowActions() {
     const onUpdatePriority = useStableCallback(
         async (collectionId: string, priority: CollectionPriority) => {
             const previous = collections.find(
-                (c) => c.id === collectionId
+                (collection) => collection.id === collectionId
             )?.priority;
 
             if (!previous || previous === priority) {
@@ -1658,9 +1663,18 @@ function useInternalCollectionsState({
         );
     });
 
+    const collectionsComboboxItems = BaseUICombobox.createItems(
+        sortCollections(collections),
+        {
+            getLabel: (collection) => collection.name,
+            getValue: (collection) => collection.id,
+        }
+    );
+
     return {
         collectionSummaries,
         collections,
+        collectionsComboboxItems,
         mergeCollectionSummaries: mergeCollectionSummariesState,
         onClearCollectionFilters,
         onSelectCollection,
@@ -1710,7 +1724,9 @@ function rankCollectionsByText<T extends SortableCollectionSummary>(
     }
 
     return ranked.sort(
-        (a, b) => b.score - a.score || compareNames(a.collection, b.collection)
+        (firstEntry, secondEntry) =>
+            secondEntry.score - firstEntry.score ||
+            compareNames(firstEntry.collection, secondEntry.collection)
     );
 }
 
@@ -1757,23 +1773,23 @@ function useCreateDialogState() {
 
 function compareCreatedAt<
     T extends Pick<SortableCollectionSummary, "createdAt" | "name">,
->(a: T, b: T) {
-    const diff = b.createdAt.getTime() - a.createdAt.getTime();
-    return diff === 0 ? compareNames(a, b) : diff;
+>(first: T, second: T) {
+    const diff = second.createdAt.getTime() - first.createdAt.getTime();
+    return diff === 0 ? compareNames(first, second) : diff;
 }
 
 function compareUpdatedAt<
     T extends Pick<SortableCollectionSummary, "name" | "updatedAt">,
->(a: T, b: T) {
-    const diff = b.updatedAt.getTime() - a.updatedAt.getTime();
-    return diff === 0 ? compareNames(a, b) : diff;
+>(first: T, second: T) {
+    const diff = second.updatedAt.getTime() - first.updatedAt.getTime();
+    return diff === 0 ? compareNames(first, second) : diff;
 }
 
 function compareItemCount<
     T extends Pick<SortableCollectionSummary, "itemCount" | "name">,
->(a: T, b: T) {
-    const diff = b.itemCount - a.itemCount;
-    return diff === 0 ? compareNames(a, b) : diff;
+>(first: T, second: T) {
+    const diff = second.itemCount - first.itemCount;
+    return diff === 0 ? compareNames(first, second) : diff;
 }
 
 export function reconcileCollectionTags(
@@ -1816,17 +1832,17 @@ function getToggledArchivePriority(
 }
 
 function compareNames<T extends Pick<SortableCollectionSummary, "name">>(
-    a: T,
-    b: T
+    first: T,
+    second: T
 ) {
-    return NAME_COLLATOR.compare(a.name, b.name);
+    return NAME_COLLATOR.compare(first.name, second.name);
 }
 
 function comparePriorities<
     T extends Pick<SortableCollectionSummary, "name" | "priority">,
->(a: T, b: T) {
-    const diff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
-    return diff === 0 ? compareNames(a, b) : diff;
+>(first: T, second: T) {
+    const diff = PRIORITY_RANK[first.priority] - PRIORITY_RANK[second.priority];
+    return diff === 0 ? compareNames(first, second) : diff;
 }
 
 export function sortCollections<
@@ -2365,6 +2381,8 @@ export function CollectionsProvider({
 }
 
 export function Collections() {
+    const locale = useLocale();
+
     return (
         <CollectionsListProvider>
             <CollectionsListFavorites
@@ -2406,9 +2424,9 @@ export function Collections() {
                                 </CollectionsListItemTrigger>
                                 <CollectionsListItemControls>
                                     <CollectionsListItemMeta>
-                                        {dayjs(collection.updatedAt).fromNow(
-                                            true
-                                        )}
+                                        {dayjs(collection.updatedAt)
+                                            .locale(locale)
+                                            .fromNow(true)}
                                     </CollectionsListItemMeta>
                                     <CollectionsListItemMenu />
                                 </CollectionsListItemControls>
@@ -2539,22 +2557,28 @@ function CollectionsListProvider({ children }: React.PropsWithChildren) {
     });
 
     React.useEffect(() => {
-        const win = getOwnerWindow();
-        const doc = getOwnerDocument();
+        const ownerWindow = getOwnerWindow();
+        const ownerDocument = getOwnerDocument();
         const clearStaleCollectionHover = () => {
             hoveredCollectionTargetRef.current = null;
             clearHoverHotkeySurface();
         };
         const handleVisibilityChange = () => {
-            if (doc.visibilityState === "hidden") {
+            if (ownerDocument.visibilityState === "hidden") {
                 clearStaleCollectionHover();
             }
         };
-        win.addEventListener("blur", clearStaleCollectionHover);
-        doc.addEventListener("visibilitychange", handleVisibilityChange);
+        ownerWindow.addEventListener("blur", clearStaleCollectionHover);
+        ownerDocument.addEventListener(
+            "visibilitychange",
+            handleVisibilityChange
+        );
         return () => {
-            win.removeEventListener("blur", clearStaleCollectionHover);
-            doc.removeEventListener("visibilitychange", handleVisibilityChange);
+            ownerWindow.removeEventListener("blur", clearStaleCollectionHover);
+            ownerDocument.removeEventListener(
+                "visibilitychange",
+                handleVisibilityChange
+            );
         };
     }, [clearHoverHotkeySurface]);
 
@@ -3399,6 +3423,8 @@ function CollectionsListCombobox({
 
     useHotkeys("mod+f", handleSortShortcutPress, {
         description: "Sort and organize collections",
+        enableOnContentEditable: true,
+        enableOnFormTags: true,
         enabled: !isSortOpen,
         preventDefault: true,
     });
@@ -3482,11 +3508,11 @@ function CollectionsListCombobox({
                                             shouldShowIndicatorLast
                                             value={option}
                                         >
-                                            <CollectionsComboboxItem
+                                            <ComboboxItemValue
                                                 icon={option.icon}
                                             >
                                                 {option.label}
-                                            </CollectionsComboboxItem>
+                                            </ComboboxItemValue>
                                         </ComboboxItem>
                                     )}
                                 </ComboboxCollection>
@@ -3497,23 +3523,6 @@ function CollectionsListCombobox({
                 </ComboboxList>
             </ComboboxPopup>
         </Combobox>
-    );
-}
-
-interface CollectionsComboboxItemProps {
-    children: React.ReactNode;
-    icon: React.ElementType;
-}
-
-function CollectionsComboboxItem({
-    children,
-    icon: Icon,
-}: CollectionsComboboxItemProps) {
-    return (
-        <span className="text-foreground flex min-w-0 items-center gap-2 text-sm">
-            <Icon aria-hidden className="text-muted-foreground size-4" />
-            <span className="min-w-0 truncate">{children}</span>
-        </span>
     );
 }
 
@@ -3929,6 +3938,7 @@ function CollectionsListItemPreview({
     collection,
     onSlideError,
 }: CollectionsListItemPreviewProps) {
+    const locale = useLocale();
     const handleError = useStableCallback(() => {
         if (activeSlide === null) {
             return;
@@ -3937,8 +3947,8 @@ function CollectionsListItemPreview({
     });
 
     if (activeSlide === null) {
-        const createdAt = dayjs(collection.createdAt);
-        const updatedAt = dayjs(collection.updatedAt);
+        const createdAt = dayjs(collection.createdAt).locale(locale);
+        const updatedAt = dayjs(collection.updatedAt).locale(locale);
 
         return (
             <div className="flex max-w-64 flex-col gap-1">
@@ -4118,9 +4128,9 @@ function CollectionsListItemPriorityCombobox() {
                                 shouldShowIndicatorLast
                                 value={option.value}
                             >
-                                <CollectionsComboboxItem icon={option.icon}>
+                                <ComboboxItemValue icon={option.icon}>
                                     {option.label}
-                                </CollectionsComboboxItem>
+                                </ComboboxItemValue>
                             </ComboboxItem>
                         )}
                     </ComboboxCollection>
@@ -4157,6 +4167,7 @@ function CollectionsListItemMeta({
 }
 
 function CollectionsListItemMenu() {
+    const locale = useLocale();
     const gt = useGT();
     const { favoriteCollectionIdSet, toggleFavorite } =
         useToggleCollectionFavorite();
@@ -4171,7 +4182,7 @@ function CollectionsListItemMenu() {
         "priority",
         collection.id
     );
-    const updatedAt = dayjs(collection.updatedAt);
+    const updatedAt = dayjs(collection.updatedAt).locale(locale);
     const actionsLabel = gt("Collection actions for {name}", {
         name: collection.name,
     });
@@ -4296,7 +4307,7 @@ function CollectionsListItemMenu() {
                                 when: updatedAt.fromNow(),
                             })}
                         </div>
-                        <div>{updatedAt.format("MMM DD, YYYY, h:mm A")}</div>
+                        <div>{updatedAt.format("LLL")}</div>
                     </div>
                 </MenuItem>
             </MenuPopup>
@@ -4830,18 +4841,11 @@ export function ItemCollectionsCombobox({
     ...props
 }: ItemCollectionsComboboxProps) {
     const gt = useGT();
-    const { collections } = useCollectionsContext();
+    const { collectionsComboboxItems } = useCollectionsContext();
     const { onUpdateItemCollections } = useItemsActionsContext();
     const { showError } = useCollectionStatus();
     const [, startTransition] = React.useTransition();
 
-    const sortedItems = BaseUICombobox.createItems(
-        sortCollections(collections),
-        {
-            getLabel: (collection) => collection.name,
-            getValue: (collection) => collection.id,
-        }
-    );
     const sharedCollections = getSharedCollections(items);
     const selectedCollectionIds = sharedCollections.map(
         (collection) => collection.id
@@ -4924,7 +4928,7 @@ export function ItemCollectionsCombobox({
     return (
         <Combobox
             autoHighlight
-            items={sortedItems}
+            items={collectionsComboboxItems}
             multiple
             onOpenChange={onOpenChange}
             onValueChange={handleValueChange}
@@ -4968,10 +4972,10 @@ export function ItemCollectionsCombobox({
                 </ComboboxEmpty>
                 <ComboboxList>
                     <ComboboxCollection>
-                        {(collection: LibraryCollectionSummary) => (
+                        {(option: LibraryCollectionSummary) => (
                             <ItemCollectionsComboboxItem
-                                collection={collection}
-                                key={collection.id}
+                                collection={option}
+                                key={option.id}
                             />
                         )}
                     </ComboboxCollection>
@@ -5293,13 +5297,7 @@ function CollectionsCreateDialog() {
     });
 
     const handleCreateFromTemplate = useStableCallback(
-        (value: string | null) => {
-            if (!value) {
-                return;
-            }
-            const template = TEMPLATES.find(
-                (candidate) => candidate.value === value
-            );
+        (template: CollectionTemplateOption | null) => {
             if (!template) {
                 return;
             }
@@ -5453,7 +5451,8 @@ function CollectionsCreateDialog() {
                     <DialogFooter>
                         <Combobox
                             autoHighlight
-                            items={TEMPLATE_COMBOBOX_ITEMS}
+                            items={TEMPLATES}
+                            itemToStringLabel={getTemplateLabel}
                             onValueChange={handleCreateFromTemplate}
                         >
                             <ComboboxTrigger
@@ -5490,10 +5489,10 @@ function CollectionsCreateDialog() {
                                 </ComboboxEmpty>
                                 <ComboboxList>
                                     <ComboboxCollection>
-                                        {(option) => (
+                                        {(option: CollectionTemplateOption) => (
                                             <ComboboxItem
                                                 key={option.value}
-                                                value={option.value}
+                                                value={option}
                                             >
                                                 <div className="flex max-w-80 min-w-0 flex-col gap-0.5">
                                                     <span className="text-foreground min-w-0 truncate text-sm">

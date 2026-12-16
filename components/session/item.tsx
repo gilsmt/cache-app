@@ -3,7 +3,7 @@
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { cn } from "cn";
-import { T } from "gt-next";
+import { T, useLocale } from "gt-next";
 import {
     ArrowUpRight,
     Check,
@@ -28,10 +28,11 @@ import useSWR from "swr";
 import { openSidePanel } from "@/components/artifacts/panel";
 import type { ItemPreviewVideo } from "@/components/artifacts/preview";
 import { ItemNotePreview, ItemPreview } from "@/components/artifacts/preview";
-import { ItemCollectionsCombobox } from "@/components/collections/collections";
 import { CommentComposer } from "@/components/comments/composer";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useIsLastVisited } from "@/components/hooks/use-last-visited";
+import { usePreviousValue } from "@/components/hooks/use-previous-value";
+import { ItemCollectionsCombobox } from "@/components/session/collections";
 import { useItemsActionsContext } from "@/components/session/items";
 import { AvatarGroup } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -332,10 +333,9 @@ function useItemHoverVideo(videoSrc: string | null): ItemHoverVideo {
     const [isSoundEnabled, setIsSoundEnabled] = React.useState(true);
     const [hasVideoFailed, setHasVideoFailed] = React.useState(false);
     const [hasVideoStarted, setHasVideoStarted] = React.useState(false);
-    const [prevVideoSrc, setPrevVideoSrc] = React.useState(videoSrc);
+    const prevVideoSrc = usePreviousValue(videoSrc);
 
     if (videoSrc !== prevVideoSrc) {
-        setPrevVideoSrc(videoSrc);
         setHasVideoStarted(false);
         setHasVideoFailed(false);
     }
@@ -536,12 +536,15 @@ function getItemDownloadFileExtension(
     );
 }
 
-function formatItemDate(dateValue: Date | string | null | undefined): string {
+function formatItemDate(
+    dateValue: Date | string | null | undefined,
+    locale: string
+): string {
     const date = parseDate(dateValue);
     if (!date) {
         return "";
     }
-    return date.toLocaleDateString(undefined, {
+    return date.toLocaleDateString(locale, {
         day: "numeric",
         month: "short",
         year: "numeric",
@@ -931,8 +934,8 @@ function ItemCardToolbar({
     onToggleSound,
     shouldLoadVideo,
 }: ItemCardToolbarProps) {
-    const isLastVisited = useIsLastVisited(itemId);
     const shouldReduceMotion = useReducedMotion();
+    const isLastVisited = useIsLastVisited(itemId);
 
     const shouldShowFavoriteControl = isFavorite || isRevealed;
     const isPinned = isFavorite || isLastVisited;
@@ -1153,10 +1156,11 @@ function ItemCardColorPalette({ src }: { src: string }) {
 }
 
 function ItemCardDetails() {
+    const locale = useLocale();
     const { displayTitle, isNote, item } = useItemCardDataContext();
 
-    const addedLabel = formatItemDate(item.createdAt);
-    const createdLabel = formatItemDate(item.createdAt);
+    const addedLabel = formatItemDate(item.createdAt, locale);
+    const createdLabel = formatItemDate(item.createdAt, locale);
     const shouldShowFullTitle = !isNote && displayTitle !== item.url;
     const imagePreviewSrc = getImagePreviewUrl(item.url, "proxy");
 

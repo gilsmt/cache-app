@@ -7,15 +7,15 @@ import { Check } from "lucide-react";
 import * as React from "react";
 import { createStore } from "stan-js";
 import { storage } from "stan-js/storage";
+import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
+import { usePreviousValue } from "@/components/hooks/use-previous-value";
+import { openIntegrationsList } from "@/components/integrations/list";
 import {
     CollectionShareDialog,
     useCollectionAccessGate,
     useCollectionsContext,
     useSmartCollectionsToggle,
-} from "@/components/collections/collections";
-import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
-import { usePreviousValue } from "@/components/hooks/use-previous-value";
-import { openIntegrationsList } from "@/components/integrations/list";
+} from "@/components/session/collections";
 import { useItemsStateContext } from "@/components/session/items";
 import { Button } from "@/components/ui/button";
 import {

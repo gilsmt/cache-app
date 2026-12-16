@@ -2,7 +2,6 @@
 
 import { cn } from "cn";
 import { T, useGT, useLocale } from "gt-next";
-import { Grid2x2 } from "lucide-react";
 import type * as React from "react";
 import { TextMorph } from "torph/react";
 import {
@@ -23,7 +22,7 @@ import { SummaryActivitySection } from "./activity";
 import { SummaryHostsSection } from "./hosts";
 import { SummaryLibrarySection } from "./library";
 
-function formatSummaryLabel(
+function getSummaryLabel(
     hasLibraryItems: boolean,
     results: string,
     sectionCount: number,
@@ -73,7 +72,7 @@ export function SummaryTriggerValue({
     const gt = useGT();
     const locale = useLocale();
 
-    const label = formatSummaryLabel(
+    const label = getSummaryLabel(
         hasLibraryItems,
         resultsSummary,
         sectionCount,
@@ -82,14 +81,7 @@ export function SummaryTriggerValue({
         gt
     );
 
-    return (
-        <>
-            <Grid2x2 aria-hidden className="inline-block size-3.5 shrink-0" />
-            <span className="ms-1 min-w-0 truncate">
-                <TextMorph>{label}</TextMorph>
-            </span>
-        </>
-    );
+    return <TextMorph className="ms-1 min-w-0 truncate">{label}</TextMorph>;
 }
 
 export function SummaryPopup({

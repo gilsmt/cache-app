@@ -33,6 +33,7 @@ import {
     FolderOpen,
     Funnel,
     Globe,
+    Grid2x2,
     History,
     Layers3,
     ListChevronsUpDown,
@@ -65,13 +66,6 @@ import {
 import { useSubscriptionAccess } from "@/components/billing/subscription";
 import { SuccessfulUpgradeDialog } from "@/components/billing/success";
 import { BrandBadge } from "@/components/brand/badge";
-import {
-    ItemCollectionsCombobox,
-    reconcileCollectionTags,
-    replaceMultipleItemCollections,
-    sortCollections,
-    useCollectionsContext,
-} from "@/components/collections/collections";
 import type { ComposerAttachment } from "@/components/composer/composer";
 import {
     Composer,
@@ -79,7 +73,6 @@ import {
     ComposerChip,
     ComposerInput,
     CopyResponseButton,
-    ReadAloudResponseButton,
 } from "@/components/composer/composer";
 import { useOverview } from "@/components/hooks/queries/use-overview";
 import type {
@@ -93,6 +86,14 @@ import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import { useIsExtensionInstalled } from "@/components/hooks/use-extension-installed";
 import { useHistory } from "@/components/hooks/use-history";
 import { useLastVisited } from "@/components/hooks/use-last-visited";
+import { usePreviousValue } from "@/components/hooks/use-previous-value";
+import {
+    ItemCollectionsCombobox,
+    reconcileCollectionTags,
+    replaceMultipleItemCollections,
+    sortCollections,
+    useCollectionsContext,
+} from "@/components/session/collections";
 import type {
     ItemCardSubscribableValue,
     ItemCardTarget,
@@ -121,7 +122,7 @@ import {
     SummaryPopupContent,
     SummaryTrigger,
     SummaryTriggerValue,
-} from "@/components/session/summary/summary";
+} from "@/components/summary/popup";
 import {
     AssistantMessageActions,
     AssistantMessageBody,
@@ -184,6 +185,7 @@ import {
     PopoverTitle,
     PopoverTrigger,
 } from "@/components/ui/popover";
+import { ReadAloudButton } from "@/components/ui/read-aloud";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -240,6 +242,7 @@ import type {
 } from "@/lib/collections/utils";
 import {
     chunk,
+    compareCodeUnitStrings,
     keyBy,
     mergeById,
     removeValue,
@@ -263,6 +266,7 @@ import { fnv1aHash } from "@/lib/common/hash";
 import { filterValidImageUrls } from "@/lib/common/image";
 import { isSubmitKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import { getMarkdownSpeechText } from "@/lib/common/markdown";
 import {
     NAME_COLLATOR,
     normalizeAndTruncateText,
@@ -769,16 +773,17 @@ function useItemsGroupCollapse({
         });
     }
 
-    const [prevEnableSectionCollapse, setPrevEnableSectionCollapse] =
-        React.useState(enableSectionCollapse);
+    const prevEnableSectionCollapse = usePreviousValue(enableSectionCollapse);
 
-    if (!Object.is(prevEnableSectionCollapse, enableSectionCollapse)) {
-        setPrevEnableSectionCollapse(enableSectionCollapse);
-        if (!enableSectionCollapse) {
-            setCollapsedSectionKeys((current) =>
-                current.size === 0 ? current : new Set<string>()
-            );
-        }
+    if (
+        !(
+            Object.is(prevEnableSectionCollapse, enableSectionCollapse) ||
+            enableSectionCollapse
+        )
+    ) {
+        setCollapsedSectionKeys((current) =>
+            current.size === 0 ? current : new Set<string>()
+        );
     }
 
     const toggleSection = useStableCallback((key: string) => {
@@ -1551,10 +1556,10 @@ function useUnreachableItemProbe({
         versionRef.current = version;
         isRunningRef.current = true;
 
-        const sleep = (ms: number) =>
+        const sleep = (milliseconds: number) =>
             new Promise<void>((resolve) => {
                 pendingSleepResolversRef.current.add(resolve);
-                timeout.start(ms, () => {
+                timeout.start(milliseconds, () => {
                     pendingSleepResolversRef.current.delete(resolve);
                     resolve();
                 });
@@ -2181,7 +2186,8 @@ function filterItems(
 function formatGroupHeading(
     mode: EffectiveGroupByMode,
     key: string,
-    collectionNames?: Map<string, string>
+    collectionNames: Map<string, string> | undefined,
+    locale: string
 ): string {
     if (mode === "collection") {
         if (key === UNCATEGORIZED_GROUP_KEY) {
@@ -2197,13 +2203,13 @@ function formatGroupHeading(
         return truncateText(key, 64);
     }
     if (mode === "month-added" || mode === "month-created") {
-        const [ys, ms] = key.split("-");
-        const y = Number(ys);
-        const m = Number(ms);
-        if (!(Number.isFinite(y) && Number.isFinite(m))) {
+        const [yearText, monthText] = key.split("-");
+        const year = Number(yearText);
+        const month = Number(monthText);
+        if (!(Number.isFinite(year) && Number.isFinite(month))) {
             return key;
         }
-        return new Date(y, m - 1).toLocaleDateString(undefined, {
+        return new Date(year, month - 1).toLocaleDateString(locale, {
             month: "long",
             year: "numeric",
         });
@@ -2229,36 +2235,39 @@ function decorateSortableItem(
 }
 
 function compareSortableItems(
-    a: DecoratedSortableItem,
-    b: DecoratedSortableItem,
+    first: DecoratedSortableItem,
+    second: DecoratedSortableItem,
     sortMode: ComposerSortMode
 ): number {
     if (sortMode === "title") {
-        return NAME_COLLATOR.compare(a.primaryText, b.primaryText);
+        return NAME_COLLATOR.compare(first.primaryText, second.primaryText);
     }
 
     const primary = (() => {
         if (sortMode === "added-newest" || sortMode === "created-newest") {
-            return b.timestamp - a.timestamp;
+            return second.timestamp - first.timestamp;
         }
         if (sortMode === "added-oldest" || sortMode === "created-oldest") {
-            return a.timestamp - b.timestamp;
+            return first.timestamp - second.timestamp;
         }
         if (sortMode === "host") {
-            return NAME_COLLATOR.compare(a.siteHost, b.siteHost);
+            return NAME_COLLATOR.compare(first.siteHost, second.siteHost);
         }
-        return NAME_COLLATOR.compare(a.domain, b.domain);
+        return NAME_COLLATOR.compare(first.domain, second.domain);
     })();
 
-    return primary || NAME_COLLATOR.compare(a.primaryText, b.primaryText);
+    return (
+        primary || NAME_COLLATOR.compare(first.primaryText, second.primaryText)
+    );
 }
 
 function compareSectionKeys(
-    a: string,
-    b: string,
+    first: string,
+    second: string,
     groupBy: EffectiveGroupByMode,
     sortMode: SortMode,
-    collectionNames?: Map<string, string>
+    collectionNames: Map<string, string> | undefined,
+    locale: string
 ): number {
     if (
         groupBy === "month-added" ||
@@ -2268,20 +2277,22 @@ function compareSectionKeys(
     ) {
         const isOldest =
             sortMode === "added-oldest" || sortMode === "created-oldest";
-        return isOldest ? a.localeCompare(b) : b.localeCompare(a);
+        // ISO YYYY[/-MM] keys (4-digit years) order chronologically by code unit.
+        const order = compareCodeUnitStrings(first, second);
+        return isOldest ? order : -order;
     }
     if (groupBy === "host") {
         return NAME_COLLATOR.compare(
-            formatGroupHeading(groupBy, a),
-            formatGroupHeading(groupBy, b)
+            formatGroupHeading(groupBy, first, undefined, locale),
+            formatGroupHeading(groupBy, second, undefined, locale)
         );
     }
     if (groupBy === "collection") {
-        const aName = collectionNames?.get(a) ?? a;
-        const bName = collectionNames?.get(b) ?? b;
-        return NAME_COLLATOR.compare(aName, bName);
+        const firstName = collectionNames?.get(first) ?? first;
+        const secondName = collectionNames?.get(second) ?? second;
+        return NAME_COLLATOR.compare(firstName, secondName);
     }
-    return NAME_COLLATOR.compare(a, b);
+    return NAME_COLLATOR.compare(first, second);
 }
 
 function sortItems(
@@ -2292,7 +2303,9 @@ function sortItems(
         sortMode === "count-desc" ? DEFAULT_SORT_MODE : sortMode;
     return filteredItems
         .map((item) => decorateSortableItem(item, itemSortMode))
-        .sort((a, b) => compareSortableItems(a, b, itemSortMode))
+        .sort((firstItem, secondItem) =>
+            compareSortableItems(firstItem, secondItem, itemSortMode)
+        )
         .map((decorated) => decorated.item);
 }
 
@@ -2300,7 +2313,8 @@ function buildItemsGroups(
     sortedItems: ArtifactWithCollections[],
     groupBy: EffectiveGroupByMode,
     sortMode: SortMode,
-    collections?: LibraryCollectionSummary[]
+    collections: LibraryCollectionSummary[] | undefined,
+    locale: string
 ): ItemsGroup[] {
     if (sortedItems.length === 0) {
         return [];
@@ -2315,7 +2329,9 @@ function buildItemsGroups(
         ];
     }
 
-    const collectionNames = new Map(collections?.map((c) => [c.id, c.name]));
+    const collectionNames = new Map(
+        collections?.map((collection) => [collection.id, collection.name])
+    );
 
     const buckets = new Map<string, ArtifactWithCollections[]>();
     for (const item of sortedItems) {
@@ -2327,20 +2343,34 @@ function buildItemsGroups(
     }
 
     return Array.from(buckets.entries())
-        .sort(([a, aItems], [b, bItems]) => {
+        .sort(([firstKey, firstItems], [secondKey, secondItems]) => {
             if (sortMode === "count-desc") {
                 return (
-                    bItems.length - aItems.length ||
-                    compareSectionKeys(a, b, groupBy, sortMode, collectionNames)
+                    secondItems.length - firstItems.length ||
+                    compareSectionKeys(
+                        firstKey,
+                        secondKey,
+                        groupBy,
+                        sortMode,
+                        collectionNames,
+                        locale
+                    )
                 );
             }
 
-            return compareSectionKeys(a, b, groupBy, sortMode, collectionNames);
+            return compareSectionKeys(
+                firstKey,
+                secondKey,
+                groupBy,
+                sortMode,
+                collectionNames,
+                locale
+            );
         })
         .map(([key, sectionItems]) => ({
             items: sectionItems,
             key,
-            title: formatGroupHeading(groupBy, key, collectionNames),
+            title: formatGroupHeading(groupBy, key, collectionNames, locale),
         }));
 }
 
@@ -2477,9 +2507,9 @@ function itemMonthKey(
     mode: "added" | "created" = "added"
 ): string {
     const date = itemDate(item, mode);
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    return `${y}-${m}`;
+    const year = String(date.getFullYear()).padStart(4, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    return `${year}-${month}`;
 }
 
 function itemYearKey(
@@ -2487,7 +2517,7 @@ function itemYearKey(
     mode: "added" | "created" = "added"
 ): string {
     const date = itemDate(item, mode);
-    return date.getFullYear().toString();
+    return String(date.getFullYear()).padStart(4, "0");
 }
 
 function getItemGroupKey(
@@ -2631,20 +2661,21 @@ function getComposerCommandScore(
 
 function groupByLabel(mode: GroupByMode): string {
     return (
-        PALETTE_GROUP_OPTIONS.find((opt) => opt.value === mode)?.label ?? "None"
+        PALETTE_GROUP_OPTIONS.find((option) => option.value === mode)?.label ??
+        "None"
     );
 }
 
 function sortModeLabel(mode: SortMode): string {
     return (
-        PALETTE_SORT_OPTIONS.find((opt) => opt.value === mode)?.label ??
+        PALETTE_SORT_OPTIONS.find((option) => option.value === mode)?.label ??
         "Added: Newest first"
     );
 }
 
 function columnCountLabel(mode: ColumnCountMode): string {
     return (
-        PALETTE_COLUMN_OPTIONS.find((opt) => opt.value === mode)?.label ??
+        PALETTE_COLUMN_OPTIONS.find((option) => option.value === mode)?.label ??
         "Adjust automatically"
     );
 }
@@ -2802,8 +2833,8 @@ function buildComposerSuggestions({
     sortMode,
     hostFilters,
 }: BuildComposerSuggestionsInput): ComposerSuggestion[] {
-    const commitSelection = (fn: () => void) => () => {
-        fn();
+    const commitSelection = (action: () => void) => () => {
+        action();
         setQuery("");
         setIsComposerOpen(false);
     };
@@ -3139,13 +3170,13 @@ function buildComposerCommandGroups({
     const draft = query.trim();
     const groups: ComposerCommandGroup[] = [];
 
-    const applyAndReturn = (fn: () => void | Promise<void>) => async () => {
-        await fn();
+    const applyAndReturn = (action: () => void | Promise<void>) => async () => {
+        await action();
         returnToSearchSection();
     };
 
-    const applyAndStay = (fn: () => void) => () => {
-        fn();
+    const applyAndStay = (action: () => void) => () => {
+        action();
         setQuery("");
         setIsComposerOpen(true);
     };
@@ -3506,7 +3537,8 @@ function buildSearchCommands({
         ? searchHistory.filter(
               (term) =>
                   !searchTerms.some(
-                      (st) => st.toLowerCase() === term.toLowerCase()
+                      (searchTerm) =>
+                          searchTerm.toLowerCase() === term.toLowerCase()
                   )
           )
         : [];
@@ -3739,7 +3771,9 @@ function buildComposerStackEntries({
     unreachableFilterEnabled,
 }: BuildComposerStackEntriesInput): ComposerStackEntry[] {
     const entries: ComposerStackEntry[] = [];
-    const collectionById = new Map(collections.map((c) => [c.id, c]));
+    const collectionById = new Map(
+        collections.map((collection) => [collection.id, collection])
+    );
 
     const pushChip = (key: string, label: string, onRemove: () => void) => {
         entries.push({ key, kind: "chip", label, onRemove });
@@ -4495,7 +4529,8 @@ export function ItemsList({
         sortedItems,
         effectiveGroupBy,
         sortMode,
-        collectionSummaries
+        collectionSummaries,
+        locale
     );
 
     const hasActiveFilters = hasActiveComposerFilters({
@@ -5120,6 +5155,10 @@ export function ItemsList({
                                                             />
                                                         }
                                                     >
+                                                        <Grid2x2
+                                                            aria-hidden
+                                                            className="inline-block size-3.5 shrink-0"
+                                                        />
                                                         <SummaryTriggerValue
                                                             hasLibraryItems={
                                                                 items.length > 0
@@ -5841,7 +5880,7 @@ function ItemsListGroupOverview({
 }
 
 function ItemsListGroupOverviewContent() {
-    const t = useGT();
+    const gt = useGT();
     const { items, title } = useItemsListGroupContext();
     const [isExpanded, setIsExpanded] = React.useState(false);
     const contentId = React.useId();
@@ -5884,14 +5923,18 @@ function ItemsListGroupOverviewContent() {
             >
                 {summary ||
                     (isPending
-                        ? t("Loading overview…")
-                        : t("Overview is unavailable right now."))}
+                        ? gt("Loading overview…")
+                        : gt("Overview is unavailable right now."))}
             </Markdown>
             &nbsp;
             {summary && summary.length > 0 ? (
                 <>
                     <CopyResponseButton value={summary} />
-                    <ReadAloudResponseButton value={summary} />
+                    <ReadAloudButton
+                        getSpeechText={getMarkdownSpeechText}
+                        label={gt("Read aloud response")}
+                        value={summary}
+                    />
                 </>
             ) : null}
             <Button
@@ -6125,15 +6168,12 @@ function CreateFromResultsCollectionDialog({
         React.useTransition();
     const createResultsNameInputId = React.useId();
     const createResultsDescriptionId = React.useId();
-    const [previousOpen, setPreviousOpen] = React.useState(open);
+    const previousOpen = usePreviousValue(open);
 
-    if (open !== previousOpen) {
-        setPreviousOpen(open);
-        if (open) {
-            setCreateResultsNameDraft(initialName);
-            setCreateResultsDescriptionDraft("");
-            setCreateResultsError(null);
-        }
+    if (open !== previousOpen && open) {
+        setCreateResultsNameDraft(initialName);
+        setCreateResultsDescriptionDraft("");
+        setCreateResultsError(null);
     }
 
     const handleResultsFormSubmit = useStableCallback(
@@ -6325,6 +6365,8 @@ function AssistantResponseSuccessPanel({
     prompt: string;
     view: AgentViewPage | null;
 }) {
+    const gt = useGT();
+
     return (
         <AssistantResponseShell prompt={prompt}>
             <div className="flex min-w-0 flex-1 flex-col py-1">
@@ -6339,7 +6381,11 @@ function AssistantResponseSuccessPanel({
                     {view ? <AssistantViewAttachment view={view} /> : null}
                     <AssistantMessageActions>
                         <CopyResponseButton value={markdown} />
-                        <ReadAloudResponseButton value={markdown} />
+                        <ReadAloudButton
+                            getSpeechText={getMarkdownSpeechText}
+                            label={gt("Read aloud response")}
+                            value={markdown}
+                        />
                         <ContinueInThreadButton
                             markdown={markdown}
                             prompt={prompt}
@@ -6530,7 +6576,10 @@ function AssistantViewItemThumbnail({
         return (
             <span
                 aria-hidden="true"
-                className={`bg-muted text-muted-foreground flex items-center justify-center ${className}`}
+                className={cn(
+                    "bg-muted text-muted-foreground flex items-center justify-center",
+                    className
+                )}
             >
                 <Icon className="size-4" />
             </span>
@@ -6541,7 +6590,7 @@ function AssistantViewItemThumbnail({
         // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Image load errors switch to the fallback preview tile.
         <img
             alt=""
-            className={`block object-cover ${className}`}
+            className={cn("block object-cover", className)}
             decoding="async"
             height={120}
             key={imageUrl}
@@ -6565,7 +6614,7 @@ function AssistantResponsePanel({
                 <Thinking className="flex-1 py-1 text-xs">
                     <ThinkingIndicator />
                     <ThinkingValue>
-                        <T>Thinking…</T>
+                        <T>Thinking</T>
                     </ThinkingValue>
                 </Thinking>
             </AssistantResponseShell>
@@ -6607,7 +6656,7 @@ function AssistantResponseAnnouncement({
             className="sr-only"
             role={isError ? "alert" : "status"}
         >
-            {response?.status === "loading" ? <T>Thinking…</T> : null}
+            {response?.status === "loading" ? <T>Thinking</T> : null}
             {isError ? response.message : null}
             {response?.status === "success" ? (
                 <>
@@ -6757,6 +6806,7 @@ interface ComposerCommandSectionProps {
 
 function ComposerCommandSection({ group }: ComposerCommandSectionProps) {
     const isHorizontal = group.layout === "horizontal";
+
     const collection = (
         <AutocompleteCollection>
             {(item: ComposerCommand) => (
@@ -6964,12 +7014,11 @@ function ComposerCollectionCommandThumbnail({ urls }: { urls: string[] }) {
     const validUrls = filterValidImageUrls(urls);
     const urlsKey = validUrls.join("\0");
     const [errorCount, setErrorCount] = React.useState(0);
-    const [prevUrlsKey, setPrevUrlsKey] = React.useState(urlsKey);
+    const prevUrlsKey = usePreviousValue(urlsKey);
 
     // Reset the error cursor when the candidate list changes so a prior
     // load failure does not permanently hide a newly valid thumbnail.
     if (!Object.is(urlsKey, prevUrlsKey)) {
-        setPrevUrlsKey(urlsKey);
         setErrorCount(0);
     }
 

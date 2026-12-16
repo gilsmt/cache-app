@@ -1,15 +1,15 @@
 import { T } from "gt-next";
-import { getGT } from "gt-next/server";
+import { getGT, getLocalizeHref } from "gt-next/server";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { buildPageMetadata } from "@/app/metadata";
 import { DimensionCacheProvider } from "@/components/artifacts/dimension-cache";
+import { Integrations } from "@/components/integrations/list";
 import {
     Collections,
     CollectionsProvider,
-} from "@/components/collections/collections";
-import { Integrations } from "@/components/integrations/list";
+} from "@/components/session/collections";
 import { ItemsStateProvider } from "@/components/session/items";
 import { ItemsList } from "@/components/session/list";
 import { SidebarNavigation } from "@/components/session/sidebar";
@@ -54,7 +54,8 @@ export default async function LibraryPage() {
     const userId = await getSessionUserId();
 
     if (!userId) {
-        return redirect("/");
+        const localizeHref = await getLocalizeHref();
+        return redirect(localizeHref("/"));
     }
 
     const [

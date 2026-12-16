@@ -218,9 +218,7 @@ function addSideTabEntry(
         };
     }
 
-    const nextItems = [...items, entry];
-
-    return { activeIndex: nextItems.length - 1, items: nextItems };
+    return { activeIndex: items.length, items: [...items, entry] };
 }
 
 function removeSideTabEntry(
@@ -579,14 +577,14 @@ function useRecentItemView(item: ArtifactWithCollections & { kind: "link" }) {
 }
 
 function useSidePanelNote(item: SidePanelNoteEntry, isActive: boolean) {
-    const { items: libraryItems } = useItemsStateContext();
+    const { items } = useItemsStateContext();
     const { data: session } = useSession();
     const [hasBeenActivated, setHasBeenActivated] = useState(isActive);
 
     const noteItem = item.note;
     const needsMarkdown =
         noteItem !== null && noteItem.contentMarkdown === undefined;
-    const note = parseSideNote(libraryItems, noteItem, needsMarkdown);
+    const note = parseSideNote(items, noteItem, needsMarkdown);
     const userId = session?.user.id;
     const shouldFetchNote =
         (isActive || hasBeenActivated) &&
@@ -950,7 +948,7 @@ export function SidePanelContent() {
             return;
         }
         const aside = asideRef.current;
-        const doc = getOwnerDocument(aside);
+        const ownerDocument = getOwnerDocument(aside);
         const ownerWindow = getOwnerWindow(aside);
         const trackInvoker = (target: EventTarget | null) => {
             if (
@@ -960,13 +958,13 @@ export function SidePanelContent() {
                 invokerRef.current = target;
             }
         };
-        trackInvoker(activeElement(doc));
+        trackInvoker(activeElement(ownerDocument));
         const handleFocusIn = (event: FocusEvent) => {
             trackInvoker(getTarget(event));
         };
-        doc.addEventListener("focusin", handleFocusIn);
+        ownerDocument.addEventListener("focusin", handleFocusIn);
         return () => {
-            doc.removeEventListener("focusin", handleFocusIn);
+            ownerDocument.removeEventListener("focusin", handleFocusIn);
         };
     }, [isOpen]);
 
@@ -980,13 +978,13 @@ export function SidePanelContent() {
         if (!aside) {
             return;
         }
-        const doc = getOwnerDocument(aside);
+        const ownerDocument = getOwnerDocument(aside);
         if (isOpen) {
             // Editor tabs move focus into the editor on activation. Only move
             // focus here for URL tabs so Escape on the aside stays reachable
             // and mobile screen readers enter the fixed panel.
             if (focusTabId !== null) {
-                const tab = doc.querySelector<HTMLElement>(
+                const tab = ownerDocument.querySelector<HTMLElement>(
                     `#${CSS.escape(focusTabId)}`
                 );
                 if (tab) {
@@ -1003,18 +1001,18 @@ export function SidePanelContent() {
         }
         const invoker = invokerRef.current;
         invokerRef.current = null;
-        const focusedElement = activeElement(doc);
+        const focusedElement = activeElement(ownerDocument);
         if (contains(aside, focusedElement)) {
             if (
                 invoker?.isConnected &&
-                invoker !== doc.body &&
-                invoker !== doc.documentElement
+                invoker !== ownerDocument.body &&
+                invoker !== ownerDocument.documentElement
             ) {
                 invoker.focus({ preventScroll: true });
             } else {
-                doc.querySelector<HTMLElement>(
-                    "[data-side-panel-trigger]"
-                )?.focus({ preventScroll: true });
+                ownerDocument
+                    .querySelector<HTMLElement>("[data-side-panel-trigger]")
+                    ?.focus({ preventScroll: true });
             }
         }
     }, [isOpen, focusTabId]);
