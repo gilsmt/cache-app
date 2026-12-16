@@ -20,6 +20,7 @@ import {
     ComboboxEmpty,
     ComboboxInput,
     ComboboxItem,
+    ComboboxItemValue,
     ComboboxList,
     ComboboxPopup,
     ComboboxTrigger,
@@ -47,9 +48,11 @@ import {
     formatTimeOfDayMinutes,
     getTimeOfDayOption,
     getTimeOfDayOptionByLabel,
-    getTimeOfDayOptions,
     parseTimeOfDayMinutes,
     roundTimeOfDayMinutes,
+    TIME_OF_DAY_OPTIONS_12H,
+    TIME_OF_DAY_OPTIONS_24H,
+    uses24HourClock,
 } from "@/lib/common/time";
 import {
     createAutomation,
@@ -100,6 +103,33 @@ const MONTH_DAY_COMBOBOX_ITEMS = BaseUICombobox.createItems(MONTH_DAY_OPTIONS, {
     getLabel: (option) => option.label,
     getValue: (option) => option.value,
 });
+
+const TIME_OF_DAY_COMBOBOX_ITEMS_12H = BaseUICombobox.createItems(
+    TIME_OF_DAY_OPTIONS_12H,
+    {
+        getLabel: (option) => option.label,
+        getValue: (option) => option.value,
+    }
+);
+
+const TIME_OF_DAY_COMBOBOX_ITEMS_24H = BaseUICombobox.createItems(
+    TIME_OF_DAY_OPTIONS_24H,
+    {
+        getLabel: (option) => option.label,
+        getValue: (option) => option.value,
+    }
+);
+
+function getAutomationCollectionLabel(option: AutomationCollectionOption) {
+    return option.name;
+}
+
+function isAutomationCollectionEqual(
+    item: AutomationCollectionOption,
+    value: AutomationCollectionOption
+) {
+    return item.id === value.id;
+}
 
 const ALL_LIBRARY_OPTION: AutomationCollectionOption = {
     id: ALL_LIBRARY_COLLECTION_ID,
@@ -592,7 +622,7 @@ function AutomationComposerScheduleFields({
     const weekDayId = React.useId();
     const monthDayId = React.useId();
 
-    const items = getTimeOfDayOptions(locale);
+    const shouldUse24HourClock = uses24HourClock(locale);
 
     const handleCollectionChange = useStableCallback(
         (collection: AutomationCollectionOption) => onChange({ collection })
@@ -641,9 +671,9 @@ function AutomationComposerScheduleFields({
                 )}
             </span>
             <AutomationComposerTimeCombobox
-                items={items}
                 labelId={timeId}
                 onValueChange={handleTimeValueChange}
+                shouldUse24HourClock={shouldUse24HourClock}
                 value={formState.timeValue}
             />
             {!!timezone && (
@@ -738,19 +768,9 @@ function AutomationComposerCollectionCombobox({
         (option) => option.id === value.id
     );
     const options = hasCurrentOption ? baseOptions : [value, ...baseOptions];
-    const collectionItems = BaseUICombobox.createItems(options, {
-        getLabel: (option) => option.name,
-        getValue: (option) => option.id,
-    });
 
     const handleValueChange = useStableCallback(
-        (nextCollectionId: string | null) => {
-            if (!nextCollectionId) {
-                return;
-            }
-            const nextCollection = options.find(
-                (option) => option.id === nextCollectionId
-            );
+        (nextCollection: AutomationCollectionOption | null) => {
             if (!nextCollection) {
                 return;
             }
@@ -761,9 +781,11 @@ function AutomationComposerCollectionCombobox({
     return (
         <Combobox
             autoHighlight
-            items={collectionItems}
+            isItemEqualToValue={isAutomationCollectionEqual}
+            items={options}
+            itemToStringLabel={getAutomationCollectionLabel}
             onValueChange={handleValueChange}
-            value={value.id}
+            value={value}
         >
             <AutomationComposerOptionTrigger
                 aria-describedby={errorId}
@@ -786,9 +808,11 @@ function AutomationComposerCollectionCombobox({
                             <ComboboxItem
                                 key={option.id}
                                 shouldShowIndicatorLast
-                                value={option.id}
+                                value={option}
                             >
-                                <span className="truncate">{option.name}</span>
+                                <ComboboxItemValue>
+                                    {option.name}
+                                </ComboboxItemValue>
                             </ComboboxItem>
                         )}
                     </ComboboxCollection>
@@ -932,24 +956,27 @@ function AutomationComposerMonthDayCombobox({
 }
 
 interface AutomationComposerTimeComboboxProps {
-    items: TimeOfDayOption[];
     labelId: string;
     onValueChange: (value: string) => void;
+    shouldUse24HourClock: boolean;
     value: string;
 }
 
 function AutomationComposerTimeCombobox({
     labelId,
     onValueChange,
-    items,
+    shouldUse24HourClock,
     value,
 }: AutomationComposerTimeComboboxProps) {
     const gt = useGT();
 
-    const timeItems = BaseUICombobox.createItems(items, {
-        getLabel: (option) => option.label,
-        getValue: (option) => option.value,
-    });
+    const items = shouldUse24HourClock
+        ? TIME_OF_DAY_OPTIONS_24H
+        : TIME_OF_DAY_OPTIONS_12H;
+
+    const timeItems = shouldUse24HourClock
+        ? TIME_OF_DAY_COMBOBOX_ITEMS_24H
+        : TIME_OF_DAY_COMBOBOX_ITEMS_12H;
 
     const valueLabel = getTimeOfDayOption(items, value).label;
     const [inputValue, setInputValue] = React.useState(valueLabel);

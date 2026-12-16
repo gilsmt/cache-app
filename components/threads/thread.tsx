@@ -32,7 +32,6 @@ import {
     ComposerInput,
     ComposerSubmitButton,
     CopyResponseButton,
-    ReadAloudResponseButton,
     useComposerContext,
 } from "@/components/composer/composer";
 import { useNewThreadDraft } from "@/components/threads/new-thread";
@@ -47,6 +46,7 @@ import { Badge } from "@/components/ui/badge";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { CollapsibleListHorizontal } from "@/components/ui/collapsible-list";
+import { ReadAloudButton } from "@/components/ui/read-aloud";
 import type { StickToBottomActions } from "@/components/ui/stick-to-bottom";
 import {
     StickToBottom,
@@ -63,6 +63,7 @@ import {
 import { getErrorMessage } from "@/lib/common/error";
 import { isSubmitKey } from "@/lib/common/keyboard";
 import { createLogger } from "@/lib/common/logs/console/logger";
+import { getMarkdownSpeechText } from "@/lib/common/markdown";
 import { isHttpUrl, normalizePathname, normalizeURL } from "@/lib/common/url";
 import { THREAD_NEW_ROUTE_ID } from "@/lib/session/threads/constants";
 import {
@@ -349,7 +350,7 @@ export function Thread({
                                     <Thinking className="px-1 py-1">
                                         <ThinkingIndicator />
                                         <ThinkingValue>
-                                            <T>Thinking…</T>
+                                            <T>Thinking</T>
                                         </ThinkingValue>
                                     </Thinking>
                                 ) : null}
@@ -415,6 +416,7 @@ export function ThreadMessage({
     message,
     sources,
 }: ThreadMessageProps) {
+    const gt = useGT();
     const [renderedAt] = React.useState(() => new Date());
 
     const text = getMessageText(message);
@@ -507,7 +509,11 @@ export function ThreadMessage({
                     {hasText ? (
                         <>
                             <CopyResponseButton value={text} />
-                            <ReadAloudResponseButton value={text} />
+                            <ReadAloudButton
+                                getSpeechText={getMarkdownSpeechText}
+                                label={gt("Read aloud response")}
+                                value={text}
+                            />
                         </>
                     ) : null}
                     <ThreadMessageTimestamp>{createdAt}</ThreadMessageTimestamp>

@@ -2,7 +2,8 @@
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
-import { T, Var } from "gt-next";
+import { T, useLocale, Var } from "gt-next";
+import { useLocalizeHref } from "gt-next/link";
 import * as React from "react";
 import useSWR from "swr";
 import * as z from "zod";
@@ -16,11 +17,6 @@ import { authClient, useSession } from "@/lib/auth/client";
 import { isActiveSubscriptionStatus } from "@/lib/billing/subscription-status";
 import { getActiveSubscription } from "@/lib/billing/subscriptions";
 import type { PaidPriceType } from "@/lib/billing/types";
-
-const PERIOD_END_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
-    day: "numeric",
-    month: "short",
-});
 
 export const UPGRADED_SEARCH_PARAM = "upgraded";
 export const UPGRADED_SEARCH_VALUE = "true";
@@ -137,13 +133,15 @@ export function useSubscriptionAccess() {
 export function useSubscriptionUpgradeAction(
     billingFrequency: PaidPriceType = "monthly"
 ) {
+    const localizeHref = useLocalizeHref();
+    const libraryHref = localizeHref("/library");
     return useSubscriptionRedirectAction(
         () =>
             authClient.subscription.upgrade({
                 annual: billingFrequency === "yearly",
-                cancelUrl: getReturnUrl(),
+                cancelUrl: getReturnUrl(libraryHref),
                 plan: "pro",
-                successUrl: getSuccessfulUpgradeReturnUrl(),
+                successUrl: getSuccessfulUpgradeReturnUrl(libraryHref),
             }),
         <T>We couldn't open checkout right now.</T>
     );
@@ -151,10 +149,12 @@ export function useSubscriptionUpgradeAction(
 
 /** Use with a plain MenuItem inside a menu; Button styles add extra padding and borders. */
 export function useSubscriptionBillingPortalAction() {
+    const localizeHref = useLocalizeHref();
+    const libraryHref = localizeHref("/library");
     return useSubscriptionRedirectAction(
         () =>
             authClient.subscription.billingPortal({
-                returnUrl: getReturnUrl(),
+                returnUrl: getReturnUrl(libraryHref),
             }),
         <T>We couldn't open billing right now.</T>
     );
@@ -171,12 +171,16 @@ function subscriptionPlanLabel(plan: string | null | undefined) {
 }
 
 function subscriptionPeriodEndLabel(
-    periodEnd: string | Date | null | undefined
+    periodEnd: string | Date | null | undefined,
+    locale: string
 ) {
     if (!periodEnd) {
         return null;
     }
-    return PERIOD_END_DATE_FORMATTER.format(new Date(periodEnd));
+    return new Intl.DateTimeFormat(locale, {
+        day: "numeric",
+        month: "short",
+    }).format(new Date(periodEnd));
 }
 
 function subscriptionBillingIntervalLabel(
@@ -195,14 +199,14 @@ function subscriptionStatusLabel(status: string | null | undefined) {
     return status?.replaceAll("_", " ") ?? <T>Unknown</T>;
 }
 
-function getReturnUrl() {
+function getReturnUrl(libraryHref: string) {
     return typeof window === "undefined"
-        ? "/library"
-        : `${window.location.origin}/library`;
+        ? libraryHref
+        : `${window.location.origin}${libraryHref}`;
 }
 
-function getSuccessfulUpgradeReturnUrl() {
-    const returnUrl = getReturnUrl();
+function getSuccessfulUpgradeReturnUrl(libraryHref: string) {
+    const returnUrl = getReturnUrl(libraryHref);
     if (typeof window === "undefined") {
         return `${returnUrl}?${UPGRADED_SEARCH_PARAM}=${UPGRADED_SEARCH_VALUE}`;
     }
@@ -236,6 +240,8 @@ export function CloudHostOnly({ children }: CloudHostOnlyProps) {
 }
 
 export function SubscriptionStatus() {
+    const locale = useLocale();
+
     return (
         <WithSubscriptionOnly
             fallback={<Skeleton className="h-7 w-full rounded-full" />}
@@ -258,7 +264,8 @@ export function SubscriptionStatus() {
                                 <Var>{planLabel}</Var> ends{" "}
                                 <Var>
                                     {subscriptionPeriodEndLabel(
-                                        subscription.periodEnd
+                                        subscription.periodEnd,
+                                        locale
                                     ) ?? <T>soon</T>}
                                 </Var>
                             </T>

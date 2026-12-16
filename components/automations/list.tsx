@@ -2,7 +2,7 @@
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
-import { T, useGT, Var } from "gt-next";
+import { T, useGT, useLocale, Var } from "gt-next";
 import type { LucideIcon } from "lucide-react";
 import {
     Activity,
@@ -257,7 +257,8 @@ function isCompleteSchedule(
 }
 
 function getLastRunLabel(
-    run: AutomationListItem["recentRuns"][number] | undefined
+    run: AutomationListItem["recentRuns"][number] | undefined,
+    locale: string
 ): string | null {
     if (!run) {
         return null;
@@ -266,7 +267,7 @@ function getLastRunLabel(
     if (!label) {
         return null;
     }
-    return `${label} ${dayjs(run.createdAt).fromNow()}`;
+    return `${label} ${dayjs(run.createdAt).locale(locale).fromNow()}`;
 }
 
 function isTerminalRun(run: AutomationListItem["recentRuns"][number]): boolean {
@@ -770,11 +771,13 @@ function AutomationsListManagedItem({
 }
 
 function AutomationsListItemRunDetails() {
+    const locale = useLocale();
     const { automation, error } = useAutomationsListManagedItemContext();
 
     const scheduleLabel = formatSchedule(automation);
     const lastRunLabel = getLastRunLabel(
-        automation.recentRuns.find(isTerminalRun)
+        automation.recentRuns.find(isTerminalRun),
+        locale
     );
 
     return (

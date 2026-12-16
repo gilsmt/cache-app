@@ -6,6 +6,7 @@ import { Markdown } from "@pierre/words/react";
 import { cn } from "cn";
 import { Quote } from "lucide-react";
 import * as React from "react";
+import { usePreviousValue } from "@/components/hooks/use-previous-value";
 import { Placeholder } from "@/components/ui/placeholder";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Dimensions } from "@/lib/preview/dimensions";
@@ -30,37 +31,36 @@ const NOTE_QUOTE_PAIRS = [
 ] as const;
 
 function useItemPreviewDimensions(src: string | null) {
-    const imgRef = React.useRef<HTMLImageElement | null>(null);
+    const imageRef = React.useRef<HTMLImageElement | null>(null);
     const dimensionsCache = useDimensionCacheContext();
     const [hasFailed, setHasFailed] = React.useState(false);
     const [dimensions, setDimensions] = React.useState<Dimensions | null>(() =>
         dimensionsCache.readCached(src)
     );
-    const [prevSrc, setPrevSrc] = React.useState(src);
+    const prevSrc = usePreviousValue(src);
 
     if (src !== prevSrc) {
-        setPrevSrc(src);
         setHasFailed(false);
         setDimensions(dimensionsCache.readCached(src));
     }
 
     const applyNaturalDimensions = useStableCallback(
-        (img: HTMLImageElement) => {
+        (image: HTMLImageElement) => {
             if (!src) {
                 return;
             }
-            if (img.getAttribute("src") !== src) {
+            if (image.getAttribute("src") !== src) {
                 return;
             }
-            const w = img.naturalWidth;
-            const h = img.naturalHeight;
-            if (!(w > 0 && h > 0)) {
+            const width = image.naturalWidth;
+            const height = image.naturalHeight;
+            if (!(width > 0 && height > 0)) {
                 return;
             }
-            const next: Dimensions = { h, w };
+            const next: Dimensions = { h: height, w: width };
             dimensionsCache.dimensions(src, next);
             setDimensions((current) =>
-                current?.w === w && current?.h === h ? current : next
+                current?.w === width && current?.h === height ? current : next
             );
         }
     );
@@ -84,9 +84,9 @@ function useItemPreviewDimensions(src: string | null) {
     );
 
     useIsoLayoutEffect(() => {
-        const img = imgRef.current;
-        if (img?.complete && img.naturalWidth > 0) {
-            applyNaturalDimensions(img);
+        const image = imageRef.current;
+        if (image?.complete && image.naturalWidth > 0) {
+            applyNaturalDimensions(image);
         }
     }, [applyNaturalDimensions, src]);
 
@@ -110,7 +110,7 @@ function useItemPreviewDimensions(src: string | null) {
         displayDimensions: resolveDisplayDimensions(dimensions),
         handleError,
         handleLoad,
-        imgRef,
+        imageRef,
         isRenderable: !!src && !hasFailed,
     };
 }
@@ -240,8 +240,13 @@ interface ItemPreviewImageProps {
 }
 
 function ItemPreviewImage({ children, src }: ItemPreviewImageProps) {
-    const { displayDimensions, handleError, handleLoad, imgRef, isRenderable } =
-        useItemPreviewDimensions(src);
+    const {
+        displayDimensions,
+        handleError,
+        handleLoad,
+        imageRef,
+        isRenderable,
+    } = useItemPreviewDimensions(src);
 
     const aspectRatio = `${displayDimensions.w} / ${displayDimensions.h}`;
 
@@ -264,7 +269,7 @@ function ItemPreviewImage({ children, src }: ItemPreviewImageProps) {
                     loading="eager"
                     onError={handleError}
                     onLoad={handleLoad}
-                    ref={imgRef}
+                    ref={imageRef}
                     src={src ?? undefined}
                     style={{ cursor: "pointer" }}
                     width={displayDimensions.w}

@@ -1,6 +1,7 @@
 "use client";
 
 import type { BaseUIEvent } from "@base-ui/react";
+import { Combobox as BaseUICombobox } from "@base-ui/react/combobox";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
 import { T, useGT, useLocale, Var } from "gt-next";
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
+import { useHotkeys } from "react-hotkeys-hook";
 import { createStore } from "stan-js";
 import { storage } from "stan-js/storage";
 import useSWR from "swr";
@@ -29,6 +31,17 @@ import {
 } from "@/components/ui/collapsible";
 import { CollapsibleListVertical } from "@/components/ui/collapsible-list";
 import {
+    Combobox,
+    ComboboxCollection,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxItemValue,
+    ComboboxList,
+    ComboboxPopup,
+    ComboboxTrigger,
+} from "@/components/ui/combobox";
+import {
     Dialog,
     DialogClose,
     DialogDescription,
@@ -40,14 +53,7 @@ import {
 import { ErrorMessage } from "@/components/ui/error-message";
 import { HighlightMark } from "@/components/ui/highlight-mark";
 import { ChevronDownFilledIcon } from "@/components/ui/icons";
-import {
-    Menu,
-    MenuGroupLabel,
-    MenuPopup,
-    MenuRadioGroup,
-    MenuRadioItem,
-    MenuTrigger,
-} from "@/components/ui/menu";
+import { CmdKbd, Kbd, useSystemControlKey } from "@/components/ui/kbd";
 import {
     PreviewCard,
     PreviewCardDescription,
@@ -397,6 +403,7 @@ function useLiveAutomationRunRefresh({
 }
 
 export function Threads({ nextScheduledRunInMs, threads }: ThreadsProps) {
+    const locale = useLocale();
     const { setTextMatchQuery, setView, textMatchQuery, view } =
         useThreadsListStore();
 
@@ -432,7 +439,7 @@ export function Threads({ nextScheduledRunInMs, threads }: ThreadsProps) {
                     </ThreadsListTrigger>
                     <div className="pointer-events-none absolute right-1 flex items-center justify-end gap-1 text-nowrap">
                         <ThreadsListClear className="pointer-events-auto" />
-                        <ThreadsListMenu className="pointer-events-auto" />
+                        <ThreadsListCombobox className="pointer-events-auto" />
                     </div>
                 </div>
                 <ThreadsListPanel>
@@ -462,9 +469,9 @@ export function Threads({ nextScheduledRunInMs, threads }: ThreadsProps) {
                                     </ThreadsListItemTrigger>
                                     <ThreadsListItemControls>
                                         <ThreadsListItemMeta>
-                                            {dayjs(thread.updatedAt).fromNow(
-                                                true
-                                            )}
+                                            {dayjs(thread.updatedAt)
+                                                .locale(locale)
+                                                .fromNow(true)}
                                         </ThreadsListItemMeta>
                                         <ThreadsListItemActions />
                                     </ThreadsListItemControls>
@@ -547,59 +554,169 @@ function ThreadsListClear({
     );
 }
 
-function ThreadsListMenu(props: React.ComponentProps<typeof MenuTrigger>) {
-    const gt = useGT();
-    const { setView, view } = useThreadsListStore();
+interface ThreadListViewOption {
+    icon: React.ElementType;
+    label: string;
+    value: ThreadListView;
+}
 
-    const handleViewChange = useStableCallback((value: unknown) => {
-        if (value === "show-all" || value === "exclude-archives") {
-            setView(value);
+interface ThreadListSearchOption {
+    icon: React.ElementType;
+    label: string;
+    value: "text-match";
+}
+
+type ThreadListFilterOption = ThreadListSearchOption | ThreadListViewOption;
+
+function ThreadsListCombobox({
+    render,
+    ...props
+}: React.ComponentProps<typeof ComboboxTrigger>) {
+    const gt = useGT();
+    const controlKey = useSystemControlKey();
+    const { setIsOpen, setTextMatchQuery, setView, view } =
+        useThreadsListStore();
+
+    const [inputValue, setInputValue] = React.useState("");
+    const [isFilterOpen, setIsFilterOpen] = React.useState(false);
+
+    const query = inputValue.trim();
+    const normalizedQuery = query.toLowerCase();
+    const viewOptions: ThreadListFilterOption[] = [
+        { icon: LayoutList, label: gt("Show all"), value: "show-all" },
+        {
+            icon: ArchiveX,
+            label: gt("Exclude archives"),
+            value: "exclude-archives",
+        },
+    ];
+    const comboboxItems = BaseUICombobox.createItems(viewOptions, {
+        getLabel: (option) => option.label,
+        getValue: (option) => option.value,
+    });
+    const searchQuery = normalizedQuery.length > 0 ? query : null;
+    const filteredItems: ThreadListFilterOption[] = viewOptions.filter(
+        (option) => option.label.toLowerCase().includes(normalizedQuery)
+    );
+    if (searchQuery !== null) {
+        filteredItems.push({
+            icon: ListFilter,
+            label: `\u201c${searchQuery}\u201d`,
+            value: "text-match",
+        });
+    }
+
+    const handleValueChange = useStableCallback(
+        (nextValue: ThreadListFilterOption["value"] | null) => {
+            if (nextValue === "text-match") {
+                if (searchQuery !== null) {
+                    setTextMatchQuery(searchQuery);
+                }
+            } else if (nextValue && nextValue !== view) {
+                setView(nextValue);
+            }
+            setInputValue("");
+            setIsFilterOpen(false);
         }
+    );
+
+    const handleOpenChange = useStableCallback((nextOpen: boolean) => {
+        setIsFilterOpen(nextOpen);
+        if (nextOpen) {
+            setIsOpen(true);
+        }
+    });
+
+    const handleFilterShortcutPress = useStableCallback(
+        (event: KeyboardEvent) => {
+            event.preventDefault();
+            setIsOpen(true);
+            setIsFilterOpen(true);
+        }
+    );
+
+    useHotkeys("mod+f", handleFilterShortcutPress, {
+        description: "Filter chats",
+        enableOnContentEditable: true,
+        enableOnFormTags: true,
+        enabled: !isFilterOpen,
+        preventDefault: true,
     });
 
     const filterLabel = gt("Filter chats");
 
     return (
-        <Menu>
-            <MenuTrigger
+        <Combobox
+            autoHighlight
+            filter={null}
+            filteredItems={filteredItems}
+            inputValue={inputValue}
+            items={comboboxItems}
+            onInputValueChange={setInputValue}
+            onOpenChange={handleOpenChange}
+            onValueChange={handleValueChange}
+            open={isFilterOpen}
+            value={view}
+        >
+            <ComboboxTrigger
                 {...props}
                 render={
-                    <Button
-                        aria-label={filterLabel}
-                        size="icon-xs"
-                        title={filterLabel}
-                        variant="ghost"
-                    />
+                    render ?? (
+                        <Button
+                            aria-label={filterLabel}
+                            size="icon-xs"
+                            title={
+                                controlKey
+                                    ? gt("Filter chats ({key}F)", {
+                                          key: controlKey,
+                                      })
+                                    : filterLabel
+                            }
+                            variant="ghost"
+                        />
+                    )
                 }
             >
-                <ListFilter aria-hidden className="size-3.5" />
-            </MenuTrigger>
-            <MenuPopup align="start" positionMethod="fixed" side="bottom">
-                <MenuRadioGroup onValueChange={handleViewChange} value={view}>
-                    <MenuGroupLabel>
-                        <T>Show</T>
-                    </MenuGroupLabel>
-                    <MenuRadioItem value="show-all">
-                        <span className="flex items-center gap-2">
-                            <LayoutList
-                                aria-hidden
-                                className="text-muted-foreground size-4"
-                            />
-                            <T>Show all</T>
-                        </span>
-                    </MenuRadioItem>
-                    <MenuRadioItem value="exclude-archives">
-                        <span className="flex items-center gap-2">
-                            <ArchiveX
-                                aria-hidden
-                                className="text-muted-foreground size-4"
-                            />
-                            <T>Exclude archives</T>
-                        </span>
-                    </MenuRadioItem>
-                </MenuRadioGroup>
-            </MenuPopup>
-        </Menu>
+                <ListFilter
+                    aria-hidden
+                    className="inline-block size-3.5 shrink-0"
+                />
+            </ComboboxTrigger>
+            <ComboboxPopup
+                align="start"
+                aria-label={filterLabel}
+                positionMethod="fixed"
+                side="right"
+            >
+                <ComboboxInput
+                    aria-label={gt("Search or filter chats")}
+                    placeholder={gt("Search or filter…")}
+                    trailing={
+                        <Kbd>
+                            <CmdKbd />F
+                        </Kbd>
+                    }
+                />
+                <ComboboxEmpty>
+                    <T>No matching options</T>
+                </ComboboxEmpty>
+                <ComboboxList>
+                    <ComboboxCollection>
+                        {(option: ThreadListFilterOption) => (
+                            <ComboboxItem
+                                key={option.value}
+                                shouldShowIndicatorLast
+                                value={option.value}
+                            >
+                                <ComboboxItemValue icon={option.icon}>
+                                    {option.label}
+                                </ComboboxItemValue>
+                            </ComboboxItem>
+                        )}
+                    </ComboboxCollection>
+                </ComboboxList>
+            </ComboboxPopup>
+        </Combobox>
     );
 }
 
@@ -695,7 +812,7 @@ function ThreadsListGroupLabel({
         <div
             {...props}
             className={cn(
-                "bg-background sticky -top-9 flex items-center justify-between gap-2 p-2.5 pr-1",
+                "bg-background sticky -top-9 flex items-center justify-between gap-3 p-2.5 pr-1",
                 className
             )}
         >
@@ -811,6 +928,7 @@ function ThreadsListItem({
         thread.id,
         !thread.isArchived
     );
+
     const onToggleArchive = useStableCallback(() => setArchived());
 
     const contextValue: ThreadsListItemContext = {
@@ -855,6 +973,7 @@ function ThreadsListItemMeta({
     className,
     ...props
 }: React.ComponentProps<"time">) {
+    const locale = useLocale();
     const { isArchivePending, thread } = useThreadsListItemContext();
 
     const { isArchived, updatedAt } = thread;
@@ -870,7 +989,7 @@ function ThreadsListItemMeta({
             )}
             data-sidebar-collapsible=""
             dateTime={updatedAt.toISOString()}
-            title={dayjs(updatedAt).format("MMM DD, YYYY, h:mm A")}
+            title={dayjs(updatedAt).locale(locale).format("LLL")}
         >
             {children}&nbsp;
         </time>

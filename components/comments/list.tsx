@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { T } from "gt-next";
+import { T, useLocale } from "gt-next";
 import { MessageSquare } from "lucide-react";
 import * as React from "react";
 import {
@@ -216,6 +216,7 @@ function CommentsListItemBody({
 }
 
 function CommentsListItemTimestamp() {
+    const locale = useLocale();
     const { comment } = useCommentsListItemContext();
 
     const { updatedAt } = comment;
@@ -225,9 +226,9 @@ function CommentsListItemTimestamp() {
             className="text-muted-foreground text-xs"
             dateTime={updatedAt.toISOString()}
             suppressHydrationWarning
-            title={dayjs(updatedAt).format("MMM DD, YYYY, h:mm A")}
+            title={dayjs(updatedAt).locale(locale).format("LLL")}
         >
-            {updatedAt.toLocaleDateString(undefined, {
+            {updatedAt.toLocaleDateString(locale, {
                 day: "numeric",
                 month: "short",
                 year: "numeric",

@@ -7,6 +7,7 @@ import { T, useGT } from "gt-next";
 import { AlertCircleIcon, ExternalLinkIcon, RotateCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useOembed } from "@/components/hooks/queries/use-oembed";
+import { usePreviousValue } from "@/components/hooks/use-previous-value";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { isHttpUrl, parseDisplayUrl, parseValidUrl } from "@/lib/common/url";
@@ -102,11 +103,10 @@ export function Oembed({ title, url }: OembedProps) {
         oembed?.provider,
         oembed?.html,
     ]);
-    const [prevFrameKey, setPrevFrameKey] = useState(frameKey);
+    const prevFrameKey = usePreviousValue(frameKey);
     const [status, setStatus] = useState<IframeStatus>("loading");
 
     if (frameKey !== prevFrameKey) {
-        setPrevFrameKey(frameKey);
         setStatus("loading");
     }
 
@@ -185,7 +185,7 @@ export function Oembed({ title, url }: OembedProps) {
 
             <div className="relative min-h-0 flex-1 border-t">
                 {status === "timed-out" ? (
-                    <OembedBlocked />
+                    <OembedBlocked onRetry={handleRetry} />
                 ) : (
                     <>
                         <div
@@ -282,7 +282,11 @@ function OembedLoading() {
     );
 }
 
-function OembedBlocked() {
+interface OembedBlockedProps {
+    onRetry?: () => void;
+}
+
+function OembedBlocked({ onRetry }: OembedBlockedProps) {
     return (
         <div
             aria-live="assertive"
@@ -300,6 +304,11 @@ function OembedBlocked() {
                     <T>This page could not be displayed.</T>
                 </p>
             </div>
+            {onRetry ? (
+                <Button onClick={onRetry} size="xs" variant="outline">
+                    <T>Try again</T>
+                </Button>
+            ) : null}
         </div>
     );
 }
