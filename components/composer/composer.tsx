@@ -16,7 +16,6 @@ import {
     Square,
     XIcon,
 } from "lucide-react";
-import dynamic from "next/dynamic";
 import * as React from "react";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
 import {
@@ -109,6 +108,7 @@ function getAttachmentSelectionError(
     for (const attachment of attachments) {
         sizeBytes += attachment.sizeBytes;
     }
+
     for (const file of files) {
         if (
             !ATTACHMENT_MEDIA_TYPES.has(file.type) ||
@@ -626,9 +626,3 @@ export function CopyResponseButton({ value }: CopyResponseButtonProps) {
         </Button>
     );
 }
-
-export const ReadAloudResponseButton = dynamic(
-    () =>
-        import("./read-aloud").then((module) => module.ReadAloudResponseButton),
-    { ssr: false }
-);

@@ -211,6 +211,25 @@ export function ComboboxItem({
     );
 }
 
+interface ComboboxItemValueProps {
+    children: React.ReactNode;
+    icon?: React.ElementType;
+}
+
+export function ComboboxItemValue({
+    children,
+    icon: Icon,
+}: ComboboxItemValueProps) {
+    return (
+        <span className="text-foreground flex min-w-0 items-center gap-2 text-sm">
+            {Icon ? (
+                <Icon aria-hidden className="text-muted-foreground size-4" />
+            ) : null}
+            <span className="min-w-0 truncate">{children}</span>
+        </span>
+    );
+}
+
 export function ComboboxSeparator({
     className,
     ...props

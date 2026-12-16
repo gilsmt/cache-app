@@ -3,6 +3,7 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cn } from "cn";
+import { useLocale } from "gt-next";
 import type { LucideIcon } from "lucide-react";
 import { Check, ChevronDown } from "lucide-react";
 import * as React from "react";
@@ -247,6 +248,8 @@ interface DataListShareValueProps {
 }
 
 export function DataListShareValue({ total, value }: DataListShareValueProps) {
+    const locale = useLocale();
+
     if (total <= 0) {
         return value;
     }
@@ -256,7 +259,7 @@ export function DataListShareValue({ total, value }: DataListShareValueProps) {
             {value}
             <span className="text-muted-foreground/80 tabular-nums">
                 {" "}
-                · {formatSharePercent(value, total)}
+                · {formatSharePercent(value, total, locale)}
             </span>
         </>
     );
@@ -365,11 +368,12 @@ interface StackedBarChartSegment {
 
 function buildStackedBarAriaLabel(
     segments: readonly StackedBarChartSegment[],
-    total: number
+    total: number,
+    locale: string
 ): string {
     return segments
         .map((segment) => {
-            const percent = formatSharePercent(segment.value, total);
+            const percent = formatSharePercent(segment.value, total, locale);
             return `${segment.label} ${segment.value} (${percent})`;
         })
         .join(", ");
@@ -388,6 +392,7 @@ export function DataListBarChart({
     "aria-label": ariaLabel,
     ...props
 }: DataListBarChartProps) {
+    const locale = useLocale();
     const hoverContext = useDataListContext();
 
     const activeSegmentKey = hoverContext?.activeSegmentKey ?? null;
@@ -426,7 +431,7 @@ export function DataListBarChart({
         isDecorative || isEmpty
             ? undefined
             : ariaLabel?.trim() ||
-              buildStackedBarAriaLabel(visibleSegments, total);
+              buildStackedBarAriaLabel(visibleSegments, total, locale);
     const hasHighlightedSegment =
         activeSegmentKey !== null &&
         visibleSegments.some((segment) => segment.key === activeSegmentKey);
@@ -471,7 +476,7 @@ export function DataListBarChart({
                             flexBasis: 0,
                             flexGrow: segment.value,
                         }}
-                        title={`${segment.label}: ${segment.value} (${formatSharePercent(segment.value, total)})`}
+                        title={`${segment.label}: ${segment.value} (${formatSharePercent(segment.value, total, locale)})`}
                     />
                 );
             })}

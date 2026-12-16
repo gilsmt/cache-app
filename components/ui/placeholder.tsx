@@ -16,10 +16,10 @@ export function Placeholder({
     const id = React.useId();
 
     const hash = fnv1aHash(id);
-    const x = hash % 101; // x in [0, 100] percent
-    const y = (hash >>> 8) % 101; // y in [0, 100] percent
+    const xPercent = hash % 101; // x in [0, 100] percent
+    const yPercent = (hash >>> 8) % 101; // y in [0, 100] percent
     const textureStyle: PlaceholderStyle = {
-        "--texture-position": `${x}% ${y}%`,
+        "--texture-position": `${xPercent}% ${yPercent}%`,
     };
 
     return (

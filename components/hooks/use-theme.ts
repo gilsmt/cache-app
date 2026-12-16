@@ -212,7 +212,9 @@ function subscribe(listener: () => void): () => void {
     listeners.push(listener);
 
     return () => {
-        listeners = listeners.filter((l) => l !== listener);
+        listeners = listeners.filter(
+            (registeredListener) => registeredListener !== listener
+        );
         if (listeners.length === 0) {
             stopExternalSync();
         }

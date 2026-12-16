@@ -10,10 +10,10 @@ import { getOwnerWindow } from "@/lib/common/dom";
 
 const SCROLL_THRESHOLD = 800;
 
-function subscribe(callbackFn: () => void) {
+function subscribe(listener: () => void) {
     const ownerWindow = getOwnerWindow();
-    ownerWindow.addEventListener("scroll", callbackFn, { passive: true });
-    return () => ownerWindow.removeEventListener("scroll", callbackFn);
+    ownerWindow.addEventListener("scroll", listener, { passive: true });
+    return () => ownerWindow.removeEventListener("scroll", listener);
 }
 
 function getSnapshot() {

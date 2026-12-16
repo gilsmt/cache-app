@@ -1,6 +1,7 @@
 "use client";
 
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
+import { useTimeout } from "@base-ui/utils/useTimeout";
 import type { BlossomCarouselHandle } from "@blossom-carousel/react";
 import {
     BlossomCarousel,
@@ -18,36 +19,6 @@ import { useClientOnly } from "@/components/ui/client-only";
 import { Group } from "@/components/ui/group";
 import "@blossom-carousel/react/style.css";
 import { ProgressCircle } from "./progress-circle";
-
-function runAfter(delayMs: number, callbackFn: () => void): () => void {
-    const timeoutId = setTimeout(callbackFn, delayMs);
-    return () => clearTimeout(timeoutId);
-}
-
-function scrollToSlide(
-    carousel: HTMLElement | null,
-    slideIndex: number,
-    behavior: ScrollBehavior
-): void {
-    if (!carousel) {
-        return;
-    }
-
-    const slide = carousel.querySelectorAll<HTMLElement>(
-        "[data-blossom-slide]"
-    )[slideIndex];
-    if (!slide) {
-        return;
-    }
-
-    const carouselRect = carousel.getBoundingClientRect();
-    const slideRect = slide.getBoundingClientRect();
-
-    carousel.scrollTo({
-        behavior,
-        left: carousel.scrollLeft + slideRect.left - carouselRect.left,
-    });
-}
 
 interface CarouselContext {
     containerRef: React.RefObject<BlossomCarouselHandle | null>;
@@ -263,6 +234,7 @@ interface CarouselAutoPlayProps {
 }
 
 function CarouselAutoplay({ autoPlayMs }: CarouselAutoPlayProps) {
+    const timeout = useTimeout();
     const { containerRef, id, isAutoplayRunning, shouldReduceMotion } =
         useCarouselContext();
     const { activeIndex, count } = useBlossomNavigation(id);
@@ -275,14 +247,13 @@ function CarouselAutoplay({ autoPlayMs }: CarouselAutoPlayProps) {
         if (nextSlideIndex === null) {
             return;
         }
-        return runAfter(autoPlayMs, () => {
-            scrollToSlide(
-                containerRef.current?.element ?? null,
-                nextSlideIndex,
-                shouldReduceMotion ? "instant" : "smooth"
-            );
+        timeout.start(autoPlayMs, () => {
+            containerRef.current?.goTo(nextSlideIndex, {
+                behavior: shouldReduceMotion ? "instant" : "smooth",
+            });
         });
-    }, [autoPlayMs, containerRef, nextSlideIndex, shouldReduceMotion]);
+        return timeout.clear;
+    }, [autoPlayMs, containerRef, nextSlideIndex, shouldReduceMotion, timeout]);
 
     return null;
 }

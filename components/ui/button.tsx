@@ -2,6 +2,7 @@
 
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cn } from "cn";
+import { useLocalizeHref } from "gt-next/link";
 import * as React from "react";
 import type { VariantProps } from "@/components/ui/cva";
 import { cva } from "@/components/ui/cva";
@@ -51,15 +52,18 @@ interface ButtonLinkProps
 
 export function ButtonLink({
     className,
+    href,
     variant,
     size,
     ...props
 }: ButtonLinkProps) {
+    const localizeHref = useLocalizeHref();
     return (
         <a
             {...props}
             className={buttonVariants({ className, size, variant })}
             data-slot="button"
+            href={href ? localizeHref(href) : href}
         />
     );
 }

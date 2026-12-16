@@ -14,24 +14,21 @@ function readExtensionInstalledFlag(window: Window): boolean {
     }
 }
 
-function subscribe(callbackFn: () => void) {
+function subscribe(listener: () => void) {
     const ownerWindow = getOwnerWindow();
 
     const handleMessage = (event: MessageEvent<unknown>) => {
         if (asRecord(event.data)?.type !== CACHE_EXTENSION_READY_EVENT) {
             return;
         }
-        callbackFn();
+        listener();
     };
 
-    ownerWindow.addEventListener(CACHE_EXTENSION_READY_EVENT, callbackFn);
+    ownerWindow.addEventListener(CACHE_EXTENSION_READY_EVENT, listener);
     ownerWindow.addEventListener("message", handleMessage);
 
     return () => {
-        ownerWindow.removeEventListener(
-            CACHE_EXTENSION_READY_EVENT,
-            callbackFn
-        );
+        ownerWindow.removeEventListener(CACHE_EXTENSION_READY_EVENT, listener);
         ownerWindow.removeEventListener("message", handleMessage);
     };
 }
