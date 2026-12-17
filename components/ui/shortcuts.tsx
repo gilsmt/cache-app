@@ -25,13 +25,17 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog";
-import { Kbd, KbdCombo, KbdGroup } from "@/components/ui/kbd";
+import {
+    isSystemModifierKey,
+    Kbd,
+    KbdCombo,
+    KbdGroup,
+} from "@/components/ui/kbd";
 import { stopPropagationForPrintableKeys } from "@/lib/common/dom";
 
 // Re-exporting with "use client"
 export { HotkeysProvider as ShortcutsProvider } from "react-hotkeys-hook";
 
-const SYSTEM_MODIFIER_KEYS = new Set(["mod", "alt", "shift"]);
 const NAVIGATION_ACTION_DESCRIPTION_PATTERN = /^(?:navigate to|go to)\b/u;
 const NAVIGATION_CONTROL_DESCRIPTION_PATTERN = /(?:sidebar|panel|preview)$/u;
 const SHORTCUT_KEY_LABELS = new Map<string, string>([
@@ -308,9 +312,7 @@ function ShortcutHotkeys({ hotkeys }: ShortcutHotkeysProps) {
                                 // biome-ignore lint/suspicious/noArrayIndexKey: Hotkey parts are static tokens in a key chord.
                                 key={`${part}-${partIndex}`}
                             >
-                                {SYSTEM_MODIFIER_KEYS.has(
-                                    part.toLowerCase()
-                                ) ? (
+                                {isSystemModifierKey(part) ? (
                                     <KbdCombo keys={part} />
                                 ) : (
                                     formatShortcutKey(part)

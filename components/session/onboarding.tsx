@@ -8,7 +8,6 @@ import * as React from "react";
 import { createStore } from "stan-js";
 import { storage } from "stan-js/storage";
 import { useCopyToClipboard } from "@/components/hooks/use-copy-to-clipboard";
-import { usePreviousValue } from "@/components/hooks/use-previous-value";
 import { openIntegrationsList } from "@/components/integrations/list";
 import {
     CollectionShareDialog,
@@ -28,6 +27,7 @@ import {
     DialogPopup,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { Kbd } from "@/components/ui/kbd";
 import {
     Menu,
     MenuGroup,
@@ -45,51 +45,72 @@ import { ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
 
 const OPTIONS = [
     {
-        description: "I lose track of articles, videos, and links I've saved.",
+        description:
+            "Articles, videos, and links get buried and are hard to track down later.",
         id: "losing-saved",
-        label: "Finding things I've saved",
+        label: "I can't find things I've saved",
         solution:
             "You saved it for a reason. That reason is still there — even when all you remember is a detail. Search finds it, so nothing stays buried.",
     },
     {
         description:
-            "Twitter here, YouTube there, browser bookmarks somewhere else.",
+            "Posts on X, YouTube videos, and browser bookmarks all live in different places.",
         id: "too-many-places",
-        label: "Too many places to search",
+        label: "I have saves scattered across too many apps",
         solution:
             "Everything you save lands in one place. No more hunting across apps to find what you're looking for.",
     },
     {
-        description: "Saved stuff piles up without any structure or themes.",
+        description: "Saved items pile up without any structure or themes.",
         id: "organizing",
-        label: "Hard to organize into topics",
+        label: "I struggle to organize saves into topics",
         solution:
             "Your saves organize themselves around the topics and projects that matter to you. No folders to maintain, no taxonomy to design.",
     },
     {
-        description: "I save things and never come back to read or watch them.",
+        description:
+            "Articles and videos sit in a backlog I never get around to.",
         id: "reading-later",
-        label: "Never getting back to them",
+        label: "I save things and never come back to them",
         solution:
             "What you set aside stays close enough to return to. On your time, not buried in a backlog of good intentions.",
     },
     {
-        description: "I'd love a clean link to send friends or coworkers.",
+        description: "I'd like a clean link to send to friends or coworkers.",
         id: "sharing",
-        label: "Sharing with others",
+        label: "I want an easier way to share saves",
         solution:
             "One link. Exactly what you meant to show them. No export dumps, no “which app do you use?”, no screenshots.",
     },
     {
-        description: "I want to jot ideas next to the things I save.",
+        description:
+            "My thoughts end up in a separate notes app instead of beside the source.",
         id: "quick-thoughts",
-        label: "Adding my own notes",
+        label: "I want to keep notes next to my saves",
         solution:
             "The thought that sparked when you saved something belongs next to it. Not in a separate notes app while the source lives somewhere else.",
     },
 ] as const;
 
-type PainPointId = (typeof OPTIONS)[number]["id"];
+type PainPointOption = (typeof OPTIONS)[number];
+type PainPointId = PainPointOption["id"];
+
+const SURVEY_STEPS = ["select", "response"] as const;
+const OPTION_SHORTCUT_KEYS: readonly string[] = ["a", "b", "c", "d", "e", "f"];
+
+function shuffleOptions<T>(items: readonly T[]): T[] {
+    const shuffled = [...items];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        const current = shuffled[index];
+        const target = shuffled[swapIndex];
+        if (current !== undefined && target !== undefined) {
+            shuffled[index] = target;
+            shuffled[swapIndex] = current;
+        }
+    }
+    return shuffled;
+}
 
 type OnboardingTaskId =
     | "pain-point-survey"
@@ -173,6 +194,8 @@ export function OnboardingMenu({
         React.useState<LibraryCollectionSummary | null>(null);
     const [isShareDialogOpen, setIsShareDialogOpen] = React.useState(false);
     const [isSurveyDialogOpen, setIsSurveyDialogOpen] = React.useState(false);
+    const [surveyOptions, setSurveyOptions] =
+        React.useState<readonly PainPointOption[]>(OPTIONS);
     const [completedTaskIdsAtOpen, setCompletedTaskIdsAtOpen] = React.useState<
         readonly OnboardingTaskId[] | null
     >(null);
@@ -220,6 +243,7 @@ export function OnboardingMenu({
     });
 
     const handleOpenSurveyDialog = useStableCallback(() => {
+        setSurveyOptions(shuffleOptions(OPTIONS));
         setIsSurveyDialogOpen(true);
     });
 
@@ -313,6 +337,7 @@ export function OnboardingMenu({
                     onCompleted={handleSurveyCompleted}
                     onOpenChange={setIsSurveyDialogOpen}
                     open={isSurveyDialogOpen}
+                    options={surveyOptions}
                 />
             ) : null}
         </OnboardingMenuContext>
@@ -424,12 +449,14 @@ interface PainPointSurveyDialogProps {
     onCompleted: () => void;
     onOpenChange: (open: boolean) => void;
     open: boolean;
+    options: readonly PainPointOption[];
 }
 
 function PainPointSurveyDialog({
     onCompleted,
     onOpenChange,
     open,
+    options,
 }: PainPointSurveyDialogProps) {
     const [selections, setSelections] = React.useState<Set<PainPointId>>(
         () => new Set()
@@ -453,20 +480,60 @@ function PainPointSurveyDialog({
         }
     );
 
+    const handleToggleOption = useStableCallback((painPointId: PainPointId) => {
+        setSelections((current) => {
+            const next = new Set(current);
+            if (next.has(painPointId)) {
+                next.delete(painPointId);
+            } else {
+                next.add(painPointId);
+            }
+            return next;
+        });
+    });
+
     const handleSubmit = useStableCallback(() => {
         onCompleted();
         setIsResponseStep(true);
     });
 
-    const prevOpen = usePreviousValue(open);
+    const handleOpenChange = useStableCallback((nextOpen: boolean) => {
+        if (!nextOpen) {
+            setSelections(new Set());
+            setIsResponseStep(false);
+        }
+        onOpenChange(nextOpen);
+    });
 
-    if (open !== prevOpen && open) {
-        setSelections(new Set());
-        setIsResponseStep(false);
-    }
+    React.useEffect(() => {
+        if (!open || isResponseStep) {
+            return;
+        }
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.metaKey || event.ctrlKey || event.altKey) {
+                return;
+            }
+            const keyIndex = OPTION_SHORTCUT_KEYS.indexOf(
+                event.key.toLowerCase()
+            );
+            if (keyIndex === -1) {
+                return;
+            }
+            const option = options[keyIndex];
+            if (!option) {
+                return;
+            }
+            event.preventDefault();
+            handleToggleOption(option.id);
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [handleToggleOption, isResponseStep, open, options]);
 
     return (
-        <Dialog onOpenChange={onOpenChange} open={open}>
+        <Dialog onOpenChange={handleOpenChange} open={open}>
             <DialogPopup>
                 {isResponseStep ? (
                     <>
@@ -477,7 +544,7 @@ function PainPointSurveyDialog({
                             </DialogDescription>
                         </DialogHeader>
                         <DialogPanel className="grid gap-3">
-                            {OPTIONS.map((option) => {
+                            {options.map((option) => {
                                 if (!selections.has(option.id)) {
                                     return null;
                                 }
@@ -498,8 +565,9 @@ function PainPointSurveyDialog({
                             })}
                         </DialogPanel>
                         <DialogFooter>
+                            <SurveyStepIndicator activeStep={1} />
                             <DialogClose render={<Button size="sm" />}>
-                                Continue
+                                Done
                             </DialogClose>
                         </DialogFooter>
                     </>
@@ -507,7 +575,7 @@ function PainPointSurveyDialog({
                     <>
                         <DialogHeader>
                             <DialogTitle>
-                                What's your biggest pain point right now?
+                                What gets in your way right now?
                             </DialogTitle>
                             <DialogDescription>
                                 Pick anything that sounds like you. We'll use
@@ -515,7 +583,7 @@ function PainPointSurveyDialog({
                             </DialogDescription>
                         </DialogHeader>
                         <DialogPanel className="grid gap-1.5">
-                            {OPTIONS.map((option) => (
+                            {options.map((option, index) => (
                                 <PainPointOptionItem
                                     description={option.description}
                                     id={option.id}
@@ -523,10 +591,12 @@ function PainPointSurveyDialog({
                                     key={option.id}
                                     label={option.label}
                                     onCheckedChange={handleCheckedChange}
+                                    shortcutKey={OPTION_SHORTCUT_KEYS[index]}
                                 />
                             ))}
                         </DialogPanel>
                         <DialogFooter>
+                            <SurveyStepIndicator activeStep={0} />
                             <DialogClose
                                 render={<Button size="sm" variant="ghost" />}
                             >
@@ -547,12 +617,38 @@ function PainPointSurveyDialog({
     );
 }
 
+interface SurveyStepIndicatorProps {
+    activeStep: number;
+}
+
+function SurveyStepIndicator({ activeStep }: SurveyStepIndicatorProps) {
+    return (
+        <div className="flex items-center justify-center gap-1.5 sm:mr-auto">
+            <span className="sr-only">
+                Step {activeStep + 1} of {SURVEY_STEPS.length}
+            </span>
+            {SURVEY_STEPS.map((step, stepIndex) => (
+                <span
+                    aria-hidden
+                    className={
+                        stepIndex === activeStep
+                            ? "bg-foreground size-1.5 rounded-full transition-colors"
+                            : "bg-muted-foreground/30 size-1.5 rounded-full transition-colors"
+                    }
+                    key={step}
+                />
+            ))}
+        </div>
+    );
+}
+
 interface PainPointOptionItemProps {
     description: string;
     id: PainPointId;
     isChecked: boolean;
     label: string;
     onCheckedChange: (painPointId: PainPointId, checked: boolean) => void;
+    shortcutKey?: string;
 }
 
 function PainPointOptionItem({
@@ -561,6 +657,7 @@ function PainPointOptionItem({
     isChecked,
     label,
     onCheckedChange,
+    shortcutKey,
 }: PainPointOptionItemProps) {
     const handleCheckedChange = useStableCallback((checked: boolean) =>
         onCheckedChange(id, checked)
@@ -568,7 +665,7 @@ function PainPointOptionItem({
 
     return (
         <label
-            className="hover:border-border has-focus-visible:border-ring data-checked:border-border flex cursor-pointer items-start gap-3 rounded-md border border-transparent p-2 transition-colors outline-none hover:transition-none"
+            className="hover:border-border has-focus-visible:border-ring data-checked:border-border flex items-start gap-3 rounded-md border border-transparent p-2 transition-colors outline-none hover:transition-none"
             data-checked={isChecked || undefined}
             htmlFor={`pain-point-${id}`}
         >
@@ -587,6 +684,11 @@ function PainPointOptionItem({
                 <span className="text-foreground font-medium">{label}</span>
                 <span className="text-muted-foreground">{description}</span>
             </span>
+            {shortcutKey ? (
+                <Kbd aria-hidden className="mt-0.5">
+                    {shortcutKey}
+                </Kbd>
+            ) : null}
         </label>
     );
 }
