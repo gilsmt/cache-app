@@ -132,7 +132,7 @@ import { sendNoteToNotion } from "@/lib/integrations/notion/actions";
 
 const EDITOR_NAMESPACE = "cache-library-note";
 const EDITOR_READING_WORDS_PER_MINUTE = 250;
-const EDITOR_WORD_SEPARATOR = /\s+/u;
+const EDITOR_WORD_PATTERN = /\S+/gu;
 
 const EDITOR_HISTORY_ANNOUNCE_UNDONE = "Undone";
 const EDITOR_HISTORY_ANNOUNCE_REDONE = "Redone";
@@ -378,10 +378,7 @@ function editorDraftFromItem(note: SidePanelNote | null): EditorDraftSnapshot {
 
 function getEditorTextMetrics(markdown: string): EditorTextMetrics {
     const { paragraphCount, plainText } = getMarkdownTextMetrics(markdown);
-    const wordCount =
-        plainText.length === 0
-            ? 0
-            : plainText.split(EDITOR_WORD_SEPARATOR).filter(Boolean).length;
+    const wordCount = plainText.match(EDITOR_WORD_PATTERN)?.length ?? 0;
 
     return {
         characterCount: plainText.length,

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-const QUERY_TERM_SEPARATOR = /\s+/u;
+const QUERY_TERM_PATTERN = /\S+/gu;
 
 interface MatchChunk {
     chunk: string;
@@ -23,21 +23,12 @@ export function splitMatches(
         return [];
     }
 
-    const normalizedQuery = query.trim();
-    if (normalizedQuery.length === 0) {
+    const matchedTerms = query.match(QUERY_TERM_PATTERN);
+    if (!matchedTerms) {
         return [{ chunk: textToHighlight, highlight: false, start: 0 }];
     }
 
-    const terms = [
-        ...new Set(
-            normalizedQuery
-                .split(QUERY_TERM_SEPARATOR)
-                .filter((term) => term.length > 0)
-        ),
-    ];
-    if (terms.length === 0) {
-        return [{ chunk: textToHighlight, highlight: false, start: 0 }];
-    }
+    const terms = [...new Set(matchedTerms)];
     terms.sort((left, right) => right.length - left.length);
 
     const pattern = new RegExp(
