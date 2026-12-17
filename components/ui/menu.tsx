@@ -128,7 +128,7 @@ export function MenuItem({
         <MenuPrimitive.Item
             {...props}
             className={cn(
-                "squircle data-highlighted:bg-accent flex w-full cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
+                "squircle data-highlighted:bg-accent flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
                 variant === "default" &&
                     "data-highlighted:text-accent-foreground",
                 variant === "destructive" &&
@@ -156,7 +156,7 @@ export function MenuLinkItem({
         <MenuPrimitive.LinkItem
             {...props}
             className={cn(
-                "squircle data-highlighted:bg-accent flex w-full cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
+                "squircle data-highlighted:bg-accent flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
                 variant === "default" &&
                     "data-highlighted:text-accent-foreground",
                 variant === "destructive" &&
@@ -179,7 +179,7 @@ export function MenuRadioItem({
         <MenuPrimitive.RadioItem
             {...props}
             className={cn(
-                "squircle data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 cursor-default grid-cols-[1fr_1rem] items-center gap-5 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
+                "squircle data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 grid-cols-[1fr_1rem] items-center gap-5 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
                 className
             )}
             data-slot="menu-radio-item"
@@ -218,7 +218,7 @@ export function MenuSubTrigger({
         <MenuPrimitive.SubmenuTrigger
             {...props}
             className={cn(
-                "squircle group/trigger data-highlighted:bg-accent data-highlighted:text-accent-foreground flex min-h-8 cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
+                "squircle group/trigger data-highlighted:bg-accent data-highlighted:text-accent-foreground flex min-h-8 items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64",
                 className
             )}
             data-slot="menu-sub-trigger"
@@ -288,7 +288,7 @@ export function MenuCheckboxItem({
             {...props}
             checked={checked}
             className={cn(
-                "squircle text-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 cursor-default items-center gap-2 rounded-lg py-1 ps-2 text-base outline-none data-disabled:pointer-events-none data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
+                "squircle text-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 items-center gap-2 rounded-lg py-1 ps-2 text-base outline-none data-disabled:pointer-events-none data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
                 variant === "switch"
                     ? "grid-cols-[1fr_auto] gap-4 pe-1.5"
                     : "grid-cols-[.75rem_1fr] pe-2",

@@ -109,7 +109,7 @@ export function ComboboxInput({
                 <ComboboxClear
                     {...clearProps}
                     className={cn(
-                        "absolute top-1/2 inline-flex size-8 shrink-0 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md border border-transparent opacity-80 outline-none hover:opacity-100 has-[+[data-slot=combobox-clear]]:hidden sm:size-7 pointer-coarse:after:absolute pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
+                        "absolute top-1/2 inline-flex size-8 shrink-0 -translate-y-1/2 items-center justify-center rounded-md border border-transparent opacity-80 outline-none hover:opacity-100 has-[+[data-slot=combobox-clear]]:hidden sm:size-7 pointer-coarse:after:absolute pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
                         size === "sm" ? "inset-e-0" : "inset-e-0.5"
                     )}
                 >
@@ -188,7 +188,7 @@ export function ComboboxItem({
         <ComboboxPrimitive.Item
             {...props}
             className={cn(
-                "squircle data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-lg py-1 ps-2 pe-2 text-base outline-none data-disabled:pointer-events-none data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
+                "squircle data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 grid-cols-[1rem_1fr] items-center gap-2 rounded-lg py-1 ps-2 pe-2 text-base outline-none data-disabled:pointer-events-none data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
                 shouldShowIndicatorLast && "grid-cols-[1fr_1rem]",
                 className
             )}

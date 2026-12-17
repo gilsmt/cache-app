@@ -180,7 +180,7 @@ export function Attachment({
             <div
                 {...props}
                 className={cn(
-                    "group relative flex h-8 cursor-pointer items-center gap-1 select-none",
+                    "group relative flex h-8 items-center gap-1 select-none",
                     "border-border rounded-md border px-1.5",
                     "text-sm font-medium",
                     "hover:bg-accent hover:text-accent-foreground",

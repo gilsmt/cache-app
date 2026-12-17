@@ -113,6 +113,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = {
     colorScheme: "light dark",
     initialScale: 1,
+    interactiveWidget: "resizes-content",
     themeColor: [
         { color: "#ffffff", media: "(prefers-color-scheme: light)" },
         { color: "#000000", media: "(prefers-color-scheme: dark)" },

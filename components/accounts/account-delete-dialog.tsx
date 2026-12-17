@@ -113,7 +113,7 @@ export function AccountDeleteDialogTrigger(
                 </DialogHeader>
                 <DialogPanel>
                     <label
-                        className="text-foreground flex cursor-pointer items-center gap-2.5 text-sm leading-snug select-none has-data-disabled:cursor-not-allowed has-data-disabled:opacity-64"
+                        className="text-foreground flex items-center gap-2.5 text-sm leading-snug select-none has-data-disabled:cursor-not-allowed has-data-disabled:opacity-64"
                         htmlFor={confirmCheckboxId}
                     >
                         <Checkbox

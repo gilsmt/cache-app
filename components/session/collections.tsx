@@ -3249,7 +3249,7 @@ function CollectionsListEmpty({
                             <T>
                                 No collections found.&nbsp;{" "}
                                 <button
-                                    className="inline cursor-pointer underline hover:no-underline"
+                                    className="inline underline hover:no-underline"
                                     onClick={handleRequestCreate}
                                     type="button"
                                 >

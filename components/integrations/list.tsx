@@ -655,7 +655,7 @@ function IntegrationsListItemTrigger({ children }: React.PropsWithChildren) {
 
     return (
         <button
-            className="min-w-0 cursor-pointer text-left text-sm leading-snug font-medium after:absolute after:inset-0 disabled:cursor-default"
+            className="min-w-0 text-left text-sm leading-snug font-medium after:absolute after:inset-0"
             disabled={isAnyActionLoading}
             onClick={primaryAction.onClick}
             type="button"

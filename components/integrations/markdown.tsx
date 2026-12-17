@@ -552,8 +552,8 @@ function MarkdownImportFileDetails({
             <summary
                 className={
                     isError
-                        ? "text-destructive cursor-pointer text-xs"
-                        : "text-muted-foreground cursor-pointer text-xs"
+                        ? "text-destructive text-xs"
+                        : "text-muted-foreground text-xs"
                 }
             >
                 {children}

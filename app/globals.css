@@ -148,7 +148,6 @@
 
     html {
         @apply font-sans;
-        cursor: default;
         overflow-y: auto;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
@@ -252,11 +251,6 @@
     embed,
     object {
         dynamic-range-limit: standard;
-    }
-
-    button:not(:disabled),
-    [role="button"]:not(:disabled) {
-        cursor: pointer;
     }
 
     @media (prefers-reduced-motion: no-preference) {

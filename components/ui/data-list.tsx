@@ -312,7 +312,7 @@ export function DataListItemToggle({
             type={type}
             {...props}
             className={cn(
-                "focus-visible:after:ring-ring inline-flex max-w-full cursor-pointer items-center gap-1 text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 disabled:cursor-default disabled:opacity-50",
+                "focus-visible:after:ring-ring inline-flex max-w-full items-center gap-1 text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 disabled:opacity-50",
                 className
             )}
         >

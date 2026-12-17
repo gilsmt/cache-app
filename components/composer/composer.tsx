@@ -549,7 +549,7 @@ export function ComposerAttachmentChip({
                 onRemove={onRemove ? handleRemove : undefined}
             >
                 <PopoverTrigger
-                    className="focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded outline-none focus-visible:ring-2"
+                    className="focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-1 rounded outline-none focus-visible:ring-2"
                     type="button"
                 >
                     <AttachmentPreview className="size-4 bg-transparent" />

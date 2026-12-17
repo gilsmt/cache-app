@@ -875,7 +875,7 @@ function AutomationComposerScheduleSelect<Value extends string | number>({
                         >
                             {items.map((option) => (
                                 <Select.Item
-                                    className="squircle data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 cursor-default grid-cols-[1fr_1rem] items-center gap-2 rounded-lg px-2 py-1 text-base outline-none sm:min-h-7 sm:text-sm forced-colors:data-highlighted:outline-1 forced-colors:data-highlighted:-outline-offset-1 forced-colors:data-highlighted:outline-[Highlight]"
+                                    className="squircle data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 grid-cols-[1fr_1rem] items-center gap-2 rounded-lg px-2 py-1 text-base outline-none sm:min-h-7 sm:text-sm forced-colors:data-highlighted:outline-1 forced-colors:data-highlighted:-outline-offset-1 forced-colors:data-highlighted:outline-[Highlight]"
                                     key={option.value}
                                     value={option.value}
                                 >

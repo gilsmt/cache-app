@@ -6701,7 +6701,7 @@ function PaletteInputTrailing({
                 <CollapsibleListHorizontal
                     badgeRender={
                         <Badge
-                            className="inline-flex h-7! cursor-pointer rounded-xl text-xs tabular-nums"
+                            className="inline-flex h-7! rounded-xl text-xs tabular-nums"
                             render={<button type="button" />}
                             variant="secondary"
                         />

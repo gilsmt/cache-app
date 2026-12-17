@@ -198,7 +198,7 @@ export function AutocompleteItem({
         <AutocompletePrimitive.Item
             {...props}
             className={cn(
-                "squircle data-highlighted:bg-accent data-highlighted:text-accent-foreground flex min-h-8 cursor-default items-center rounded-sm px-2 py-1.5 text-base outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64 sm:min-h-7 sm:text-sm",
+                "squircle data-highlighted:bg-accent data-highlighted:text-accent-foreground flex min-h-8 items-center rounded-sm px-2 py-1.5 text-base outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64 sm:min-h-7 sm:text-sm",
                 className
             )}
             data-slot="autocomplete-item"
