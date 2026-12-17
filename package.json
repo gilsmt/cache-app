@@ -110,7 +110,7 @@
         "remark-stringify": "11.0.0",
         "shadcn": "4.24.1",
         "stan-js": "1.9.1",
-        "stripe": "23.3.0",
+        "stripe": "23.4.0",
         "swr": "2.5.1",
         "torph": "0.2.0",
         "undici": "8.14.1",
@@ -131,7 +131,7 @@
         "husky": "9.1.7",
         "prisma": "7.10.1",
         "tailwindcss": "4.3.5",
-        "typescript": "7.0.2",
+        "typescript": "7.1.2",
         "ultracite": "8.3.2"
     },
     "packageManager": "bun@1.4.5",

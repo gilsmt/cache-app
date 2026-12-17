@@ -31,6 +31,11 @@
         }
     },
     "lsp": {
+        "typescript-ls": {
+            "settings": {
+                "package_version": "7.1.2"
+            }
+        },
         "tailwindcss-language-server": {
             "settings": {
                 "classFunctions": ["cn", "cva"]
