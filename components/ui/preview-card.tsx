@@ -32,11 +32,11 @@ interface PreviewCardPopupProps extends PreviewCardPrimitive.Popup.Props {
 
 export function PreviewCardPopup({
     className,
-    align = "center",
-    alignOffset = 0,
+    align,
+    alignOffset,
     anchor,
     positionMethod,
-    side = "bottom",
+    side,
     sideOffset = 8,
     portalProps,
     ...props

@@ -27,6 +27,8 @@ import { parseThreadSources } from "./sources";
 const log = createLogger("threads:service");
 
 const THREAD_LIST_PREVIEW_MAX_LENGTH = 240;
+// Bounds the SQL transfer only; JS normalization and truncation make the final preview.
+const THREAD_LIST_PREVIEW_SQL_CHARS = 512;
 
 const THREAD_LIST_SELECT = {
     archivedAt: true,
@@ -34,11 +36,6 @@ const THREAD_LIST_SELECT = {
         select: { automation: { select: { title: true } }, id: true },
     },
     id: true,
-    events: {
-        orderBy: { sequence: "asc" },
-        select: { content: true, role: true },
-        take: 1,
-    },
     title: true,
     updatedAt: true,
 } satisfies Prisma.ChatSelect;
@@ -200,7 +197,13 @@ export async function listThreads(args: {
         }),
     ]);
 
-    const threads = [...active, ...archived].map(toThreadListItem);
+    const listedChats = [...active, ...archived];
+    const firstMessageByChatId = await findThreadFirstEventPreviews(
+        listedChats.map((chat) => chat.id)
+    );
+    const threads = listedChats.map((chat) =>
+        toThreadListItem(chat, firstMessageByChatId.get(chat.id))
+    );
     const threadRunIds = new Set(threads.map((chat) => chat.automationRunId));
     const pendingThreads: ThreadListItem[] = liveRuns
         .filter((run) => !threadRunIds.has(run.id))
@@ -279,20 +282,52 @@ function compareThreadRecords(
     return -compareCodeUnitStrings(first.id, second.id);
 }
 
-function toThreadListItem(thread: ThreadListRecord): ThreadListItem {
+interface ThreadFirstEventPreview {
+    chatId: string;
+    content: string;
+    role: ChatEventRole;
+}
+
+async function findThreadFirstEventPreviews(
+    chatIds: readonly string[]
+): Promise<Map<string, ThreadFirstEventPreview>> {
+    if (chatIds.length === 0) {
+        return new Map();
+    }
+    const rows = await prisma.$queryRaw<ThreadFirstEventPreview[]>`
+        SELECT DISTINCT ON ("chatId")
+            "chatId" AS "chatId",
+            "role" AS "role",
+            LEFT(
+                btrim(regexp_replace("content", '[[:space:]]+', ' ', 'g')),
+                ${THREAD_LIST_PREVIEW_SQL_CHARS}
+            ) AS "content"
+        FROM "chat_event"
+        WHERE "chatId" = ANY(${[...chatIds]})
+        ORDER BY "chatId", "sequence" ASC
+    `;
+    return new Map(rows.map((row) => [row.chatId, row]));
+}
+
+function toThreadListItem(
+    thread: ThreadListRecord,
+    firstMessage: ThreadFirstEventPreview | undefined
+): ThreadListItem {
     return {
         automationRunId: thread.automationRun?.id ?? null,
         id: thread.id,
         isArchived: thread.archivedAt !== null,
         liveRunStatus: null,
-        preview: getThreadListPreview(thread),
+        preview: getThreadListPreview(thread, firstMessage),
         title: thread.title,
         updatedAt: thread.updatedAt,
     };
 }
 
-function getThreadListPreview(thread: ThreadListRecord): ThreadListPreview {
-    const firstMessage = thread.events[0];
+function getThreadListPreview(
+    thread: ThreadListRecord,
+    firstMessage: ThreadFirstEventPreview | undefined
+): ThreadListPreview {
     if (thread.automationRun) {
         return {
             automationTitle: thread.automationRun.automation.title,
@@ -788,6 +823,7 @@ export async function startThreadTurn(
                     id,
                     role: ChatEventRole.user,
                 },
+                select: { id: true },
             });
             const messages = history
                 .slice(-THREAD_FOLLOWUP_HISTORY_MESSAGE_LIMIT)
@@ -856,6 +892,7 @@ export async function startThreadTurn(
                 pendingExpiresAt: null,
                 pendingMessageId: null,
             },
+            select: { id: true },
             where: { id: thread.id, userId: args.userId },
         });
         return {
@@ -899,6 +936,7 @@ export async function completeThreadTurn(args: {
                 id: args.assistantMessage.id,
                 role: ChatEventRole.assistant,
             },
+            select: { id: true },
         });
         return true;
     });

@@ -5360,7 +5360,6 @@ function CollectionsCreateDialog() {
                                 placeholder={gt("Collection name")}
                                 required
                                 size="lg"
-                                type="text"
                                 value={nameDraft}
                             />
                         </div>
@@ -5755,7 +5754,6 @@ function CollectionsRenameDialog() {
                                 onChange={handleNameChange}
                                 placeholder={gt("Collection name")}
                                 required
-                                type="text"
                                 value={nameDraft}
                             />
                             {errorMessage ? (

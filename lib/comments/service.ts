@@ -1,6 +1,6 @@
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import {
-    ARTIFACT_COLLECTIONS_INCLUDE,
+    ARTIFACT_WITH_COLLECTIONS_SELECT,
     toArtifactWithCollections,
 } from "@/lib/artifacts/record";
 
@@ -37,12 +37,16 @@ export async function listCommentsForUser({
     userId: string;
 }): Promise<ItemCommentWithItem[]> {
     const rows = await prisma.comment.findMany({
-        include: {
-            artifact: {
-                include: ARTIFACT_COLLECTIONS_INCLUDE,
-            },
-        },
         orderBy: [{ updatedAt: SORT_DESC }, { id: SORT_DESC }],
+        select: {
+            artifact: {
+                select: ARTIFACT_WITH_COLLECTIONS_SELECT,
+            },
+            contentText: true,
+            createdAt: true,
+            id: true,
+            updatedAt: true,
+        },
         where: getActiveCommentsWhere(userId),
     });
 

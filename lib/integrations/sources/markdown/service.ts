@@ -1,6 +1,6 @@
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import {
-    ARTIFACT_COLLECTIONS_INCLUDE,
+    ARTIFACT_WITH_COLLECTIONS_SELECT,
     toArtifactWithCollections,
 } from "@/lib/artifacts/record";
 import { ITEM_KIND_DOCUMENT } from "@/lib/common/constants";
@@ -162,7 +162,7 @@ function createImportedNote(args: {
                 },
                 userId,
             },
-            include: ARTIFACT_COLLECTIONS_INCLUDE,
+            select: ARTIFACT_WITH_COLLECTIONS_SELECT,
         });
 
         if (collectionId) {

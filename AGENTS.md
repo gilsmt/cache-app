@@ -12,6 +12,8 @@ Solve the current problem at its source with the smallest coherent change. Avoid
 
 If a request is unsafe or cannot work, explain the constraint and offer a viable alternative. If there is a materially better approach, suggest it once. If you’re unsure, investigate further. If you were wrong, acknowledge the specific mistake and correct it. Raise conflicts with mandatory requirements before proceeding. Ask for explicit confirmation when a decision changes scope, risks data loss or requires an authorized exception.
 
+If you find a bug unrelated to the changes you’re making, mention it briefly and open a new issue to track it. Don’t stop to fix it.
+
 ## Investigation and verification
 
 Before editing, identify the expected observable behavior, failure cases and constraints. Trace the data flow, ownership and existing patterns. Plan how to verify the change.
@@ -102,6 +104,14 @@ Tooling: TypeScript v7 (strict typing), Biome via [Ultracite](https://www.ultrac
 Model mutations around what the user expects to save together. Send only the intended changes. Commit related writes atomically when partial success would violate that expectation or a domain rule. Split operations when each can succeed or fail independently.
 
 Make retries safe. Prefer idempotent writes and prevent duplicate side effects. Reject or reconcile conflicting edits to protect newer user data. When effects span systems, define how to recover from partial failure.
+
+## Database
+
+The data model can be found at [prisma/schema.prisma](prisma/schema.prisma).
+
+Scheduled automations require minute-level precision without waking Postgres on idle ticks: gate frequent cron checks behind Redis, and ensure every write path that schedules or advances due work updates the wake hint after its database transaction commits.
+
+Keep queries narrow: select only the columns the consumer needs (omitting wide JSONB or markdown fields when unused), prefer database-side counts and projections over fetching full rows to summarize in JS, and narrow `select` on writes whose return value is discarded.
 
 ## Server Actions, Route Handlers and domain modules (I/O)
 

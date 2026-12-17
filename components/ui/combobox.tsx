@@ -142,7 +142,7 @@ export function ComboboxPopup({
     alignOffset,
     anchor,
     positionMethod,
-    side = "bottom",
+    side,
     sideOffset = 4,
     portalProps,
     ...props

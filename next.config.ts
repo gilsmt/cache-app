@@ -41,7 +41,6 @@ const nextConfig: NextConfig = {
         serverActions: { bodySizeLimit: "8mb" },
         turbopackRustReactCompiler: true,
         useOffline: true,
-        useTypeScriptCli: true,
     },
     async headers() {
         return [

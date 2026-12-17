@@ -6269,7 +6269,6 @@ function CreateFromResultsCollectionDialog({
                                 placeholder="Collection title"
                                 required
                                 size="lg"
-                                type="text"
                                 value={createResultsNameDraft}
                             />
                         </div>

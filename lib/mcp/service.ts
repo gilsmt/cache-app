@@ -3,7 +3,7 @@ import type * as z from "zod";
 import { getArtifactNotePreview } from "@/lib/artifacts/display";
 import type { ArtifactWithCollections } from "@/lib/artifacts/record";
 import {
-    ARTIFACT_COLLECTIONS_INCLUDE,
+    ARTIFACT_WITH_COLLECTIONS_SELECT,
     toArtifactWithCollections,
 } from "@/lib/artifacts/record";
 import { resolveArtifactPageQuery } from "@/lib/artifacts/search";
@@ -72,7 +72,7 @@ export async function listMcpArtifacts(args: ListMcpArtifactsArgs) {
     const [items, total] = await Promise.all([
         prisma.artifact.findMany({
             ...query,
-            include: ARTIFACT_COLLECTIONS_INCLUDE,
+            select: ARTIFACT_WITH_COLLECTIONS_SELECT,
         }),
         totalMatches ?? prisma.artifact.count({ where }),
     ]);

@@ -1,4 +1,4 @@
-import { toArtifact } from "@/lib/artifacts/record";
+import { ARTIFACT_RECORD_SELECT, toArtifact } from "@/lib/artifacts/record";
 import { mapMembershipRelations } from "@/lib/collections/utils";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { getMarkdownTextMetrics } from "@/lib/common/markdown";
@@ -60,7 +60,7 @@ export async function sendCollectionToNotion(args: {
             description: true,
             memberships: {
                 orderBy: { artifact: { createdAt: "desc" } },
-                select: { artifact: true },
+                select: { artifact: { select: ARTIFACT_RECORD_SELECT } },
                 where: { artifact: { deletedAt: null } },
             },
             name: true,

@@ -9,7 +9,7 @@ import * as z from "zod";
 import { ArtifactError } from "@/lib/artifacts/error";
 import { findArtifactById } from "@/lib/artifacts/service";
 import { trashArtifact } from "@/lib/artifacts/trash";
-import { listCollections } from "@/lib/collections/service";
+import { listCollectionCounts } from "@/lib/collections/service";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { isTrustedCacheWebOrigin } from "@/lib/common/security/origins";
 import type { McpScope } from "@/lib/mcp/auth";
@@ -334,7 +334,7 @@ async function handleListCollections(
     const { userId } = auth;
 
     try {
-        const collections = await listCollections({ userId });
+        const collections = await listCollectionCounts({ userId });
         const payload = {
             collections: collections.map((collection) => ({
                 id: collection.id,

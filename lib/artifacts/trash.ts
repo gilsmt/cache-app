@@ -11,7 +11,7 @@ import { ArtifactError } from "./error";
 import { ARTIFACT_LINK_URL_BYTES_MAX } from "./link";
 import type { ArtifactWithCollections } from "./record";
 import {
-    ARTIFACT_COLLECTIONS_INCLUDE,
+    ARTIFACT_WITH_COLLECTIONS_SELECT,
     toArtifactsWithCollections,
 } from "./record";
 
@@ -318,8 +318,8 @@ export async function listRecoverableArtifacts({
     await purgeExpiredArtifacts({ now, userId });
 
     const rows = await prisma.artifact.findMany({
-        include: ARTIFACT_COLLECTIONS_INCLUDE,
         orderBy: [{ deletedAt: SORT_DESC }, { id: SORT_DESC }],
+        select: ARTIFACT_WITH_COLLECTIONS_SELECT,
         where: buildRecoverableArtifactFilter(userId, now),
     });
 

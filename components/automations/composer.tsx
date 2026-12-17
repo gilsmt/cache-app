@@ -578,7 +578,6 @@ function AutomationComposerInstructionFields({
                 placeholder="Automation title"
                 required
                 size="lg"
-                type="text"
                 value={formState.title}
             />
             <label className="sr-only text-sm font-medium" htmlFor={promptId}>

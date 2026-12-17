@@ -107,7 +107,6 @@ export function AutocompleteInput({
                 className
             )}
             data-slot="autocomplete-input"
-            inputMode="text"
             render={render ?? <Input useNativeInput />}
             spellCheck="true"
         />
@@ -130,7 +129,7 @@ export function AutocompletePopup({
     alignOffset,
     anchor,
     positionMethod = "fixed",
-    side = "bottom",
+    side,
     sideOffset = 6,
     portalProps,
     ...props

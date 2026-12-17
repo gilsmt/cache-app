@@ -40,7 +40,7 @@ export async function getCachedOverview(
 export async function getCachedCollectionDescription(
     input: GenerateCollectionDescriptionInput
 ): Promise<CachedGenerationResult<GenerateCollectionDescriptionResult>> {
-    "use cache";
+    "use cache: remote";
     cacheLife("minutes");
 
     return await cacheGeneration(() => generateCollectionDescription(input));
@@ -49,7 +49,7 @@ export async function getCachedCollectionDescription(
 async function generateCachedOverview(
     input: GenerateOverviewInput
 ): Promise<CachedGenerationResult<GenerateOverviewResult>> {
-    "use cache";
+    "use cache: remote";
     cacheLife("minutes");
 
     return await cacheGeneration(() => generateOverview(input));

@@ -1,7 +1,10 @@
 import { serverEnv } from "@/env/server";
 import { createLogger } from "@/lib/common/logs/console/logger";
 import { safeCompare } from "@/lib/common/security/compare";
-import { hasAutomationCronWork } from "@/lib/session/automations/cron";
+import {
+    hasAutomationCronWork,
+    refreshAutomationCronWakeCache,
+} from "@/lib/session/automations/cron";
 
 const log = createLogger("automations:cron");
 
@@ -48,6 +51,8 @@ export async function GET(request: Request) {
 
     const started = startedResults.filter(Boolean).length;
     const failedToStart = startedResults.length - started;
+
+    await refreshAutomationCronWakeCache();
 
     return Response.json(
         {

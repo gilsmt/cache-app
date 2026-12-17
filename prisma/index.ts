@@ -1,23 +1,29 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import type { Prisma } from "./client/client";
+import { attachDatabasePool } from "@vercel/functions";
+import { Pool } from "pg";
 import { PrismaClient } from "./client/client";
 
 const globalForPrisma = global as unknown as {
-    baseClient: PrismaClient;
+    baseClient?: PrismaClient;
+    pool?: Pool;
 };
 
-const connectionString = process.env.DATABASE_URL;
+const pool =
+    globalForPrisma.pool ??
+    new Pool({
+        connectionString: process.env.DATABASE_URL,
+        connectionTimeoutMillis: 10_000,
+    });
 
-const adapter = new PrismaPg({ connectionString });
+if (!globalForPrisma.pool) {
+    attachDatabasePool(pool);
+}
 
-const options: Prisma.PrismaClientOptions = {
-    adapter,
-};
-
-const baseClient = globalForPrisma.baseClient || new PrismaClient(options);
-
-export const prisma = baseClient;
+export const prisma =
+    globalForPrisma.baseClient ??
+    new PrismaClient({ adapter: new PrismaPg(pool) });
 
 if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.baseClient = baseClient;
+    globalForPrisma.baseClient = prisma;
+    globalForPrisma.pool = pool;
 }

@@ -101,9 +101,8 @@ export function useSubscriptionAccess() {
         sessionUserId && !isSelfHosted ? ["subscription", sessionUserId] : null,
         getActiveSubscription,
         {
+            dedupingInterval: 60_000,
             keepPreviousData: true,
-            refreshInterval: 60_000,
-            revalidateOnFocus: false,
         }
     );
 

@@ -3,7 +3,7 @@ import { saveArtifactLink } from "@/lib/artifacts/service";
 import { LibraryCollectionError } from "@/lib/collections/error";
 import {
     createCollection,
-    listCollections,
+    listCollectionCounts,
     updateArtifactCollections,
 } from "@/lib/collections/service";
 import type { LibraryCollectionSummary } from "@/lib/collections/utils";
@@ -44,7 +44,10 @@ export interface ExtensionClipResult {
 }
 
 function toExtensionCollectionDto(
-    collection: LibraryCollectionSummary
+    collection: Pick<
+        LibraryCollectionSummary,
+        "id" | "itemCount" | "name" | "priority"
+    >
 ): ExtensionCollectionDto {
     return {
         id: collection.id,
@@ -58,7 +61,7 @@ export async function listExtensionCollections(args: {
     userId: string;
 }): Promise<ExtensionListCollectionsResult> {
     const [collections, user] = await Promise.all([
-        listCollections({ userId: args.userId }),
+        listCollectionCounts({ userId: args.userId }),
         prisma.user.findUniqueOrThrow({
             select: {
                 email: true,

@@ -24,6 +24,7 @@ import {
     AUTOMATION_TEMPLATES,
     getMatchingAutomationTemplate,
 } from "./constants";
+import { notifyAutomationCronWakeAt } from "./cron";
 import { createAutomationError } from "./error";
 import type { AutomationScheduleInput } from "./schedule";
 import { AutomationScheduleSchema, computeNextRunAtUtc } from "./schedule";
@@ -201,7 +202,7 @@ export async function createAutomation(args: {
 }): Promise<AutomationListItem> {
     await requireCanUseAutomations(args.userId, "createAutomation");
 
-    return prisma.$transaction(async (tx) => {
+    const created = await prisma.$transaction(async (tx) => {
         if (args.input.templateKey) {
             // A stale suggestion can outlive the row it represents, for
             // example when the user has the page open in a second tab.
@@ -258,6 +259,8 @@ export async function createAutomation(args: {
 
         return toAutomationListItem(automation);
     });
+    await notifyAutomationCronWakeAt(created.nextRunAtUtc);
+    return created;
 }
 
 export async function updateAutomation(args: {
@@ -323,6 +326,7 @@ export async function updateAutomation(args: {
 
         return toAutomationListItem(updated);
     });
+    await notifyAutomationCronWakeAt(automation.nextRunAtUtc);
     return automation;
 }
 
@@ -332,7 +336,7 @@ export async function resumeAutomation(args: {
     userId: string;
 }): Promise<AutomationListItem> {
     await requireCanUseAutomations(args.userId, "resumeAutomation");
-    return prisma.$transaction(async (tx) => {
+    const resumed = await prisma.$transaction(async (tx) => {
         await lockOwnedAutomation(tx, args);
         const current = await requireAutomationOwned(tx, {
             automationId: args.automationId,
@@ -394,6 +398,8 @@ export async function resumeAutomation(args: {
 
         return toAutomationListItem(automation);
     });
+    await notifyAutomationCronWakeAt(resumed.nextRunAtUtc);
+    return resumed;
 }
 
 function collectWorkflowRunIds(
@@ -740,7 +746,7 @@ export async function claimManualAutomationRun(args: {
     observedRunId: string | null;
     userId: string;
 }) {
-    return await prisma.$transaction(async (tx) => {
+    const claimed = await prisma.$transaction(async (tx) => {
         await lockOwnedAutomation(tx, args);
         const automation = await tx.automation.findFirst({
             include: { collection: { select: { name: true } } },
@@ -824,20 +830,35 @@ export async function claimManualAutomationRun(args: {
             });
         }
         const leaseId = randomUUID();
+        const leaseExpiresAt = new Date(
+            now.getTime() + AUTOMATION_LEASE_DURATION_MS
+        );
         const run = await tx.automationRun.create({
             data: {
                 ...runSnapshot(automation, now, automation.nextRunAtUtc ?? now),
-                leaseExpiresAt: new Date(
-                    now.getTime() + AUTOMATION_LEASE_DURATION_MS
-                ),
+                leaseExpiresAt,
                 leaseId,
                 trigger: AutomationTrigger.event,
                 status: AutomationRunStatus.starting,
             },
             select: { id: true },
         });
-        return { kind: "claimed", leaseId, runId: run.id } as const;
+        return {
+            kind: "claimed",
+            leaseExpiresAt,
+            leaseId,
+            runId: run.id,
+        } as const;
     });
+    if (claimed.kind === "claimed") {
+        await notifyAutomationCronWakeAt(claimed.leaseExpiresAt);
+        return {
+            kind: "claimed" as const,
+            leaseId: claimed.leaseId,
+            runId: claimed.runId,
+        };
+    }
+    return claimed;
 }
 
 async function lockAutomationForRun(tx: AutomationTransaction, runId: string) {
@@ -985,6 +1006,9 @@ export async function markAutomationRunRunning(args: {
         where: startingRunWhere,
     });
     if (promoted.count === 1) {
+        await notifyAutomationCronWakeAt(
+            new Date(now.getTime() + AUTOMATION_RUNNING_TIMEOUT_MS)
+        );
         return getAutomationRunWorkflowInput(run);
     }
 

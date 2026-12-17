@@ -61,7 +61,6 @@ export function ScrollAreaViewport({
 
 export function ScrollBar({
     className,
-    orientation = "vertical",
     ...props
 }: ScrollAreaPrimitive.Scrollbar.Props) {
     return (
@@ -72,7 +71,6 @@ export function ScrollBar({
                 className
             )}
             data-slot="scroll-area-scrollbar"
-            orientation={orientation}
         >
             <ScrollAreaPrimitive.Thumb
                 className="bg-foreground/20 relative flex-1 rounded-full"

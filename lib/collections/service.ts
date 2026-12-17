@@ -585,6 +585,7 @@ export function deleteCollection({
         });
 
         await tx.collection.delete({
+            select: { id: true },
             where: { id: collection.id },
         });
 
@@ -1268,6 +1269,42 @@ export async function listCollectionOptions(
     );
 }
 
+export async function listCollectionCounts(args: ListCollectionsArgs): Promise<
+    Array<{
+        id: string;
+        itemCount: number;
+        name: string;
+        priority: CollectionPriority;
+    }>
+> {
+    const collections = await prisma.collection.findMany({
+        orderBy: { name: SORT_ASC },
+        select: {
+            _count: {
+                select: {
+                    memberships: {
+                        where: { artifact: { deletedAt: null } },
+                    },
+                },
+            },
+            id: true,
+            name: true,
+            priority: true,
+        },
+        take: COLLECTION_LIST_LIMIT_MAX,
+        where: { userId: args.userId },
+    });
+
+    return collections
+        .toSorted((first, second) => compareNames(first.name, second.name))
+        .map((collection) => ({
+            id: collection.id,
+            itemCount: collection._count.memberships,
+            name: collection.name,
+            priority: collection.priority,
+        }));
+}
+
 export async function listCollections(
     args: ListCollectionsArgs
 ): Promise<LibraryCollectionSummary[]> {
@@ -1324,6 +1361,7 @@ export async function setSmartCollectionsPreference(args: {
 }): Promise<void> {
     await prisma.user.update({
         data: { smartCollectionsEnabled: args.enabled },
+        select: { id: true },
         where: { id: args.userId },
     });
 }

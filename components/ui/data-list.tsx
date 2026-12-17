@@ -26,7 +26,7 @@ interface DataListContext {
 const DataListContext = React.createContext<DataListContext | null>(null);
 
 function useDataListContext() {
-    return React.useContext(DataListContext);
+    return React.use(DataListContext);
 }
 
 export function DataList({

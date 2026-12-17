@@ -18,6 +18,7 @@ const RedisConnectionError = TaggedError.create(
 export type RedisConnectionError = InstanceType<typeof RedisConnectionError>;
 
 let globalRedisClient: RedisClientType | null = null;
+let globalRedisConnectPromise: Promise<unknown> | null = null;
 
 /**
  * Get a Redis client instance.
@@ -77,9 +78,17 @@ export function getRedisClient(): RedisClientType | null {
         });
 
         // Kick off connect eagerly so the client is ready by the first data request.
-        globalRedisClient.connect().catch((error) => {
-            log.error("Redis initial connect failed", { error });
-        });
+        const connectPromise = globalRedisClient
+            .connect()
+            .catch((error) => {
+                log.error("Redis initial connect failed", { error });
+            })
+            .finally(() => {
+                if (globalRedisConnectPromise === connectPromise) {
+                    globalRedisConnectPromise = null;
+                }
+            });
+        globalRedisConnectPromise = connectPromise;
 
         return globalRedisClient.isReady ? globalRedisClient : null;
     } catch (error) {
@@ -89,12 +98,43 @@ export function getRedisClient(): RedisClientType | null {
 }
 
 /**
+ * Awaits the initial Redis connection on cold starts up to `timeoutMs`, so
+ * short-lived serverless handlers (e.g. cron gates) can hit Redis on their
+ * first invocation instead of falling through to Postgres.
+ */
+export async function getReadyRedisClient(
+    timeoutMs = 1000
+): Promise<RedisClientType | null> {
+    const ready = getRedisClient();
+    if (ready || !globalRedisConnectPromise) {
+        return ready;
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await Promise.race([
+            globalRedisConnectPromise,
+            new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, timeoutMs);
+            }),
+        ]);
+    } finally {
+        if (timer !== undefined) {
+            clearTimeout(timer);
+        }
+    }
+
+    return globalRedisClient?.isReady ? globalRedisClient : null;
+}
+
+/**
  * Close the Redis connection gracefully.
  * Important for proper cleanup in serverless environments.
  */
 export async function closeRedisConnection(): Promise<void> {
     const client = globalRedisClient;
     globalRedisClient = null;
+    globalRedisConnectPromise = null;
     if (!client) {
         return;
     }

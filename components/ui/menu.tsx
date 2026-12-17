@@ -29,12 +29,12 @@ export function MenuPopup({
     className,
     children,
     "data-slot": dataSlot = "menu-popup",
-    align = "center",
+    align,
     alignOffset,
     anchor,
     collisionAvoidance,
     positionMethod,
-    side = "bottom",
+    side,
     sideOffset = 4,
     portalProps,
     ...props
@@ -249,7 +249,7 @@ export function MenuSubPopup({
     anchor,
     collisionAvoidance,
     positionMethod,
-    sideOffset = 0,
+    sideOffset,
     portalProps,
     ...props
 }: MenuSubPopupProps) {

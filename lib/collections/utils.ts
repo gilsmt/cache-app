@@ -1,7 +1,6 @@
 import * as z from "zod";
 import type { ArtifactHost } from "@/lib/artifacts/host";
-import { getArtifactHost } from "@/lib/artifacts/host";
-import { unique } from "@/lib/common/array";
+import { ARTIFACT_HOSTS, getArtifactHost } from "@/lib/artifacts/host";
 import { ACTION_STATUS, SORT_ASC } from "@/lib/common/constants";
 import { normalizeWhitespace } from "@/lib/common/string";
 import type { Prisma } from "@/prisma/client/client";
@@ -138,9 +137,10 @@ export function toLibraryCollectionSummary(
     collection: LibraryCollectionTagRecord,
     items: Array<{ kind: ArtifactKind; url: string | null }>
 ): LibraryCollectionSummary {
+    const hosts = new Set(items.map(getArtifactHost));
     return {
         ...toLibraryCollectionTag(collection),
         itemCount: items.length,
-        hosts: unique(items.map(getArtifactHost)),
+        hosts: ARTIFACT_HOSTS.filter((host) => hosts.has(host)),
     };
 }

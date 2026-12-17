@@ -22,8 +22,11 @@ import {
 } from "@/components/ui/dialog";
 import { CrownFilledIcon } from "@/components/ui/icons";
 
+const UPGRADE_POLL_INTERVAL_MS = 2000;
+const UPGRADE_POLL_MAX_ATTEMPTS = 5;
+
 export function SuccessfulUpgradeDialog() {
-    const { mutate: refreshAccess } = useSubscriptionAccess();
+    const { hasAccess, mutate: refreshAccess } = useSubscriptionAccess();
     const [upgraded, setUpgraded] = useQueryState(
         UPGRADED_SEARCH_PARAM,
         parseAsString.withOptions({ history: "replace", scroll: false })
@@ -32,10 +35,23 @@ export function SuccessfulUpgradeDialog() {
     const isOpen = upgraded === UPGRADED_SEARCH_VALUE;
 
     React.useEffect(() => {
-        if (isOpen) {
-            refreshAccess();
+        if (!isOpen) {
+            return;
         }
-    }, [isOpen, refreshAccess]);
+        refreshAccess();
+        if (hasAccess) {
+            return;
+        }
+        let attempts = 0;
+        const intervalId = setInterval(() => {
+            attempts += 1;
+            refreshAccess();
+            if (attempts >= UPGRADE_POLL_MAX_ATTEMPTS) {
+                clearInterval(intervalId);
+            }
+        }, UPGRADE_POLL_INTERVAL_MS);
+        return () => clearInterval(intervalId);
+    }, [hasAccess, isOpen, refreshAccess]);
 
     const handleOpenChange = useStableCallback((open: boolean) => {
         if (!open) {

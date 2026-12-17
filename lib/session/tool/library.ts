@@ -2,13 +2,13 @@ import { tool } from "ai";
 import * as z from "zod";
 import { getArtifactNotePreview } from "@/lib/artifacts/display";
 import { ARTIFACT_HOSTS, getArtifactHost } from "@/lib/artifacts/host";
-import { ARTIFACT_COLLECTIONS_INCLUDE } from "@/lib/artifacts/record";
 import {
     buildArtifactDomainFilter,
     buildArtifactHostFilter,
     resolveArtifactPageQuery,
 } from "@/lib/artifacts/search";
 import { mapMembershipRelations } from "@/lib/collections/utils";
+import { SORT_ASC } from "@/lib/common/constants";
 import { getMarkdownPlainText } from "@/lib/common/markdown";
 import { splitWords } from "@/lib/common/string";
 import { parseDisplayUrl } from "@/lib/common/url";
@@ -126,7 +126,20 @@ async function searchAssistantLibrary(args: {
     });
     const items = await prisma.artifact.findMany({
         ...query,
-        include: ARTIFACT_COLLECTIONS_INCLUDE,
+        select: {
+            caption: true,
+            contentMarkdown: true,
+            createdAt: true,
+            id: true,
+            kind: true,
+            memberships: {
+                orderBy: { collection: { name: SORT_ASC } },
+                select: { collection: { select: { name: true } } },
+            },
+            postedAt: true,
+            updatedAt: true,
+            url: true,
+        },
     });
 
     const truncated = items.length > limit;

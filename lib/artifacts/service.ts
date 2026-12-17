@@ -24,8 +24,8 @@ import {
 } from "./link";
 import type { ArtifactWithCollections } from "./record";
 import {
-    ARTIFACT_COLLECTIONS_INCLUDE,
     ARTIFACT_LIST_ORDER,
+    ARTIFACT_WITH_COLLECTIONS_SELECT,
     toArtifactsWithCollections,
     toArtifactWithCollections,
 } from "./record";
@@ -87,7 +87,7 @@ export async function toggleArtifactFavorite({
             data: {
                 favoritedAt: existing.favoritedAt ? null : new Date(),
             },
-            include: ARTIFACT_COLLECTIONS_INCLUDE,
+            select: ARTIFACT_WITH_COLLECTIONS_SELECT,
             where: {
                 deletedAt: null,
                 favoritedAt: existing.favoritedAt ? { not: null } : null,
@@ -105,7 +105,7 @@ export async function findArtifactById(args: {
     userId: string;
 }) {
     const item = await prisma.artifact.findFirst({
-        include: ARTIFACT_COLLECTIONS_INCLUDE,
+        select: ARTIFACT_WITH_COLLECTIONS_SELECT,
         where: { deletedAt: null, id: args.itemId, userId: args.userId },
     });
     return item ? toArtifactWithCollections(item) : null;
@@ -120,7 +120,7 @@ export async function getArtifactsByIds(args: {
     items: ArtifactWithCollections[];
 }> {
     const rows = await prisma.artifact.findMany({
-        include: ARTIFACT_COLLECTIONS_INCLUDE,
+        select: ARTIFACT_WITH_COLLECTIONS_SELECT,
         where: {
             id: { in: args.itemIds },
             userId: args.userId,
@@ -171,7 +171,7 @@ export async function listArtifacts(args: {
     );
     const [items, totalItemCount] = await Promise.all([
         prisma.artifact.findMany({
-            include: ARTIFACT_COLLECTIONS_INCLUDE,
+            select: ARTIFACT_WITH_COLLECTIONS_SELECT,
             orderBy: ARTIFACT_LIST_ORDER,
             take: limit,
             where,
@@ -192,7 +192,7 @@ async function findArtifactNoteById(
     tx: Prisma.TransactionClient
 ): Promise<ArtifactWithCollections | null> {
     const item = await tx.artifact.findFirst({
-        include: ARTIFACT_COLLECTIONS_INCLUDE,
+        select: ARTIFACT_WITH_COLLECTIONS_SELECT,
         where: {
             deletedAt: null,
             id: itemId,
@@ -241,6 +241,7 @@ export function createArtifactNote(
                             },
                         },
                     },
+                    select: { id: true },
                     where: { id },
                 });
             }
@@ -402,7 +403,7 @@ export function saveArtifactLink(args: {
             }
         }
         const existing = await tx.artifact.findUniqueOrThrow({
-            include: ARTIFACT_COLLECTIONS_INCLUDE,
+            select: ARTIFACT_WITH_COLLECTIONS_SELECT,
             where: { id: identity.id },
         });
         const existingCollectionIds = new Set(
@@ -442,7 +443,7 @@ export function saveArtifactLink(args: {
                                     },
                                 },
                   },
-                  include: ARTIFACT_COLLECTIONS_INCLUDE,
+                  select: ARTIFACT_WITH_COLLECTIONS_SELECT,
                   where: { id: identity.id, userId: args.userId },
               })
             : existing;

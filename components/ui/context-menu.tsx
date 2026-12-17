@@ -35,8 +35,8 @@ export function ContextMenuPopup({
     alignOffset,
     anchor,
     positionMethod,
-    side = "bottom",
-    sideOffset = 0,
+    side,
+    sideOffset,
     portalProps,
     ...props
 }: ContextMenuPopupProps) {
@@ -183,7 +183,7 @@ export function ContextMenuSubPopup({
     alignOffset,
     anchor,
     positionMethod,
-    sideOffset = 0,
+    sideOffset,
     portalProps,
     ...props
 }: ContextMenuSubPopupProps) {
