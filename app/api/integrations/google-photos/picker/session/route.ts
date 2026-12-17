@@ -10,20 +10,11 @@ import {
 } from "@/lib/integrations/sources/google-photos/api";
 import { mapPickerSessionToViewModel } from "@/lib/integrations/sources/google-photos/service";
 import {
-    GOOGLE_PHOTOS_PERMISSION_MESSAGE,
     GOOGLE_PHOTOS_PICKER_SCOPE,
+    googlePhotosErrorResponse,
 } from "@/lib/integrations/sources/google-photos/shared";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
-
-function photosAuthErrorResponse(error: IntegrationApiError): Response {
-    const status = error.data.status ?? 500;
-    const message =
-        status === 401 || status === 403
-            ? GOOGLE_PHOTOS_PERMISSION_MESSAGE
-            : error.message;
-    return Response.json({ error: message }, { status });
-}
 
 function isPhotosAuthFailure(error: unknown): error is IntegrationApiError {
     return (
@@ -60,7 +51,7 @@ export async function POST() {
                     IntegrationApiError.isInstance(error) &&
                     error.data.integrationId === "google-photos"
                 ) {
-                    return photosAuthErrorResponse(error);
+                    return googlePhotosErrorResponse(error);
                 }
                 throw error;
             }
@@ -75,7 +66,7 @@ export async function POST() {
     }
 
     if (lastPhotosAuthError) {
-        return photosAuthErrorResponse(lastPhotosAuthError);
+        return googlePhotosErrorResponse(lastPhotosAuthError);
     }
 
     return Response.json(
@@ -131,7 +122,7 @@ export async function GET(request: Request) {
             IntegrationApiError.isInstance(error) &&
             error.data.integrationId === "google-photos"
         ) {
-            return photosAuthErrorResponse(error);
+            return googlePhotosErrorResponse(error);
         }
         throw error;
     }

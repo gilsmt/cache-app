@@ -1,4 +1,5 @@
 import * as z from "zod";
+import type { IntegrationApiError } from "@/lib/integrations/error";
 
 export const DURATION_SECONDS_PATTERN = /^(\d+)(\.\d+)?s$/u;
 
@@ -62,6 +63,17 @@ export const GOOGLE_PHOTOS_PICKER_SCOPE =
 
 export const GOOGLE_PHOTOS_PERMISSION_MESSAGE =
     "Your Google account needs Photos permission. Reconnect Google to grant it.";
+
+export function googlePhotosErrorResponse(
+    error: IntegrationApiError
+): Response {
+    const status = error.data.status ?? 500;
+    const message =
+        status === 401 || status === 403
+            ? GOOGLE_PHOTOS_PERMISSION_MESSAGE
+            : error.message;
+    return Response.json({ error: message }, { status });
+}
 
 export const SessionCreateResponseSchema = z.object({
     accountId: z.string().min(1),

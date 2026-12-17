@@ -13,7 +13,7 @@ import {
     collectGooglePhotosImportCandidates,
     importGooglePhotosCandidates,
 } from "@/lib/integrations/sources/google-photos/service";
-import { GOOGLE_PHOTOS_PERMISSION_MESSAGE } from "@/lib/integrations/sources/google-photos/shared";
+import { googlePhotosErrorResponse } from "@/lib/integrations/sources/google-photos/shared";
 import { scheduleSmartCollections } from "@/lib/session/collections/schedule";
 
 const log = createLogger("integrations:google-photos:picker-import");
@@ -99,12 +99,7 @@ export async function POST(request: Request) {
             IntegrationApiError.isInstance(error) &&
             error.data.integrationId === "google-photos"
         ) {
-            const status = error.data.status ?? 500;
-            const message =
-                status === 401 || status === 403
-                    ? GOOGLE_PHOTOS_PERMISSION_MESSAGE
-                    : error.message;
-            return Response.json({ error: message }, { status });
+            return googlePhotosErrorResponse(error);
         }
         throw error;
     }
