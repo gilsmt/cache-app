@@ -176,12 +176,12 @@ function useSidePanelTriggerTitle(isOpen: boolean) {
     const gt = useGT();
     const controlKey = useSystemControlKey();
     if (!controlKey) {
-        return isOpen ? gt("Close preview") : gt("Open preview");
+        return isOpen ? gt`Close preview` : gt`Open preview`;
     }
     const shortcut = `${controlKey}J / ${controlKey}I`;
     return isOpen
-        ? gt("Close preview ({shortcut})", { shortcut })
-        : gt("Open preview ({shortcut})", { shortcut });
+        ? gt`Close preview (${{ shortcut }})`
+        : gt`Open preview (${{ shortcut }})`;
 }
 
 const LazyEditor = dynamic(
@@ -920,7 +920,7 @@ export function SidePanelContent() {
     });
 
     useHotkeys("mod+j, mod+i, mod+enter", handleToggleShortcut, {
-        description: gt("Open or close preview"),
+        description: gt`Open or close preview`,
         ignoreEventWhen: isComposingEvent,
         preventDefault: true,
     });
@@ -1020,7 +1020,7 @@ export function SidePanelContent() {
     return (
         <aside
             aria-hidden={!isOpen}
-            aria-label={gt("Preview")}
+            aria-label={gt`Preview`}
             className={cn(
                 "group/side bg-background z-50 flex min-h-0 shrink-0 flex-col overflow-hidden border-s transition-[width,translate,opacity] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
                 "fixed inset-y-0 right-0 w-[calc(100%-3rem)] max-w-lg max-lg:data-[state=collapsed]:translate-x-full",
@@ -1067,7 +1067,7 @@ export function SidePanelTrigger() {
     return (
         <Button
             aria-expanded={isOpen}
-            aria-label={isOpen ? gt("Close preview") : gt("Open preview")}
+            aria-label={isOpen ? gt`Close preview` : gt`Open preview`}
             className={cn(
                 "fixed top-2 right-0.5 z-50 opacity-80 hover:opacity-100 lg:right-2",
                 isOpen ? "cursor-e-resize" : "cursor-w-resize"
@@ -1310,7 +1310,7 @@ function SidePanelRecentItem({ item }: SidePanelRecentItemProps) {
     return (
         <li>
             <Button
-                aria-label={gt("Open {title} in Side", { title })}
+                aria-label={gt`Open ${{ title }} in Side`}
                 className="w-full justify-start text-left"
                 onClick={handleOpen}
                 size="sm"
@@ -1342,7 +1342,7 @@ function SidePanelTabsList({
             <ScrollAreaRoot className="h-fit min-w-0 flex-1">
                 <Tabs.List
                     activateOnFocus
-                    aria-label={gt("Preview tabs")}
+                    aria-label={gt`Preview tabs`}
                     className="min-w-full"
                     render={<ScrollAreaViewport />}
                     tabIndex={-1}
@@ -1385,11 +1385,11 @@ function SidePanelTabsListItem({
     if (normalizedTitle) {
         title = normalizedTitle;
     } else if (item.type === "note") {
-        title = item.note ? gt("Untitled") : gt("New");
+        title = item.note ? gt`Untitled` : gt`New`;
     } else {
-        title = gt("Preview");
+        title = gt`Preview`;
     }
-    const closeLabel = gt("Close {title}", { title });
+    const closeLabel = gt`Close ${{ title }}`;
 
     const handleRemove = useStableCallback(() => {
         requestCloseTab(item);
@@ -1498,7 +1498,7 @@ function SidePanelTabCopyLinkButton({ url }: SidePanelTabCopyLinkButtonProps) {
 
     const handleCopy = useStableCallback(() => copyToClipboard(url));
 
-    const label = isCopied ? gt("Link copied") : gt("Copy link");
+    const label = isCopied ? gt`Link copied` : gt`Copy link`;
 
     return (
         <Button
@@ -1521,7 +1521,7 @@ function SidePanelTabNewMenu() {
     const gt = useGT();
     const recentItems = useRecentSideItems();
 
-    const triggerLabel = gt("Open recent tabs");
+    const triggerLabel = gt`Open recent tabs`;
 
     const handleCreateNote = useStableCallback(() => openSideNote(null));
 
@@ -1584,9 +1584,7 @@ function SidePanelNewMenuItem({ item }: SidePanelNewMenuItemProps) {
                 className="text-muted-foreground size-4 shrink-0"
             />
             <span className="min-w-0 flex-1 truncate">{label}</span>
-            <span className="sr-only">
-                {gt("Open {title} in Side", { title })}
-            </span>
+            <span className="sr-only">{gt`Open ${{ title }} in Side`}</span>
         </MenuItem>
     );
 }

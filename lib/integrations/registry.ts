@@ -15,7 +15,8 @@
  * asserts both sides agree at boot, and `registry.test.ts` asserts the
  * registry agrees with itself. Treat a shipped integration ID as immutable.
  */
-import { msg } from "gt-next";
+import type { Msg } from "gt-next";
+import { msg, n, part, plural } from "gt-next";
 import { CACHE_EXTENSION_DOWNLOAD_URL } from "@/lib/common/constants";
 
 export type IntegrationDirection = "destination" | "source";
@@ -61,16 +62,16 @@ interface SyncBehaviorBase {
      * Optional notice shown when the run reports partial failures. The
      * route reports them in an `errors` array.
      */
-    failureMessage?: string;
+    failureMessage?: string | Msg;
     /**
-     * ICU template rendered with the imported count, for example
-     * `"Imported {count, plural, one {# pin} other {# pins}}."`.
+     * Builds the success notice for a run from its imported count, for
+     * example `Imported 3 pins.`.
      */
-    successMessage: string;
+    successMessage: (count: number) => string | Msg;
 }
 
 export interface RouteSyncBehavior extends SyncBehaviorBase {
-    errorMessage: string;
+    errorMessage: string | Msg;
     kind: "route";
     method: "POST";
     path: string;
@@ -122,7 +123,7 @@ type IntegrationBehaviorForRole<TRole extends IntegrationActionRole> = Extract<
 export type IntegrationAction = {
     [TRole in IntegrationActionRole]: {
         behavior: IntegrationBehaviorForRole<TRole>;
-        label?: string;
+        label?: string | Msg;
         role: TRole;
         visibleWhen?: "always" | "connected" | "disconnected";
     };
@@ -135,9 +136,9 @@ export interface IntegrationDefinition {
      * means the integration never holds a connection.
      */
     connectedWhen: readonly IntegrationConnectionSignal[];
-    description: string;
+    description: string | Msg;
     direction: IntegrationDirection;
-    hint: string;
+    hint: string | Msg;
     hosts?: readonly string[];
     id: string;
     image?: string;
@@ -161,7 +162,7 @@ const LIBRARY_CALLBACK_URL = "/library";
  * the import pipeline, not the provider.
  */
 export const SYNC_NOTICE_MESSAGES = {
-    truncated: msg("Some items couldn't be fetched this run."),
+    truncated: msg`Some items couldn't be fetched this run.`,
 } as const;
 
 /**
@@ -182,13 +183,18 @@ export const INTEGRATION_DEFINITIONS = [
             },
             {
                 behavior: {
-                    errorMessage: msg("Could not import bookmarks from X."),
+                    errorMessage: msg`Could not import bookmarks from X.`,
                     kind: "route",
                     method: "POST",
                     path: "/api/integrations/x/import",
-                    successMessage: msg(
-                        "Imported {count, plural, one {# bookmark} other {# bookmarks}}."
-                    ),
+                    successMessage: (count) =>
+                        msg`Imported ${plural(
+                            { count },
+                            {
+                                one: part`${n} bookmark`,
+                                other: part`${n} bookmarks`,
+                            }
+                        )}.`,
                 },
                 role: "sync",
                 visibleWhen: "connected",
@@ -200,9 +206,9 @@ export const INTEGRATION_DEFINITIONS = [
                 providerId: "x",
             },
         ],
-        description: msg("Posts you save to Bookmarks"),
+        description: msg`Posts you save to Bookmarks`,
         direction: "source",
-        hint: msg("Import your X Bookmarks into Cache."),
+        hint: msg`Import your X Bookmarks into Cache.`,
         id: "x",
         label: "X",
         hosts: ["x.com", "twitter.com", "mobile.twitter.com", "mobile.x.com"],
@@ -220,11 +226,9 @@ export const INTEGRATION_DEFINITIONS = [
             },
         ],
         connectedWhen: [],
-        description: msg("Bookmarks you save in your browser"),
+        description: msg`Bookmarks you save in your browser`,
         direction: "source",
-        hint: msg(
-            "The best way to use the Cache App. Use the Cache extension to import Chrome bookmarks. Browser edits and deletions leave your existing saves in Cache."
-        ),
+        hint: msg`The best way to use the Cache App. Use the Cache extension to import Chrome bookmarks. Browser edits and deletions leave your existing saves in Cache.`,
         id: "chrome",
         label: "Chrome",
         syncable: true,
@@ -242,11 +246,9 @@ export const INTEGRATION_DEFINITIONS = [
             },
         ],
         connectedWhen: [],
-        description: msg("Videos you save to playlists"),
+        description: msg`Videos you save to playlists`,
         direction: "source",
-        hint: msg(
-            'Go to your Watch Later playlist, open the Cache extension popup, and press "Import page" to import the videos.'
-        ),
+        hint: msg`Go to your Watch Later playlist, open the Cache extension popup, and press "Import page" to import the videos.`,
         id: "youtube",
         label: "YouTube",
         hosts: [
@@ -270,11 +272,9 @@ export const INTEGRATION_DEFINITIONS = [
             },
         ],
         connectedWhen: [],
-        description: msg("Posts you save to Favorites"),
+        description: msg`Posts you save to Favorites`,
         direction: "source",
-        hint: msg(
-            'Go to your saved posts, open the Cache extension popup, and press "Import page" to import them.'
-        ),
+        hint: msg`Go to your saved posts, open the Cache extension popup, and press "Import page" to import them.`,
         id: "instagram",
         label: "Instagram",
         hosts: ["instagram.com"],
@@ -293,11 +293,9 @@ export const INTEGRATION_DEFINITIONS = [
             },
         ],
         connectedWhen: [],
-        description: msg("Videos you save to Favorites"),
+        description: msg`Videos you save to Favorites`,
         direction: "source",
-        hint: msg(
-            'Go to your favorites, open the Cache extension popup, and press "Import page" to import them.'
-        ),
+        hint: msg`Go to your favorites, open the Cache extension popup, and press "Import page" to import them.`,
         id: "tiktok",
         label: "TikTok",
         hosts: ["tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"],
@@ -317,11 +315,16 @@ export const INTEGRATION_DEFINITIONS = [
             {
                 behavior: {
                     kind: "google-photos-picker",
-                    successMessage: msg(
-                        "Imported {count, plural, one {# item} other {# items}}."
-                    ),
+                    successMessage: (count) =>
+                        msg`Imported ${plural(
+                            { count },
+                            {
+                                one: part`${n} item`,
+                                other: part`${n} items`,
+                            }
+                        )}.`,
                 },
-                label: msg("Open"),
+                label: msg`Open`,
                 role: "sync",
                 visibleWhen: "connected",
             },
@@ -332,9 +335,9 @@ export const INTEGRATION_DEFINITIONS = [
                 providerId: "google",
             },
         ],
-        description: msg("Photos and albums you star"),
+        description: msg`Photos and albums you star`,
         direction: "source",
-        hint: msg("Import your favorite photos and albums from Google Photos."),
+        hint: msg`Import your favorite photos and albums from Google Photos.`,
         id: "google-photos",
         label: "Google Photos",
         syncable: true,
@@ -352,16 +355,19 @@ export const INTEGRATION_DEFINITIONS = [
             },
             {
                 behavior: {
-                    errorMessage: msg("Could not import pins from Pinterest."),
-                    failureMessage: msg(
-                        "Some Pinterest boards could not be imported."
-                    ),
+                    errorMessage: msg`Could not import pins from Pinterest.`,
+                    failureMessage: msg`Some Pinterest boards could not be imported.`,
                     kind: "route",
                     method: "POST",
                     path: "/api/integrations/pinterest/import",
-                    successMessage: msg(
-                        "Imported {count, plural, one {# pin} other {# pins}}."
-                    ),
+                    successMessage: (count) =>
+                        msg`Imported ${plural(
+                            { count },
+                            {
+                                one: part`${n} pin`,
+                                other: part`${n} pins`,
+                            }
+                        )}.`,
                 },
                 role: "sync",
                 visibleWhen: "connected",
@@ -373,9 +379,9 @@ export const INTEGRATION_DEFINITIONS = [
                 providerId: "pinterest",
             },
         ],
-        description: msg("Pins you save to boards"),
+        description: msg`Pins you save to boards`,
         direction: "source",
-        hint: msg("Import pins from your Pinterest boards."),
+        hint: msg`Import pins from your Pinterest boards.`,
         id: "pinterest",
         label: "Pinterest",
         hosts: ["pinterest.com", "pin.it"],
@@ -394,15 +400,18 @@ export const INTEGRATION_DEFINITIONS = [
             },
             {
                 behavior: {
-                    errorMessage: msg(
-                        "Could not import saved posts from Reddit."
-                    ),
+                    errorMessage: msg`Could not import saved posts from Reddit.`,
                     kind: "route",
                     method: "POST",
                     path: "/api/integrations/reddit/import",
-                    successMessage: msg(
-                        "Imported {count, plural, one {# saved item} other {# saved items}}."
-                    ),
+                    successMessage: (count) =>
+                        msg`Imported ${plural(
+                            { count },
+                            {
+                                one: part`${n} saved item`,
+                                other: part`${n} saved items`,
+                            }
+                        )}.`,
                 },
                 role: "sync",
                 visibleWhen: "connected",
@@ -414,11 +423,9 @@ export const INTEGRATION_DEFINITIONS = [
                 providerId: "reddit",
             },
         ],
-        description: msg("Posts and comments you save"),
+        description: msg`Posts and comments you save`,
         direction: "source",
-        hint: msg(
-            "Import posts and comments you saved on Reddit. Reddit only serves about the 1,000 most recent saves, so older ones are never fetched."
-        ),
+        hint: msg`Import posts and comments you saved on Reddit. Reddit only serves about the 1,000 most recent saves, so older ones are never fetched.`,
         id: "reddit",
         label: "Reddit",
         hosts: ["reddit.com", "old.reddit.com", "redd.it"],
@@ -437,15 +444,18 @@ export const INTEGRATION_DEFINITIONS = [
             },
             {
                 behavior: {
-                    errorMessage: msg(
-                        "Could not import starred repositories from GitHub."
-                    ),
+                    errorMessage: msg`Could not import starred repositories from GitHub.`,
                     kind: "route",
                     method: "POST",
                     path: "/api/integrations/github/import",
-                    successMessage: msg(
-                        "Imported {count, plural, one {# repository} other {# repositories}}."
-                    ),
+                    successMessage: (count) =>
+                        msg`Imported ${plural(
+                            { count },
+                            {
+                                one: part`${n} repository`,
+                                other: part`${n} repositories`,
+                            }
+                        )}.`,
                 },
                 role: "sync",
                 visibleWhen: "connected",
@@ -457,9 +467,9 @@ export const INTEGRATION_DEFINITIONS = [
                 providerId: "github",
             },
         ],
-        description: msg("Repositories you star"),
+        description: msg`Repositories you star`,
         direction: "source",
-        hint: msg("Import repositories you've starred on GitHub."),
+        hint: msg`Import repositories you've starred on GitHub.`,
         id: "github",
         label: "GitHub",
         hosts: ["github.com"],
@@ -483,11 +493,9 @@ export const INTEGRATION_DEFINITIONS = [
                 providerId: "notion",
             },
         ],
-        description: msg("Pages you export from Cache"),
+        description: msg`Pages you export from Cache`,
         direction: "destination",
-        hint: msg(
-            "Connect Notion to send Cache notes and collections into your workspace."
-        ),
+        hint: msg`Connect Notion to send Cache notes and collections into your workspace.`,
         id: "notion",
         label: "Notion",
         syncable: false,
@@ -498,7 +506,7 @@ export const INTEGRATION_DEFINITIONS = [
                 behavior: {
                     kind: "rss-manage",
                 },
-                label: msg("Add feed"),
+                label: msg`Add feed`,
                 role: "connect",
                 visibleWhen: "disconnected",
             },
@@ -506,20 +514,25 @@ export const INTEGRATION_DEFINITIONS = [
                 behavior: {
                     kind: "rss-manage",
                 },
-                label: msg("Manage"),
+                label: msg`Manage`,
                 role: "connect",
                 visibleWhen: "connected",
             },
             {
                 behavior: {
-                    errorMessage: msg("Could not refresh RSS feeds."),
-                    failureMessage: msg("Some feeds could not be refreshed."),
+                    errorMessage: msg`Could not refresh RSS feeds.`,
+                    failureMessage: msg`Some feeds could not be refreshed.`,
                     kind: "route",
                     method: "POST",
                     path: "/api/integrations/rss/check",
-                    successMessage: msg(
-                        "Imported {count, plural, one {# entry} other {# entries}}."
-                    ),
+                    successMessage: (count) =>
+                        msg`Imported ${plural(
+                            { count },
+                            {
+                                one: part`${n} entry`,
+                                other: part`${n} entries`,
+                            }
+                        )}.`,
                 },
                 role: "sync",
                 visibleWhen: "connected",
@@ -530,11 +543,9 @@ export const INTEGRATION_DEFINITIONS = [
                 kind: "rss-feed",
             },
         ],
-        description: msg("Feeds you follow"),
+        description: msg`Feeds you follow`,
         direction: "source",
-        hint: msg(
-            "Add RSS feeds to import new posts into your library automatically. Set up automations to summarize new posts or bring you the updates that matter."
-        ),
+        hint: msg`Add RSS feeds to import new posts into your library automatically. Set up automations to summarize new posts or bring you the updates that matter.`,
         id: "rss",
         label: "RSS",
         syncable: true,
@@ -546,16 +557,14 @@ export const INTEGRATION_DEFINITIONS = [
                     kind: "copy-prompt",
                     path: "/mcp/prompt",
                 },
-                label: msg("Copy prompt"),
+                label: msg`Copy prompt`,
                 role: "copy",
             },
         ],
         connectedWhen: [],
-        description: msg("Agent access to your library"),
+        description: msg`Agent access to your library`,
         direction: "destination",
-        hint: msg(
-            "Give AI agents access to your library via the Model Context Protocol."
-        ),
+        hint: msg`Give AI agents access to your library via the Model Context Protocol.`,
         id: "mcp",
         label: "MCP",
         syncable: false,
@@ -571,11 +580,9 @@ export const INTEGRATION_DEFINITIONS = [
             },
         ],
         connectedWhen: [],
-        description: msg("Markdown files on your computer"),
+        description: msg`Markdown files on your computer`,
         direction: "source",
-        hint: msg(
-            "Import Markdown files from Obsidian, Bear, Apple Notes exports, or hand-authored folders on your computer."
-        ),
+        hint: msg`Import Markdown files from Obsidian, Bear, Apple Notes exports, or hand-authored folders on your computer.`,
         id: "markdown",
         label: "Markdown",
         syncable: false,

@@ -21,10 +21,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
     return {
         ...buildPageMetadata({
-            description: gt("Sign in to access your bookmark library."),
+            description: gt`Sign in to access your bookmark library.`,
             locale,
             path: "/signin",
-            title: gt("Sign in"),
+            title: gt`Sign in`,
         }),
         robots: {
             follow: false,

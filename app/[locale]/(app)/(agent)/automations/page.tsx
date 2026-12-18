@@ -22,12 +22,10 @@ export async function generateMetadata({
 
     return {
         ...buildPageMetadata({
-            description: gt(
-                "Manage lightweight automations that organize and summarize your saved content."
-            ),
+            description: gt`Manage lightweight automations that organize and summarize your saved content.`,
             locale,
             path: "/automations",
-            title: gt("Automations"),
+            title: gt`Automations`,
         }),
         robots: {
             follow: false,

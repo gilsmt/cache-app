@@ -16,14 +16,11 @@ export async function generateMetadata({
     const gt = await getGT();
 
     return buildPageMetadata({
-        description: gt(
-            "Legal documents, policies, and disclosures for {appName}.",
-            { appName: APP_NAME }
-        ),
+        description: gt`Legal documents, policies, and disclosures for ${{ appName: APP_NAME }}.`,
         keywords: ["legal", "policies", APP_NAME],
         locale,
         path: "/legal",
-        title: gt("Legal"),
+        title: gt`Legal`,
     });
 }
 

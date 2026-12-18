@@ -135,7 +135,7 @@ export function ShortcutsDialog({ children }: React.PropsWithChildren) {
     const gt = useGT();
     const [handle] = React.useState(() => DialogPrimitive.createHandle());
 
-    const shortcutsPanelDescription = gt("Open keyboard shortcuts panel");
+    const shortcutsPanelDescription = gt`Open keyboard shortcuts panel`;
 
     useHotkeys("mod+/, shift+?", () => handle.open(null), {
         description: shortcutsPanelDescription,
@@ -183,14 +183,11 @@ function ShortcutsDialogContent({
     const { hotkeys } = useHotkeysContext();
 
     // Heuristic: assumes the fixed words precede {label} in every locale.
-    const navigationDescriptionPrefixLowerCase = gt("Navigate to {label}", {
-        label: "",
-    })
-        .trim()
-        .toLowerCase();
+    const navigationDescriptionPrefixLowerCase =
+        gt`Navigate to ${{ label: "" }}`.trim().toLowerCase();
     const navigationDescriptions = new Set([
-        gt("Expand or collapse sidebar"),
-        gt("Open or close preview"),
+        gt`Expand or collapse sidebar`,
+        gt`Open or close preview`,
     ]);
 
     const hotkeysByDescription = new Map<string, string[]>();
@@ -212,10 +209,10 @@ function ShortcutsDialogContent({
     }
 
     const groupsByName: Record<ShortcutGroupName, ShortcutGroup> = {
-        general: { items: [], label: gt("General"), name: "general" },
+        general: { items: [], label: gt`General`, name: "general" },
         navigation: {
             items: [],
-            label: gt("Navigation"),
+            label: gt`Navigation`,
             name: "navigation",
         },
     };
@@ -251,8 +248,8 @@ function ShortcutsDialogContent({
                     />
                 </AutocompleteStartAddon>
                 <AutocompleteInput
-                    aria-label={gt("Search shortcuts")}
-                    placeholder={gt("Search shortcuts")}
+                    aria-label={gt`Search shortcuts`}
+                    placeholder={gt`Search shortcuts`}
                 />
             </AutocompleteInputGroup>
             <AutocompleteEmpty>

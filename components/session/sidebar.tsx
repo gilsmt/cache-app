@@ -45,25 +45,25 @@ import {
 
 const LIBRARY_NAVIGATION = {
     href: "/library",
-    label: msg("Library"),
+    label: msg`Library`,
     shortcutKeys: "mod+alt+h",
 };
 
 const AUTOMATIONS_NAVIGATION = {
     href: "/automations",
-    label: msg("Automations"),
+    label: msg`Automations`,
     shortcutKeys: "mod+alt+a",
 };
 
 const COMMENTS_NAVIGATION = {
     href: "/comments",
-    label: msg("Comments"),
+    label: msg`Comments`,
     shortcutKeys: "mod+alt+c",
 };
 
 const DELETED_NAVIGATION = {
     href: "/deleted",
-    label: msg("Recently deleted"),
+    label: msg`Recently deleted`,
     shortcutKeys: "mod+alt+r",
 };
 
@@ -132,7 +132,7 @@ export function SidebarNavigation({
                         </SidebarLinkItem>
                         <NewThreadSidebarLinkItem />
                         <SidebarMenu>
-                            <SidebarMenuTrigger label={msg("More navigation")}>
+                            <SidebarMenuTrigger label={msg`More navigation`}>
                                 <LayoutFreeform aria-hidden />
                                 <SidebarItemValue>
                                     <T context="sidebar.more-menu">More</T>

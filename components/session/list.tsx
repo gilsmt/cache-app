@@ -11,7 +11,7 @@ import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { useTimeout } from "@base-ui/utils/useTimeout";
 import { Markdown } from "@pierre/words/react";
 import { cn } from "cn";
-import { T, useGT, useLocale, Var } from "gt-next";
+import { num, T, useGT, useLocale, Var } from "gt-next";
 import { useLocalizeHref } from "gt-next/link";
 import {
     ArrowDownWideNarrow,
@@ -3906,23 +3906,18 @@ function formatLibraryResultsSummary(
     const filtered = numbers.format(filteredItemCount);
     let summary =
         visibleItemCount === 1
-            ? gt("{filtered} of 1 item", { filtered })
-            : gt("{filtered} of {visible} items", { filtered, visible });
+            ? gt`${{ filtered }} of 1 item`
+            : gt`${{ filtered }} of ${{ visible }} items`;
     if (showsAllVisibleItems) {
         summary =
-            visibleItemCount === 1
-                ? gt("1 item")
-                : gt("{visible} items", { visible });
+            visibleItemCount === 1 ? gt`1 item` : gt`${{ visible }} items`;
     }
 
     if (hiddenItemCount > 0 && !showsAllVisibleItems) {
         summary =
             filteredItemCount === 1
-                ? gt("1 result from {visible} visible", { visible })
-                : gt("{filtered} results from {visible} visible", {
-                      filtered,
-                      visible,
-                  });
+                ? gt`1 result from ${{ visible }} visible`
+                : gt`${{ filtered }} results from ${{ visible }} visible`;
     } else if (
         hiddenItemCount > 0 &&
         visibleItemCount === totalItemCount - hiddenItemCount
@@ -3931,8 +3926,8 @@ function formatLibraryResultsSummary(
         const total = numbers.format(totalItemCount);
         summary =
             visibleItemCount === 1
-                ? gt("1 item of {total}", { total })
-                : gt("{visible} items of {total}", { total, visible });
+                ? gt`1 item of ${{ total }}`
+                : gt`${{ visible }} items of ${{ total }}`;
     }
 
     if (!linkProbe || (linkProbe.total <= 0 && !linkProbe.probeFailed)) {
@@ -3942,16 +3937,13 @@ function formatLibraryResultsSummary(
     const { checked, isActive, probeFailed, total } = linkProbe;
     let progress =
         checked === 1
-            ? gt("Checked 1 link")
-            : gt("Checked {count} links", { count: numbers.format(checked) });
+            ? gt`Checked 1 link`
+            : gt`Checked ${{ count: numbers.format(checked) }} links`;
     if (isActive) {
-        progress = gt("Checking links {checked}/{total}", {
-            checked: numbers.format(checked),
-            total: numbers.format(total),
-        });
+        progress = gt`Checking links ${{ checked: numbers.format(checked) }}/${{ total: numbers.format(total) }}`;
     }
     if (probeFailed) {
-        progress = gt("Couldn't check links right now");
+        progress = gt`Couldn't check links right now`;
     }
 
     const remaining = total - checked;
@@ -3959,9 +3951,7 @@ function formatLibraryResultsSummary(
         const minutesLeft = Math.ceil(
             remaining / LINK_CHECK_ESTIMATED_PER_MINUTE
         );
-        const estimate = gt("~{minutes} min left", {
-            minutes: numbers.format(minutesLeft),
-        });
+        const estimate = gt`~${{ minutes: numbers.format(minutesLeft) }} min left`;
         return `${summary} · ${progress} · ${estimate}`;
     }
     return `${summary} · ${progress}`;
@@ -4587,7 +4577,7 @@ export function ItemsList({
         linkCheckStatus =
             unreachableProbe.total > 0 || unreachableProbe.probeFailed
                 ? resultsSummary
-                : gt("Checking links…");
+                : gt`Checking links…`;
     }
 
     const resolvedAgentViewCount =
@@ -5771,7 +5761,7 @@ function ItemsListGroupTrigger() {
                 data-panel-open={collapsed ? undefined : true}
                 onClick={onToggle}
                 size="lg"
-                title={collapsed ? gt("Expand group") : gt("Collapse group")}
+                title={collapsed ? gt`Expand group` : gt`Collapse group`}
                 variant="ghost"
             >
                 <ChevronDownFilledIcon aria-hidden />
@@ -5805,7 +5795,7 @@ function ItemsListGroupMenu() {
             <MenuTrigger
                 render={
                     <Button
-                        aria-label={gt("Section menu")}
+                        aria-label={gt`Section menu`}
                         size="icon-sm"
                         variant="ghost"
                     >
@@ -5923,8 +5913,8 @@ function ItemsListGroupOverviewContent() {
             >
                 {summary ||
                     (isPending
-                        ? gt("Loading overview…")
-                        : gt("Overview is unavailable right now."))}
+                        ? gt`Loading overview…`
+                        : gt`Overview is unavailable right now.`)}
             </Markdown>
             &nbsp;
             {summary && summary.length > 0 ? (
@@ -5932,7 +5922,7 @@ function ItemsListGroupOverviewContent() {
                     <CopyResponseButton value={summary} />
                     <ReadAloudButton
                         getSpeechText={getMarkdownSpeechText}
-                        label={gt("Read aloud response")}
+                        label={gt`Read aloud response`}
                         value={summary}
                     />
                 </>
@@ -6105,13 +6095,8 @@ function RemoveDuplicatesDialog({
                             collection memberships into the oldest copy.
                         </T>{" "}
                         {count === 1
-                            ? gt(
-                                  "1 duplicate bookmark will move to Recently deleted. The oldest copy stays in your library. Restore the duplicate within 30 days, before permanent deletion."
-                              )
-                            : gt(
-                                  "{count, number} duplicate bookmarks will move to Recently deleted. The oldest copy of each link stays in your library. Restore them within 30 days, before permanent deletion.",
-                                  { count }
-                              )}
+                            ? gt`1 duplicate bookmark will move to Recently deleted. The oldest copy stays in your library. Restore the duplicate within 30 days, before permanent deletion.`
+                            : gt`${num({ count })} duplicate bookmarks will move to Recently deleted. The oldest copy of each link stays in your library. Restore them within 30 days, before permanent deletion.`}
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
@@ -6382,7 +6367,7 @@ function AssistantResponseSuccessPanel({
                         <CopyResponseButton value={markdown} />
                         <ReadAloudButton
                             getSpeechText={getMarkdownSpeechText}
-                            label={gt("Read aloud response")}
+                            label={gt`Read aloud response`}
                             value={markdown}
                         />
                         <ContinueInThreadButton

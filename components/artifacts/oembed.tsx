@@ -130,11 +130,10 @@ export function Oembed({ title, url }: OembedProps) {
     const displayOrigin = parseDisplayUrl(url);
     const isLoading = status === "loading";
     const previewTitle = oembed
-        ? (oembed.title ??
-          gt("{provider} preview", { provider: oembed.provider }))
-        : gt("Preview of {title}", { title: title ?? gt("Preview") });
-    const reloadLabel = gt("Reload preview");
-    const openExternalLabel = gt("Open in new tab");
+        ? (oembed.title ?? gt`${{ provider: oembed.provider }} preview`)
+        : gt`Preview of ${{ title: title ?? gt`Preview` }}`;
+    const reloadLabel = gt`Reload preview`;
+    const openExternalLabel = gt`Open in new tab`;
 
     return (
         <div

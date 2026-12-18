@@ -252,10 +252,7 @@ function getScopeError(
         return null;
     }
 
-    return gt(
-        "Choose {scope} to find saves without a collection, or change the instructions.",
-        { scope: ALL_LIBRARY_OPTION.name }
-    );
+    return gt`Choose ${{ scope: ALL_LIBRARY_OPTION.name }} to find saves without a collection, or change the instructions.`;
 }
 
 function buildAutomationInput(
@@ -404,7 +401,7 @@ export function AutomationComposerDialog({
 
             if (!(formState.title.trim() && formState.prompt.trim())) {
                 updateFormState({
-                    errorMessage: gt("Title and instructions are required."),
+                    errorMessage: gt`Title and instructions are required.`,
                 });
                 return;
             }
@@ -449,9 +446,7 @@ export function AutomationComposerDialog({
                 } catch (error) {
                     log.error("Automation submit action failed", error);
                     updateFormState({
-                        errorMessage: gt(
-                            "We couldn't save this automation. Try again."
-                        ),
+                        errorMessage: gt`We couldn't save this automation. Try again.`,
                     });
                 } finally {
                     submissionPendingRef.current = false;
@@ -794,7 +789,7 @@ function AutomationComposerCollectionCombobox({
             >
                 <ComboboxValue />
             </AutomationComposerOptionTrigger>
-            <ComboboxPopup aria-label={gt("Choose a collection")}>
+            <ComboboxPopup aria-label={gt`Choose a collection`}>
                 <ComboboxInput
                     aria-label="Search collections"
                     placeholder="Collection"
@@ -929,7 +924,7 @@ function AutomationComposerMonthDayCombobox({
             >
                 <ComboboxValue />
             </AutomationComposerOptionTrigger>
-            <ComboboxPopup aria-label={gt("Choose a day of the month")}>
+            <ComboboxPopup aria-label={gt`Choose a day of the month`}>
                 <ComboboxInput
                     aria-label="Search month days"
                     placeholder="Day"
@@ -1044,7 +1039,7 @@ function AutomationComposerTimeCombobox({
             <AutomationComposerOptionTrigger icon={Clock} labelId={labelId}>
                 <ComboboxValue />
             </AutomationComposerOptionTrigger>
-            <ComboboxPopup aria-label={gt("Choose a time")}>
+            <ComboboxPopup aria-label={gt`Choose a time`}>
                 <ComboboxInput
                     aria-label="Search times"
                     onKeyDown={handleKeyDown}

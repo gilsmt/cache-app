@@ -34,10 +34,10 @@ export async function generateMetadata({
     if (!userId) {
         return {
             ...buildPageMetadata({
-                description: gt("Chat with Cache about your saved content."),
+                description: gt`Chat with Cache about your saved content.`,
                 locale,
                 path: `/c/${id}`,
-                title: gt("Chat"),
+                title: gt`Chat`,
             }),
             robots: {
                 follow: false,
@@ -50,7 +50,7 @@ export async function generateMetadata({
         const thread = await getThreadTitle({ threadId: id, userId });
         return {
             ...buildPageMetadata({
-                description: gt("Follow up on this automation run."),
+                description: gt`Follow up on this automation run.`,
                 locale,
                 path: `/c/${thread.id}`,
                 title: thread.title,
@@ -63,10 +63,10 @@ export async function generateMetadata({
     } catch {
         return {
             ...buildPageMetadata({
-                description: gt("Chat with Cache about your saved content."),
+                description: gt`Chat with Cache about your saved content.`,
                 locale,
                 path: `/c/${id}`,
-                title: gt("Chat"),
+                title: gt`Chat`,
             }),
             robots: {
                 follow: false,

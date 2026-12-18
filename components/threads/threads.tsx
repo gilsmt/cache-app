@@ -252,8 +252,8 @@ function useArchiveThread(threadId: string, isArchived: boolean) {
                 );
                 setErrorMessage(
                     isArchived
-                        ? gt("We couldn't archive this chat right now.")
-                        : gt("We couldn't unarchive this chat right now.")
+                        ? gt`We couldn't archive this chat right now.`
+                        : gt`We couldn't unarchive this chat right now.`
                 );
             }
         });
@@ -297,7 +297,7 @@ function useDeleteThread(threadId: string | null, onDeleted: () => void) {
             } catch (error) {
                 log.error("Failed to delete thread", { error, threadId });
                 setFailure({
-                    message: gt("We couldn't delete this chat right now."),
+                    message: gt`We couldn't delete this chat right now.`,
                     threadId,
                 });
             }
@@ -523,7 +523,7 @@ function ThreadsListClear({
 
     const hasActiveFilters =
         textMatchQuery.trim().length > 0 || view !== "exclude-archives";
-    const clearLabel = gt("Clear search and filters");
+    const clearLabel = gt`Clear search and filters`;
 
     const onClick = useStableCallback(onClickProp);
     const handleClick = useStableCallback(
@@ -583,10 +583,10 @@ function ThreadsListCombobox({
     const query = inputValue.trim();
     const normalizedQuery = query.toLowerCase();
     const viewOptions: ThreadListFilterOption[] = [
-        { icon: LayoutList, label: gt("Show all"), value: "show-all" },
+        { icon: LayoutList, label: gt`Show all`, value: "show-all" },
         {
             icon: ArchiveX,
-            label: gt("Exclude archives"),
+            label: gt`Exclude archives`,
             value: "exclude-archives",
         },
     ];
@@ -643,7 +643,7 @@ function ThreadsListCombobox({
         preventDefault: true,
     });
 
-    const filterLabel = gt("Filter chats");
+    const filterLabel = gt`Filter chats`;
 
     return (
         <Combobox
@@ -667,9 +667,7 @@ function ThreadsListCombobox({
                             size="icon-xs"
                             title={
                                 controlKey
-                                    ? gt("Filter chats ({key}F)", {
-                                          key: controlKey,
-                                      })
+                                    ? gt`Filter chats (${{ key: controlKey }}F)`
                                     : filterLabel
                             }
                             variant="ghost"
@@ -689,8 +687,8 @@ function ThreadsListCombobox({
                 side="right"
             >
                 <ComboboxInput
-                    aria-label={gt("Search or filter chats")}
-                    placeholder={gt("Search or filter…")}
+                    aria-label={gt`Search or filter chats`}
+                    placeholder={gt`Search or filter…`}
                     trailing={
                         <Kbd>
                             <CmdKbd />F
@@ -1006,8 +1004,8 @@ function ThreadsListItemActions() {
         setPendingDeleteThreadId(thread.id)
     );
 
-    const label = thread.isArchived ? gt("Unarchive chat") : gt("Archive chat");
-    const deleteLabel = gt("Delete chat");
+    const label = thread.isArchived ? gt`Unarchive chat` : gt`Archive chat`;
+    const deleteLabel = gt`Delete chat`;
 
     return (
         <div className="absolute inline-flex items-center gap-px">
@@ -1155,7 +1153,7 @@ function ThreadsListDeleteDialog() {
                     <DialogDescription>
                         <T>
                             This will permanently delete{" "}
-                            <Var>{thread?.title ?? gt("this chat")}</Var> from
+                            <Var>{thread?.title ?? gt`this chat`}</Var> from
                             Cache.
                         </T>
                     </DialogDescription>

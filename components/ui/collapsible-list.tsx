@@ -118,7 +118,7 @@ export function CollapsibleListHorizontal({
                             &nbsp;more
                         </T>
                     </PopoverTrigger>
-                    <PopoverPopup aria-label={gt("More items")}>
+                    <PopoverPopup aria-label={gt`More items`}>
                         <div className="flex flex-col gap-2">{hidden}</div>
                     </PopoverPopup>
                 </Popover>

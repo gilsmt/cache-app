@@ -113,7 +113,7 @@ function useCommentComposerState(itemId: string) {
             );
             return saved?.contentText ?? "";
         } catch {
-            setSaveError(gt("Could not save your changes. Try again."));
+            setSaveError(gt`Could not save your changes. Try again.`);
             return false;
         }
     }
@@ -281,12 +281,12 @@ function CommentComposerInput() {
 
     return (
         <Textarea
-            aria-label={isEditing ? gt("Edit comment") : gt("Add a comment")}
+            aria-label={isEditing ? gt`Edit comment` : gt`Add a comment`}
             disabled={isLoading}
             maxLength={COMMENT_TEXT_MAX_LENGTH}
             onChange={changeContent}
             onKeyDown={stopPropagationForMenuTextInputKeys}
-            placeholder={gt("Add a comment…")}
+            placeholder={gt`Add a comment…`}
             rows={4}
             size="sm"
             value={content}

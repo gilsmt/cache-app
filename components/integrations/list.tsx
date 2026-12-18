@@ -230,7 +230,7 @@ function useIntegrationActions({
                 showActionStatus({
                     message: getErrorMessage(
                         error,
-                        gt("We couldn't complete this action. Try again.")
+                        gt`We couldn't complete this action. Try again.`
                     ),
                     tone: "error",
                 });
@@ -347,7 +347,7 @@ async function executeIntegrationAction(
             await executeCopyPromptBehavior(behavior);
             return {
                 refresh: false,
-                successMessage: gt("Copied to clipboard."),
+                successMessage: gt`Copied to clipboard.`,
             };
         case "route":
         case "google-photos-picker":
@@ -417,7 +417,7 @@ function IntegrationsList(props: React.ComponentProps<typeof Collapsible>) {
     });
 
     useHotkeys("mod+shift+i", handleIntegrationsListShortcutPress, {
-        description: gt("Toggle integrations panel"),
+        description: gt`Toggle integrations panel`,
         preventDefault: true,
     });
 
@@ -453,8 +453,8 @@ function IntegrationsListTrigger({
                         }
                         title={
                             isIntegrationsListOpen
-                                ? gt("Collapse group")
-                                : gt("Expand group")
+                                ? gt`Collapse group`
+                                : gt`Expand group`
                         }
                     />
                 }

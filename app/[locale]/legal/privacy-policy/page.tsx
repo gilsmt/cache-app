@@ -13,14 +13,11 @@ export async function generateMetadata({
     const gt = await getGT();
 
     return buildPageMetadata({
-        description: gt(
-            "Privacy Policy for {appName} — how we collect, use, and protect personal data.",
-            { appName: APP_NAME }
-        ),
+        description: gt`Privacy Policy for ${{ appName: APP_NAME }} — how we collect, use, and protect personal data.`,
         keywords: ["privacy policy", "data privacy", APP_NAME],
         locale,
         path: "/legal/privacy-policy",
-        title: gt("Privacy Policy"),
+        title: gt`Privacy Policy`,
     });
 }
 

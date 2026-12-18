@@ -358,7 +358,7 @@ export function Thread({
                         </ThreadListErrorBoundary>
                     </StickToBottomContent>
                 </StickToBottomViewport>
-                <StickToBottomButton aria-label={gt("Scroll to bottom")}>
+                <StickToBottomButton aria-label={gt`Scroll to bottom`}>
                     <ArrowDown aria-hidden />
                 </StickToBottomButton>
             </div>
@@ -511,7 +511,7 @@ export function ThreadMessage({
                             <CopyResponseButton value={text} />
                             <ReadAloudButton
                                 getSpeechText={getMarkdownSpeechText}
-                                label={gt("Read aloud response")}
+                                label={gt`Read aloud response`}
                                 value={text}
                             />
                         </>
@@ -716,11 +716,11 @@ function ThreadComposerInput() {
             openOnInputClick={false}
             render={
                 <Textarea
-                    aria-label={gt("Chat message")}
+                    aria-label={gt`Chat message`}
                     className="block w-full text-base sm:text-sm"
                     enterKeyHint="send"
                     isUnstyled
-                    placeholder={gt("Ask Cache")}
+                    placeholder={gt`Ask Cache`}
                     size="sm"
                     style={{ minHeight: "2rem" }}
                     textareaClassName="max-h-[min(30vh,600px)] overflow-y-auto overscroll-y-contain md:max-h-[min(40vh,600px)] pointer-coarse:max-h-[calc(4lh+0.75rem)] md:pointer-coarse:max-h-[calc(4lh+0.75rem)]"

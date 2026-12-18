@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "cn";
+import type { Msg } from "gt-next";
 import { msg, useMessages } from "gt-next";
 import {
     Archive,
@@ -75,17 +76,16 @@ const GRID_FADE_STYLE = {
     WebkitMaskImage: "linear-gradient(to bottom, black 68%, transparent 100%)",
 } as React.CSSProperties;
 
-const LABEL_ADD_NEW = msg("Add new");
-const LABEL_AUTOMATIONS = msg("Automations");
-const LABEL_COLLECTIONS = msg("Collections");
-const LABEL_DISMISS = msg("Dismiss");
-const LABEL_FAVORITES = msg("Favorites");
-const LABEL_INTEGRATIONS = msg("Integrations");
-const LABEL_LIBRARY = msg("Library");
-const LABEL_MORE = msg("More");
-const LABEL_SHOWING = msg("Showing {count} items");
-const LABEL_SMART_COLLECTIONS = msg("Smart Collections");
-const LABEL_SMART_COLLECTIONS_STATE = msg("is active");
+const LABEL_ADD_NEW = msg`Add new`;
+const LABEL_AUTOMATIONS = msg`Automations`;
+const LABEL_COLLECTIONS = msg`Collections`;
+const LABEL_DISMISS = msg`Dismiss`;
+const LABEL_FAVORITES = msg`Favorites`;
+const LABEL_INTEGRATIONS = msg`Integrations`;
+const LABEL_LIBRARY = msg`Library`;
+const LABEL_MORE = msg`More`;
+const LABEL_SMART_COLLECTIONS = msg`Smart Collections`;
+const LABEL_SMART_COLLECTIONS_STATE = msg`is active`;
 
 type PreviewKind =
     | "article"
@@ -111,7 +111,7 @@ interface SceneCard {
     isFeatured?: boolean;
     photo?: PhotoId;
     preview: PreviewKind;
-    title: string;
+    title: string | Msg;
     tone: string;
 }
 
@@ -119,18 +119,18 @@ interface SceneCollection {
     color: string;
     count: number;
     icon: CollectionIconId;
-    name: string;
+    name: string | Msg;
 }
 
 interface SceneCollectionGroup {
     collections: SceneCollection[];
-    label: string;
+    label: string | Msg;
 }
 
 interface SceneSuggestion {
     icon: SuggestionIconId;
     id: string;
-    label: string;
+    label: string | Msg;
     shortcut: string;
 }
 
@@ -138,11 +138,11 @@ interface Scene {
     collectionCount: number;
     collectionGroups: SceneCollectionGroup[];
     columns: SceneCard[][];
-    detail: string;
+    detail: string | Msg;
     favoritesCount: number;
     id: string;
-    label: string;
-    query: string;
+    label: string | Msg;
+    query: string | Msg;
     resultCount: number;
     suggestions: SceneSuggestion[];
 }
@@ -200,28 +200,28 @@ const SCENES: Scene[] = [
                         color: "#EB144C",
                         count: 12,
                         icon: "high",
-                        name: msg("Lisbon, May"),
+                        name: msg`Lisbon, May`,
                     },
                     {
                         color: "#FF6900",
                         count: 34,
                         icon: "medium",
-                        name: msg("Food and coffee"),
+                        name: msg`Food and coffee`,
                     },
                     {
                         color: "#0693E3",
                         count: 7,
                         icon: "low",
-                        name: msg("Museum guides"),
+                        name: msg`Museum guides`,
                     },
                     {
                         color: "#00D084",
                         count: 5,
                         icon: "none",
-                        name: msg("Design hotels"),
+                        name: msg`Design hotels`,
                     },
                 ],
-                label: msg("Today"),
+                label: msg`Today`,
             },
             {
                 collections: [
@@ -229,28 +229,28 @@ const SCENES: Scene[] = [
                         color: "#8A2BE2",
                         count: 9,
                         icon: "low",
-                        name: msg("Fado venues"),
+                        name: msg`Fado venues`,
                     },
                     {
                         color: "#F78DA7",
                         count: 4,
                         icon: "none",
-                        name: msg("Tile murals"),
+                        name: msg`Tile murals`,
                     },
                     {
                         color: "#FCB900",
                         count: 6,
                         icon: "medium",
-                        name: msg("Sunset spots"),
+                        name: msg`Sunset spots`,
                     },
                     {
                         color: "#8492A6",
                         count: 3,
                         icon: "archive",
-                        name: msg("Trams and buses"),
+                        name: msg`Trams and buses`,
                     },
                 ],
-                label: msg("Last 3 days"),
+                label: msg`Last 3 days`,
             },
             {
                 collections: [
@@ -258,16 +258,16 @@ const SCENES: Scene[] = [
                         color: "#0079BF",
                         count: 11,
                         icon: "low",
-                        name: msg("Day trips"),
+                        name: msg`Day trips`,
                     },
                     {
                         color: "#F8842C",
                         count: 8,
                         icon: "none",
-                        name: msg("Pastry shops"),
+                        name: msg`Pastry shops`,
                     },
                 ],
-                label: msg("Last 7 days"),
+                label: msg`Last 7 days`,
             },
             {
                 collections: [
@@ -275,10 +275,10 @@ const SCENES: Scene[] = [
                         color: "#8492A6",
                         count: 6,
                         icon: "archive",
-                        name: msg("Old itineraries"),
+                        name: msg`Old itineraries`,
                     },
                 ],
-                label: msg("Last 30 days"),
+                label: msg`Last 30 days`,
             },
         ],
         columns: [
@@ -290,7 +290,7 @@ const SCENES: Scene[] = [
                     isFeatured: true,
                     photo: "travel",
                     preview: "photo",
-                    title: msg("Alfama before the crowds"),
+                    title: msg`Alfama before the crowds`,
                     tone: "#EB144C",
                 },
                 {
@@ -298,7 +298,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "weekend-itinerary",
                     preview: "article",
-                    title: msg("A three-day Lisbon itinerary"),
+                    title: msg`A three-day Lisbon itinerary`,
                     tone: "#FF6900",
                 },
                 {
@@ -306,7 +306,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "weekend-cheap",
                     preview: "text",
-                    title: msg("Cheapest eats in Mouraria"),
+                    title: msg`Cheapest eats in Mouraria`,
                     tone: "#00D084",
                 },
             ],
@@ -316,7 +316,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "weekend-tram",
                     preview: "video",
-                    title: msg("Riding tram 28 end to end"),
+                    title: msg`Riding tram 28 end to end`,
                     tone: "#F03",
                 },
                 {
@@ -324,7 +324,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "weekend-museums",
                     preview: "chart",
-                    title: msg("Museum hours, side by side"),
+                    title: msg`Museum hours, side by side`,
                     tone: "#0693E3",
                 },
                 {
@@ -332,7 +332,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "weekend-route",
                     preview: "map",
-                    title: msg("Walking route through Alfama"),
+                    title: msg`Walking route through Alfama`,
                     tone: "#00D084",
                 },
             ],
@@ -342,7 +342,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "weekend-sintra",
                     preview: "article",
-                    title: msg("Sintra in a single day"),
+                    title: msg`Sintra in a single day`,
                     tone: "#8A2BE2",
                 },
                 {
@@ -351,7 +351,7 @@ const SCENES: Scene[] = [
                     id: "weekend-market",
                     photo: "lifestyle",
                     preview: "photo",
-                    title: msg("Market day in Campo de Ourique"),
+                    title: msg`Market day in Campo de Ourique`,
                     tone: "#CB1F27",
                 },
                 {
@@ -359,7 +359,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "weekend-packing",
                     preview: "recipe",
-                    title: msg("Packing list for three days"),
+                    title: msg`Packing list for three days`,
                     tone: "#F8842C",
                 },
             ],
@@ -369,7 +369,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "weekend-murals",
                     preview: "placeholder",
-                    title: msg("Tile murals of Alfama"),
+                    title: msg`Tile murals of Alfama`,
                     tone: "#00D084",
                 },
                 {
@@ -377,7 +377,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "weekend-mouraria",
                     preview: "text",
-                    title: msg("Where to eat in Mouraria"),
+                    title: msg`Where to eat in Mouraria`,
                     tone: "#FF4500",
                 },
                 {
@@ -385,34 +385,34 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "weekend-sunset",
                     preview: "article",
-                    title: msg("Best sunset viewpoints"),
+                    title: msg`Best sunset viewpoints`,
                     tone: "#F78DA7",
                 },
             ],
         ],
-        detail: msg("City guides and itinerary notes"),
+        detail: msg`City guides and itinerary notes`,
         favoritesCount: 10,
         id: "weekend",
-        label: msg("Planning a weekend away"),
-        query: msg("Which Lisbon spots deserve a full afternoon?"),
+        label: msg`Planning a weekend away`,
+        query: msg`Which Lisbon spots deserve a full afternoon?`,
         resultCount: 486,
         suggestions: [
             {
                 icon: "browse",
                 id: "weekend-browse",
-                label: msg("Browse “Lisbon, May”"),
+                label: msg`Browse “Lisbon, May”`,
                 shortcut: "1",
             },
             {
                 icon: "filter",
                 id: "weekend-filter",
-                label: msg("Filter by YouTube"),
+                label: msg`Filter by YouTube`,
                 shortcut: "2",
             },
             {
                 icon: "group",
                 id: "weekend-group",
-                label: msg("Group by source"),
+                label: msg`Group by source`,
                 shortcut: "3",
             },
         ],
@@ -426,28 +426,28 @@ const SCENES: Scene[] = [
                         color: "#FF6900",
                         count: 18,
                         icon: "high",
-                        name: msg("Espresso gear"),
+                        name: msg`Espresso gear`,
                     },
                     {
                         color: "#00D084",
                         count: 26,
                         icon: "medium",
-                        name: msg("Recipes"),
+                        name: msg`Recipes`,
                     },
                     {
                         color: "#0693E3",
                         count: 11,
                         icon: "low",
-                        name: msg("Grinder reviews"),
+                        name: msg`Grinder reviews`,
                     },
                     {
                         color: "#8492A6",
                         count: 9,
                         icon: "none",
-                        name: msg("Roasters"),
+                        name: msg`Roasters`,
                     },
                 ],
-                label: msg("Today"),
+                label: msg`Today`,
             },
             {
                 collections: [
@@ -455,28 +455,28 @@ const SCENES: Scene[] = [
                         color: "#0079BF",
                         count: 6,
                         icon: "low",
-                        name: msg("Scales and timers"),
+                        name: msg`Scales and timers`,
                     },
                     {
                         color: "#B5EAEA",
                         count: 5,
                         icon: "none",
-                        name: msg("Water recipes"),
+                        name: msg`Water recipes`,
                     },
                     {
                         color: "#B04632",
                         count: 14,
                         icon: "medium",
-                        name: msg("Beans to try"),
+                        name: msg`Beans to try`,
                     },
                     {
                         color: "#AFF57C",
                         count: 7,
                         icon: "archive",
-                        name: msg("Brew ratios"),
+                        name: msg`Brew ratios`,
                     },
                 ],
-                label: msg("Last 3 days"),
+                label: msg`Last 3 days`,
             },
             {
                 collections: [
@@ -484,10 +484,10 @@ const SCENES: Scene[] = [
                         color: "#D6BBF4",
                         count: 3,
                         icon: "low",
-                        name: msg("Cafe visits"),
+                        name: msg`Cafe visits`,
                     },
                 ],
-                label: msg("Last 7 days"),
+                label: msg`Last 7 days`,
             },
             {
                 collections: [
@@ -495,10 +495,10 @@ const SCENES: Scene[] = [
                         color: "#8492A6",
                         count: 5,
                         icon: "archive",
-                        name: msg("Old setups"),
+                        name: msg`Old setups`,
                     },
                 ],
-                label: msg("Last 30 days"),
+                label: msg`Last 30 days`,
             },
         ],
         columns: [
@@ -509,7 +509,7 @@ const SCENES: Scene[] = [
                     id: "coffee-bench",
                     photo: "lifestyle",
                     preview: "photo",
-                    title: msg("The bench by the window"),
+                    title: msg`The bench by the window`,
                     tone: "#EB144C",
                 },
                 {
@@ -517,7 +517,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-niche",
                     preview: "article",
-                    title: msg("Niche Zero, two years in"),
+                    title: msg`Niche Zero, two years in`,
                     tone: "#FF6900",
                 },
                 {
@@ -525,7 +525,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-ratios",
                     preview: "text",
-                    title: msg("Brew ratios that worked"),
+                    title: msg`Brew ratios that worked`,
                     tone: "#00D084",
                 },
             ],
@@ -535,7 +535,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-dialin",
                     preview: "video",
-                    title: msg("Dialing in for a ristretto"),
+                    title: msg`Dialing in for a ristretto`,
                     tone: "#F03",
                 },
                 {
@@ -543,7 +543,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-grinders",
                     preview: "chart",
-                    title: msg("Grinder comparison table"),
+                    title: msg`Grinder comparison table`,
                     tone: "#0693E3",
                 },
                 {
@@ -551,7 +551,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-scale",
                     preview: "article",
-                    title: msg("Scales with a timer built in"),
+                    title: msg`Scales with a timer built in`,
                     tone: "#0079BF",
                 },
             ],
@@ -561,7 +561,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-ode",
                     preview: "text",
-                    title: msg("Fellow Ode versus the Niche"),
+                    title: msg`Fellow Ode versus the Niche`,
                     tone: "#FF4500",
                 },
                 {
@@ -569,7 +569,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-recipe",
                     preview: "recipe",
-                    title: msg("My espresso recipe"),
+                    title: msg`My espresso recipe`,
                     tone: "#00D084",
                 },
                 {
@@ -577,7 +577,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-temp",
                     preview: "code",
-                    title: msg("Temperature controller setup"),
+                    title: msg`Temperature controller setup`,
                     tone: "#B388EB",
                 },
             ],
@@ -587,7 +587,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-roasters",
                     preview: "placeholder",
-                    title: msg("Roasters worth a visit"),
+                    title: msg`Roasters worth a visit`,
                     tone: "#B5EAEA",
                 },
                 {
@@ -595,7 +595,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-water",
                     preview: "text",
-                    title: msg("Water temperature notes"),
+                    title: msg`Water temperature notes`,
                     tone: "#7FDBFF",
                 },
                 {
@@ -603,34 +603,34 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "coffee-cost",
                     preview: "chart",
-                    title: msg("Cost per cup at home"),
+                    title: msg`Cost per cup at home`,
                     tone: "#F8842C",
                 },
             ],
         ],
-        detail: msg("Grinder guides and setup notes"),
+        detail: msg`Grinder guides and setup notes`,
         favoritesCount: 4,
         id: "coffee-gear",
-        label: msg("Comparing coffee gear"),
-        query: msg("Which grinder should I buy for espresso?"),
+        label: msg`Comparing coffee gear`,
+        query: msg`Which grinder should I buy for espresso?`,
         resultCount: 213,
         suggestions: [
             {
                 icon: "browse",
                 id: "coffee-browse",
-                label: msg("Browse “Espresso gear”"),
+                label: msg`Browse “Espresso gear”`,
                 shortcut: "1",
             },
             {
                 icon: "filter",
                 id: "coffee-filter",
-                label: msg("Filter by Reddit"),
+                label: msg`Filter by Reddit`,
                 shortcut: "2",
             },
             {
                 icon: "group",
                 id: "coffee-group",
-                label: msg("Group by source"),
+                label: msg`Group by source`,
                 shortcut: "3",
             },
         ],
@@ -644,28 +644,28 @@ const SCENES: Scene[] = [
                         color: "#EB144C",
                         count: 14,
                         icon: "high",
-                        name: msg("Release 4.2"),
+                        name: msg`Release 4.2`,
                     },
                     {
                         color: "#0693E3",
                         count: 22,
                         icon: "medium",
-                        name: msg("Accessibility"),
+                        name: msg`Accessibility`,
                     },
                     {
                         color: "#8492A6",
                         count: 31,
                         icon: "none",
-                        name: msg("Docs"),
+                        name: msg`Docs`,
                     },
                     {
                         color: "#8A2BE2",
                         count: 8,
                         icon: "low",
-                        name: msg("Support playbook"),
+                        name: msg`Support playbook`,
                     },
                 ],
-                label: msg("Today"),
+                label: msg`Today`,
             },
             {
                 collections: [
@@ -673,28 +673,28 @@ const SCENES: Scene[] = [
                         color: "#00D084",
                         count: 5,
                         icon: "low",
-                        name: msg("Migration notes"),
+                        name: msg`Migration notes`,
                     },
                     {
                         color: "#FCB900",
                         count: 4,
                         icon: "none",
-                        name: msg("Keyboard traps"),
+                        name: msg`Keyboard traps`,
                     },
                     {
                         color: "#AFF57C",
                         count: 12,
                         icon: "medium",
-                        name: msg("QA checklists"),
+                        name: msg`QA checklists`,
                     },
                     {
                         color: "#B6C8A9",
                         count: 6,
                         icon: "archive",
-                        name: msg("Release drafts"),
+                        name: msg`Release drafts`,
                     },
                 ],
-                label: msg("Last 3 days"),
+                label: msg`Last 3 days`,
             },
             {
                 collections: [
@@ -702,16 +702,16 @@ const SCENES: Scene[] = [
                         color: "#0079BF",
                         count: 9,
                         icon: "low",
-                        name: msg("Roadmap"),
+                        name: msg`Roadmap`,
                     },
                     {
                         color: "#F78DA7",
                         count: 3,
                         icon: "none",
-                        name: msg("Customer calls"),
+                        name: msg`Customer calls`,
                     },
                 ],
-                label: msg("Last 7 days"),
+                label: msg`Last 7 days`,
             },
             {
                 collections: [
@@ -719,10 +719,10 @@ const SCENES: Scene[] = [
                         color: "#8492A6",
                         count: 4,
                         icon: "archive",
-                        name: msg("Old releases"),
+                        name: msg`Old releases`,
                     },
                 ],
-                label: msg("Last 30 days"),
+                label: msg`Last 30 days`,
             },
         ],
         columns: [
@@ -733,7 +733,7 @@ const SCENES: Scene[] = [
                     id: "release-notes",
                     isFeatured: true,
                     preview: "code",
-                    title: msg("Release notes, 4.2"),
+                    title: msg`Release notes, 4.2`,
                     tone: "#22D3EE",
                 },
                 {
@@ -741,7 +741,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-a11y",
                     preview: "article",
-                    title: msg("Keyboard navigation audit"),
+                    title: msg`Keyboard navigation audit`,
                     tone: "#0693E3",
                 },
                 {
@@ -749,7 +749,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-issues",
                     preview: "text",
-                    title: msg("Eleven closed issues"),
+                    title: msg`Eleven closed issues`,
                     tone: "#8A2BE2",
                 },
             ],
@@ -759,7 +759,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-walkthrough",
                     preview: "video",
-                    title: msg("Walkthrough of the new library"),
+                    title: msg`Walkthrough of the new library`,
                     tone: "#F03",
                 },
                 {
@@ -767,7 +767,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-imports",
                     preview: "chart",
-                    title: msg("Import times after the rewrite"),
+                    title: msg`Import times after the rewrite`,
                     tone: "#00D084",
                 },
                 {
@@ -775,7 +775,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-checklist",
                     preview: "recipe",
-                    title: msg("Release checklist"),
+                    title: msg`Release checklist`,
                     tone: "#00A9FE",
                 },
             ],
@@ -785,7 +785,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-shipped",
                     preview: "text",
-                    title: msg("What shipped in 4.2"),
+                    title: msg`What shipped in 4.2`,
                     tone: "#EB144C",
                 },
                 {
@@ -793,7 +793,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-migration",
                     preview: "placeholder",
-                    title: msg("Migration guide for API clients"),
+                    title: msg`Migration guide for API clients`,
                     tone: "#A78BFA",
                 },
                 {
@@ -801,7 +801,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-changelog",
                     preview: "code",
-                    title: msg("Changelog script"),
+                    title: msg`Changelog script`,
                     tone: "#22D3EE",
                 },
             ],
@@ -811,7 +811,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-reactions",
                     preview: "placeholder",
-                    title: msg("Early reactions from users"),
+                    title: msg`Early reactions from users`,
                     tone: "#FF4500",
                 },
                 {
@@ -819,7 +819,7 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-playbook",
                     preview: "text",
-                    title: msg("Support playbook notes"),
+                    title: msg`Support playbook notes`,
                     tone: "#F78DA7",
                 },
                 {
@@ -827,34 +827,34 @@ const SCENES: Scene[] = [
                     hasCollections: false,
                     id: "release-adoption",
                     preview: "chart",
-                    title: msg("Adoption after the launch"),
+                    title: msg`Adoption after the launch`,
                     tone: "#00D084",
                 },
             ],
         ],
-        detail: msg("Accessibility and release notes"),
+        detail: msg`Accessibility and release notes`,
         favoritesCount: 7,
         id: "product-release",
-        label: msg("Preparing a product release"),
-        query: msg("Summarize what changed in the last release"),
+        label: msg`Preparing a product release`,
+        query: msg`Summarize what changed in the last release`,
         resultCount: 158,
         suggestions: [
             {
                 icon: "browse",
                 id: "release-browse",
-                label: msg("Browse “Release 4.2”"),
+                label: msg`Browse “Release 4.2”`,
                 shortcut: "1",
             },
             {
                 icon: "filter",
                 id: "release-filter",
-                label: msg("Filter by GitHub"),
+                label: msg`Filter by GitHub`,
                 shortcut: "2",
             },
             {
                 icon: "group",
                 id: "release-group",
-                label: msg("Group by source"),
+                label: msg`Group by source`,
                 shortcut: "3",
             },
         ],
@@ -1048,7 +1048,7 @@ function SceneSidebar({ scene }: SceneSidebarProps) {
             </div>
             <div className="mt-1.5 flex flex-col gap-2">
                 {scene.collectionGroups.map((group) => (
-                    <div className="flex flex-col" key={group.label}>
+                    <div className="flex flex-col" key={m(group.label)}>
                         <div className="text-muted-foreground flex items-center p-1.5 text-[8px]">
                             {m(group.label)}
                         </div>
@@ -1056,7 +1056,7 @@ function SceneSidebar({ scene }: SceneSidebarProps) {
                             {group.collections.map((collection) => (
                                 <SceneCollectionRow
                                     collection={collection}
-                                    key={collection.name}
+                                    key={m(collection.name)}
                                 />
                             ))}
                         </div>
@@ -1176,7 +1176,7 @@ function SceneMain({ scene }: SceneMainProps) {
                     </span>
                     <span className="text-muted-foreground flex items-center gap-1 text-[9px]">
                         <Grid2x2 className="size-2.5" />
-                        {m(LABEL_SHOWING, { count: scene.resultCount })}
+                        {m(msg`Showing ${{ count: scene.resultCount }} items`)}
                     </span>
                 </div>
             </motion.div>

@@ -2887,7 +2887,7 @@ function CollectionsListTrigger(
         <CollectionsListSummaryTrigger
             isCollectionsListOpen={isCollectionsListOpen}
             labels={collectionLabels}
-            placeholder={gt("No collections yet")}
+            placeholder={gt`No collections yet`}
             priorityCounts={priorityCounts}
             sectionTitle={<T>Collections</T>}
         >
@@ -2947,7 +2947,7 @@ function CollectionsListFavoritesTrigger(
             )}
             isCollectionsListOpen={isFavoritesListOpen}
             labels={collectionLabels}
-            placeholder={gt("No favorites yet")}
+            placeholder={gt`No favorites yet`}
             priorityCounts={priorityCounts}
             sectionTitle={<T>Favorites</T>}
         >
@@ -2987,8 +2987,8 @@ function CollectionsListFavoritesItem({
     const previewImageUrl = getImagePreviewUrl(item.url);
     const previewVideoUrl = getVideoPreviewUrl(item.url);
     const noteExcerpt = normalizeAndTruncateText(item.contentText);
-    const label = getArtifactLabel(item) || gt("Saved item");
-    const removeFavoriteLabel = gt("Remove from Favorites");
+    const label = getArtifactLabel(item) || gt`Saved item`;
+    const removeFavoriteLabel = gt`Remove from Favorites`;
 
     const [isPointerOver, setIsPointerOver] = React.useState(false);
 
@@ -3312,7 +3312,7 @@ function CollectionsListClear({
         useCollectionsContext();
 
     const hasAnySelected = selectedCollectionIds.length > 0;
-    const clearLabel = gt("Clear selected collections");
+    const clearLabel = gt`Clear selected collections`;
 
     const onClick = useStableCallback(onClickProp);
     const handleClick = useStableCallback(
@@ -3452,15 +3452,12 @@ function CollectionsListCombobox({
                 render={
                     render ?? (
                         <Button
-                            aria-label={gt("Sort and organize collections")}
+                            aria-label={gt`Sort and organize collections`}
                             size="icon-xs"
                             title={
                                 controlKey
-                                    ? gt(
-                                          "Sort and organize collections ({key}F)",
-                                          { key: controlKey }
-                                      )
-                                    : gt("Sort and organize collections")
+                                    ? gt`Sort and organize collections (${{ key: controlKey }}F)`
+                                    : gt`Sort and organize collections`
                             }
                             variant="ghost"
                         />
@@ -3474,13 +3471,13 @@ function CollectionsListCombobox({
             </ComboboxTrigger>
             <ComboboxPopup
                 align="start"
-                aria-label={gt("Sort and organize collections")}
+                aria-label={gt`Sort and organize collections`}
                 positionMethod="fixed"
                 side="right"
             >
                 <ComboboxInput
-                    aria-label={gt("Search or filter collections")}
-                    placeholder={gt("Search or filter…")}
+                    aria-label={gt`Search or filter collections`}
+                    placeholder={gt`Search or filter…`}
                     trailing={
                         <Kbd>
                             <CmdKbd />F
@@ -3548,15 +3545,13 @@ function CollectionsListCreateButton({
     return (
         <Button
             {...props}
-            aria-label={gt("Create collection")}
+            aria-label={gt`Create collection`}
             onClick={handleClick}
             size="icon-xs"
             title={
                 controlKey
-                    ? gt("Create a new collection ({key}N)", {
-                          key: controlKey,
-                      })
-                    : gt("Create a new collection")
+                    ? gt`Create a new collection (${{ key: controlKey }}N)`
+                    : gt`Create a new collection`
             }
             variant="ghost"
         >
@@ -3581,7 +3576,7 @@ function CollectionsListSmartCollectionsPopover() {
     if (isLoading) {
         return (
             <div className="flex items-center gap-0.5 text-[11px] font-medium text-nowrap opacity-40">
-                {gt("Smart Collections is")}
+                {gt`Smart Collections is`}
                 <Skeleton className="h-3.5 w-14" />
             </div>
         );
@@ -4086,17 +4081,11 @@ function CollectionsListItemPriorityCombobox() {
             <ComboboxTrigger
                 render={
                     <Button
-                        aria-label={gt(
-                            "Change priority for {name}, currently {priority}",
-                            {
-                                name: collection.name,
-                                priority: selectedPriority.label,
-                            }
-                        )}
+                        aria-label={gt`Change priority for ${{ name: collection.name }}, currently ${{ priority: selectedPriority.label }}`}
                         className="absolute top-1/2 left-1.25 z-10 size-6 -translate-y-1/2 border-none bg-(--collection-background) text-(--accent-color)"
                         disabled={isPriorityPending}
                         size="icon-xs"
-                        title={gt("Organize collections by relevance level")}
+                        title={gt`Organize collections by relevance level`}
                         variant="ghost"
                     />
                 }
@@ -4104,16 +4093,16 @@ function CollectionsListItemPriorityCombobox() {
                 <SelectedPriorityIcon aria-hidden className="size-4" />
             </ComboboxTrigger>
             <ComboboxPopup
-                aria-label={gt("Change collection priority")}
+                aria-label={gt`Change collection priority`}
                 className="max-w-64"
                 positionMethod="fixed"
             >
                 <ComboboxInput
-                    aria-label={gt("Search priorities")}
+                    aria-label={gt`Search priorities`}
                     placeholder={
                         collection.priority === "none"
-                            ? gt("Set priority to…")
-                            : gt("Change priority to…")
+                            ? gt`Set priority to…`
+                            : gt`Change priority to…`
                     }
                     trailing={<Kbd>P</Kbd>}
                 />
@@ -4183,9 +4172,7 @@ function CollectionsListItemMenu() {
         collection.id
     );
     const updatedAt = dayjs(collection.updatedAt).locale(locale);
-    const actionsLabel = gt("Collection actions for {name}", {
-        name: collection.name,
-    });
+    const actionsLabel = gt`Collection actions for ${{ name: collection.name }}`;
 
     const handleRename = useStableCallback(() => requestRename(collection));
     const handleDelete = useStableCallback(() => requestDelete(collection));
@@ -4303,9 +4290,7 @@ function CollectionsListItemMenu() {
                 <MenuItem disabled>
                     <div className="text-muted-foreground -mt-0.5 space-y-1 text-[10px] leading-none *:text-nowrap">
                         <div>
-                            {gt("Last updated {when}", {
-                                when: updatedAt.fromNow(),
-                            })}
+                            {gt`Last updated ${{ when: updatedAt.fromNow() }}`}
                         </div>
                         <div>{updatedAt.format("LLL")}</div>
                     </div>
@@ -4474,9 +4459,7 @@ function CollectionsListItemExportSubmenu() {
             action: "export-markdown",
             collection,
             run: async () => {
-                const exportMarkdownErrorMessage = gt(
-                    "We couldn't export this collection as Markdown. Try again."
-                );
+                const exportMarkdownErrorMessage = gt`We couldn't export this collection as Markdown. Try again.`;
 
                 try {
                     const result = await exportCollectionMarkdown({
@@ -4494,9 +4477,7 @@ function CollectionsListItemExportSubmenu() {
                         });
 
                         showSuccess(
-                            gt("Markdown download started for {name}.", {
-                                name: collection.name,
-                            })
+                            gt`Markdown download started for ${{ name: collection.name }}.`
                         );
                         return;
                     }
@@ -4504,30 +4485,24 @@ function CollectionsListItemExportSubmenu() {
                     switch (result.status) {
                         case "empty":
                             showError(
-                                gt("There are no items in this collection yet.")
+                                gt`There are no items in this collection yet.`
                             );
                             return;
                         case "limited":
                             showError(
-                                gt("Upgrade to export every item in {name}.", {
-                                    name: collection.name,
-                                })
+                                gt`Upgrade to export every item in ${{ name: collection.name }}.`
                             );
                             return;
                         case "missing":
-                            showError(gt("This collection no longer exists."));
+                            showError(gt`This collection no longer exists.`);
                             return;
                         case "too_large":
                             showError(
-                                gt(
-                                    "This collection is too large to export as one Markdown file. Try exporting a smaller collection or download its notes individually."
-                                )
+                                gt`This collection is too large to export as one Markdown file. Try exporting a smaller collection or download its notes individually.`
                             );
                             return;
                         case "unauthorized":
-                            showError(
-                                gt("Sign in again to export collections.")
-                            );
+                            showError(gt`Sign in again to export collections.`);
                             return;
                         default:
                             showError(exportMarkdownErrorMessage);
@@ -4560,9 +4535,7 @@ function CollectionsListItemExportSubmenu() {
                 }).catch(() => null);
                 if (result === null || result.status === "UNCONFIRMED") {
                     showError(
-                        gt(
-                            "We couldn't confirm the send. Check Notion before trying again."
-                        )
+                        gt`We couldn't confirm the send. Check Notion before trying again.`
                     );
                     return;
                 }
@@ -4570,15 +4543,8 @@ function CollectionsListItemExportSubmenu() {
                 if (result.status === ACTION_STATUS.SUCCESS) {
                     showSuccess(
                         result.truncated
-                            ? gt(
-                                  "{name} sent to Notion. Some items were not included.",
-                                  {
-                                      name: collection.name,
-                                  }
-                              )
-                            : gt("{name} sent to Notion.", {
-                                  name: collection.name,
-                              })
+                            ? gt`${{ name: collection.name }} sent to Notion. Some items were not included.`
+                            : gt`${{ name: collection.name }} sent to Notion.`
                     );
                     openExternalUrl(result.pageUrl);
                 } else {
@@ -4919,10 +4885,8 @@ export function ItemCollectionsCombobox({
 
     const defaultTriggerAriaLabel =
         selectedCount === 0
-            ? gt("Assign collections")
-            : gt("Change or add collections ({count} selected)", {
-                  count: selectedCount,
-              });
+            ? gt`Assign collections`
+            : gt`Change or add collections (${{ count: selectedCount }} selected)`;
     const triggerLabel = triggerAriaLabel ?? defaultTriggerAriaLabel;
 
     return (
@@ -4954,10 +4918,10 @@ export function ItemCollectionsCombobox({
                         <Squircle aria-hidden className="size-4" />
                     ))}
             </ComboboxTrigger>
-            <ComboboxPopup aria-label={gt("Assign collections")}>
+            <ComboboxPopup aria-label={gt`Assign collections`}>
                 <ComboboxInput
-                    aria-label={gt("Search collections")}
-                    placeholder={gt("Assign collections…")}
+                    aria-label={gt`Search collections`}
+                    placeholder={gt`Assign collections…`}
                     trailing={<Kbd>S</Kbd>}
                 />
                 <ComboboxStatus>
@@ -5357,7 +5321,7 @@ function CollectionsCreateDialog() {
                                 isUnstyled
                                 maxLength={NAME_MAX_LENGTH}
                                 onChange={handleNameChange}
-                                placeholder={gt("Collection name")}
+                                placeholder={gt`Collection name`}
                                 required
                                 size="lg"
                                 value={nameDraft}
@@ -5387,21 +5351,19 @@ function CollectionsCreateDialog() {
                                     isUnstyled
                                     maxLength={DESCRIPTION_MAX_LENGTH}
                                     onChange={handleDescriptionChange}
-                                    placeholder={gt(
-                                        "Describe what belongs here…"
-                                    )}
+                                    placeholder={gt`Describe what belongs here…`}
                                     size="lg"
                                     value={descriptionDraft}
                                 />
                                 {isNameValid ? (
                                     <Button
-                                        aria-label={gt("Suggest a description")}
+                                        aria-label={gt`Suggest a description`}
                                         className="absolute top-0.5 right-0"
                                         disabled={isSubmitting}
                                         isLoading={isDescriptionPending}
                                         onClick={handleGenerateDescription}
                                         size="icon-xs"
-                                        title={gt("Suggest a description")}
+                                        title={gt`Suggest a description`}
                                         type="button"
                                         variant="ghost"
                                     >
@@ -5472,16 +5434,12 @@ function CollectionsCreateDialog() {
                             </ComboboxTrigger>
                             <ComboboxPopup
                                 align="start"
-                                aria-label={gt("Explore templates")}
+                                aria-label={gt`Explore templates`}
                                 className="max-w-80"
                             >
                                 <ComboboxInput
-                                    aria-label={gt(
-                                        "Search collection templates"
-                                    )}
-                                    placeholder={gt(
-                                        "Create collection from template…"
-                                    )}
+                                    aria-label={gt`Search collection templates`}
+                                    placeholder={gt`Create collection from template…`}
                                 />
                                 <ComboboxEmpty>
                                     <T>No matching templates</T>
@@ -5589,7 +5547,7 @@ function CollectionsCreateFromSuggestionDialog() {
                                 <Var>
                                     <strong>
                                         {pendingSuggestion?.name ||
-                                            gt("a new collection")}
+                                            gt`a new collection`}
                                     </strong>
                                 </Var>{" "}
                                 with the suggested description.
@@ -5752,7 +5710,7 @@ function CollectionsRenameDialog() {
                                 id={inputId}
                                 maxLength={NAME_MAX_LENGTH}
                                 onChange={handleNameChange}
-                                placeholder={gt("Collection name")}
+                                placeholder={gt`Collection name`}
                                 required
                                 value={nameDraft}
                             />
@@ -5845,7 +5803,7 @@ function CollectionsDeleteDialog() {
                                 <Var>
                                     <strong>
                                         {pendingDelete?.name ||
-                                            gt("this collection")}
+                                            gt`this collection`}
                                     </strong>
                                 </Var>{" "}
                                 from Cache. Saved items will remain in your

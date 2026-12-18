@@ -23,10 +23,10 @@ export async function generateMetadata({
 
     return {
         ...buildPageMetadata({
-            description: gt("Comments you added to saved items, newest first."),
+            description: gt`Comments you added to saved items, newest first.`,
             locale,
             path: "/comments",
-            title: gt("Comments"),
+            title: gt`Comments`,
         }),
         robots: {
             follow: false,

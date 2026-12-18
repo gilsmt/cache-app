@@ -22,10 +22,10 @@ export async function generateMetadata({
 
     return {
         ...buildPageMetadata({
-            description: gt("Chat with Cache about your saved content."),
+            description: gt`Chat with Cache about your saved content.`,
             locale,
             path: "/c/new",
-            title: gt("New thread"),
+            title: gt`New thread`,
         }),
         robots: {
             follow: false,

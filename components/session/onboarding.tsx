@@ -355,23 +355,14 @@ export function OnboardingMenuTrigger({
         <MenuTrigger
             {...props}
             openOnHover={openOnHover}
-            title={gt(
-                "Get to know Cache, {completedTaskCount} of {totalTasks} checklist items complete",
-                {
-                    completedTaskCount: completedTaskIds.length,
-                    totalTasks: tasks.length,
-                }
-            )}
+            title={gt`Get to know Cache, ${{ completedTaskCount: completedTaskIds.length }} of ${{ totalTasks: tasks.length }} checklist items complete`}
         >
             <OnboardingMenuIndicator />
             <span>
                 <T>Get to know Cache</T>
             </span>
             <span className="text-muted-foreground tabular-nums">
-                {gt("{completed} of {total}", {
-                    completed: completedTaskIds.length,
-                    total: tasks.length,
-                })}
+                {gt`${{ completed: completedTaskIds.length }} of ${{ total: tasks.length }}`}
             </span>
         </MenuTrigger>
     );

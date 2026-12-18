@@ -1,6 +1,6 @@
 "use client";
 
-import { T, useGT } from "gt-next";
+import { n, part, plural, T, useGT } from "gt-next";
 import { Clock, Files, Star } from "lucide-react";
 import {
     DataListGroup,
@@ -80,28 +80,37 @@ export function SummaryLibrarySection({
                         </DataListLabel>
                         <DataListValue>
                             <Files aria-hidden />
-                            {gt(
-                                "{count, plural, one {# extra copy} other {# extra copies}}",
-                                { count: duplicatePreview.extraCount }
-                            )}
+                            {gt`${plural(
+                                { count: duplicatePreview.extraCount },
+                                {
+                                    one: part`${n} extra copy`,
+                                    other: part`${n} extra copies`,
+                                }
+                            )}`}
                         </DataListValue>
                     </DataListItem>
                 </DataListGroup>
                 {duplicateCount > 0 ? (
                     <p className="text-muted-foreground col-span-full text-xs leading-snug">
-                        {gt(
-                            "{count, plural, one {# bookmark shares its URL with another save.} other {# bookmarks share URLs.}}",
-                            { count: duplicateCount }
-                        )}
+                        {gt`${plural(
+                            { count: duplicateCount },
+                            {
+                                one: part`${n} bookmark shares its URL with another save.`,
+                                other: part`${n} bookmarks share URLs.`,
+                            }
+                        )}`}
                         {duplicatePreview.unmatchedIds.size > 0 ? (
                             <span className="mt-1 block">
-                                {gt(
-                                    "{count, plural, one {# extra copy has a favorite or collection the oldest copy lacks.} other {# extra copies have favorites or collections the oldest copies lack.}}",
+                                {gt`${plural(
                                     {
                                         count: duplicatePreview.unmatchedIds
                                             .size,
+                                    },
+                                    {
+                                        one: part`${n} extra copy has a favorite or collection the oldest copy lacks.`,
+                                        other: part`${n} extra copies have favorites or collections the oldest copies lack.`,
                                     }
-                                )}
+                                )}`}
                             </span>
                         ) : null}
                     </p>

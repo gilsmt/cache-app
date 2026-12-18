@@ -63,18 +63,12 @@ export async function generateMetadata(
     const collection = await getPublicCollectionShareMetadataById(shareId);
     const gt = await getGT();
     const title = collection
-        ? gt("{collectionName} shared collection", {
-              collectionName: collection.name,
-          })
-        : gt("Shared collection");
+        ? gt`${{ collectionName: collection.name }} shared collection`
+        : gt`Shared collection`;
     const fallbackDescription = collection
-        ? gt("A read-only collection shared by {ownerName} on Cache.", {
-              ownerName: collection.ownerName,
-          })
-        : gt("A shared collection on Cache.");
-    const description = `${collection?.description ?? fallbackDescription} ${gt(
-        "Create your own."
-    )}`;
+        ? gt`A read-only collection shared by ${{ ownerName: collection.ownerName }} on Cache.`
+        : gt`A shared collection on Cache.`;
+    const description = `${collection?.description ?? fallbackDescription} ${gt`Create your own.`}`;
     const images = [
         {
             alt: DEFAULT_OG_IMAGE_ALT,
@@ -123,7 +117,7 @@ async function CollectionShareBody(props: CollectionSharePageProps) {
         notFound();
     }
 
-    const untitledNoteLabel = gt("Untitled note");
+    const untitledNoteLabel = gt`Untitled note`;
     const items: PublicShareGridItem[] = collection.items.map((item) => {
         const url = getSharedItemUrl(item);
 
@@ -149,7 +143,7 @@ async function CollectionShareBody(props: CollectionSharePageProps) {
                     </h1>
                     <span className="tabular-nums">
                         {collection.itemCount}{" "}
-                        {collection.itemCount === 1 ? gt("item") : gt("items")}
+                        {collection.itemCount === 1 ? gt`item` : gt`items`}
                     </span>
                 </div>
             ) : null}

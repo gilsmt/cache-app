@@ -23,12 +23,10 @@ export async function generateMetadata({
 
     return {
         ...buildPageMetadata({
-            description: gt(
-                "Items you remove from your library live here for 30 days before being deleted forever."
-            ),
+            description: gt`Items you remove from your library live here for 30 days before being deleted forever.`,
             locale,
             path: "/deleted",
-            title: gt("Recently deleted"),
+            title: gt`Recently deleted`,
         }),
         robots: {
             follow: false,

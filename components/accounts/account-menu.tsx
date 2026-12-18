@@ -103,7 +103,7 @@ export function AccountMenuTrigger({
     return (
         <MenuTrigger
             {...props}
-            aria-label={props["aria-label"] ?? gt("Open account menu")}
+            aria-label={props["aria-label"] ?? gt`Open account menu`}
             openOnHover={openOnHover}
         />
     );
@@ -596,11 +596,11 @@ function AccountActionsSubMenu(
     return (
         <MenuSub>
             <MenuSubTrigger
-                aria-label={gt("Account actions")}
+                aria-label={gt`Account actions`}
                 {...props}
                 nativeButton
                 render={<Button size="xs" variant="ghost" />}
-                title={gt("Account actions")}
+                title={gt`Account actions`}
             />
             <MenuSubPopup align="end">
                 <MenuGroup>

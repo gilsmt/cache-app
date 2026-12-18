@@ -34,12 +34,10 @@ export async function generateMetadata({
 
     return {
         ...buildPageMetadata({
-            description: gt(
-                "Saved items from your connected accounts and extension imports appear below by host."
-            ),
+            description: gt`Saved items from your connected accounts and extension imports appear below by host.`,
             locale,
             path: "/library",
-            title: gt("Library"),
+            title: gt`Library`,
         }),
         robots: {
             follow: false,

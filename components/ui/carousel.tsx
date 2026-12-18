@@ -152,10 +152,7 @@ export function CarouselPanel({
                 return (
                     // biome-ignore lint/a11y/useSemanticElements: Group role
                     <section
-                        aria-label={gt("{current} of {count}", {
-                            count: slides.length,
-                            current: index + 1,
-                        })}
+                        aria-label={gt`${{ current: index + 1 }} of ${{ count: slides.length }}`}
                         aria-roledescription="slide"
                         className={cn(
                             "inline-block shrink-0 snap-start",
@@ -183,7 +180,7 @@ export function CarouselControls() {
                 className="rounded-full"
                 render={
                     <BlossomPrev
-                        aria-label={gt("Previous")}
+                        aria-label={gt`Previous`}
                         disabled={undefined}
                         for={id}
                     >
@@ -197,7 +194,7 @@ export function CarouselControls() {
                 className="rounded-full"
                 render={
                     <BlossomNext
-                        aria-label={gt("Next")}
+                        aria-label={gt`Next`}
                         disabled={undefined}
                         for={id}
                     >
@@ -263,8 +260,8 @@ export function CarouselAutoplayToggle() {
     const { isAutoplayRequested, toggleAutoplay } = useCarouselContext();
 
     const label = isAutoplayRequested
-        ? gt("Pause slideshow")
-        : gt("Play slideshow");
+        ? gt`Pause slideshow`
+        : gt`Play slideshow`;
 
     const Icon = isAutoplayRequested ? Pause : Play;
 

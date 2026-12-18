@@ -46,7 +46,7 @@ export function NewThreadSidebarLinkItem() {
     return (
         <SidebarLinkItem
             href="/c/new"
-            label={msg("New chat")}
+            label={msg`New chat`}
             onNavigate={draft?.start}
         >
             <SquarePen aria-hidden />

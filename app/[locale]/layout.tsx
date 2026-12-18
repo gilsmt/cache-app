@@ -1,10 +1,11 @@
 import "@/lib/common/dayjs/locale";
 import "../globals.css";
 
-import { GTProvider, getLocales } from "gt-next";
+import { GTProvider, getLocales, isLocaleSupported } from "gt-next";
 import { getGT, getLocale } from "gt-next/server";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { notFound } from "next/navigation";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import type * as React from "react";
 import {
@@ -29,10 +30,8 @@ export function generateStaticParams() {
 export async function generateMetadata(): Promise<Metadata> {
     const locale = await getLocale();
     const gt = await getGT();
-    const description = gt(
-        "The AI bookmark platform for busy people. View, manage, and organize bookmarks across platforms."
-    );
-    const title = gt("Bookmark platform | {appName}", { appName: APP_NAME });
+    const description = gt`The AI bookmark platform for busy people. View, manage, and organize bookmarks across platforms.`;
+    const title = gt`Bookmark platform | ${{ appName: APP_NAME }}`;
 
     return {
         alternates: buildLocaleAlternates("/", locale),
@@ -129,6 +128,10 @@ const inter = Inter({
 
 export default async function LocaleLayout(props: React.PropsWithChildren) {
     const locale = await getLocale();
+
+    if (!isLocaleSupported(locale)) {
+        notFound();
+    }
 
     return (
         <html

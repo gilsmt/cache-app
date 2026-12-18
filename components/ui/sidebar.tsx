@@ -6,7 +6,8 @@ import { useRender } from "@base-ui/react/use-render";
 import { useIsoLayoutEffect } from "@base-ui/utils/useIsoLayoutEffect";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { cn } from "cn";
-import { useGT, useMessages } from "gt-next";
+import type { Msg } from "gt-next";
+import { isMsg, useGT, useMessages } from "gt-next";
 import type { LinkProps } from "gt-next/link";
 import Link, { useLocalizeHref } from "gt-next/link";
 import { ChevronRight, PanelLeft, PanelLeftOpen } from "lucide-react";
@@ -62,12 +63,12 @@ function useTriggerTitle(isOpen: boolean): string {
     const gt = useGT();
     const controlKey = useSystemControlKey();
     if (!controlKey) {
-        return isOpen ? gt("Close sidebar") : gt("Open sidebar");
+        return isOpen ? gt`Close sidebar` : gt`Open sidebar`;
     }
     const shortcut = `${controlKey}B`;
     return isOpen
-        ? gt("Close sidebar ({shortcut})", { shortcut })
-        : gt("Open sidebar ({shortcut})", { shortcut });
+        ? gt`Close sidebar (${{ shortcut }})`
+        : gt`Open sidebar (${{ shortcut }})`;
 }
 
 function readSidebarCookieOpen(): boolean {
@@ -84,12 +85,12 @@ function readSidebarCookieOpen(): boolean {
 interface SidebarMenuPromotedLink {
     children: React.ReactNode;
     href: string;
-    label: string;
+    label: string | Msg;
 }
 
 interface SidebarHotkeyProps {
     href: string;
-    label: string;
+    label: string | Msg;
     shortcutKeys: string;
 }
 
@@ -115,7 +116,7 @@ export function SidebarHotkey({
     const translatedLabel = m(label);
 
     useHotkeys(shortcutKeys, handleShortcut, {
-        description: gt("Navigate to {label}", { label: translatedLabel }),
+        description: gt`Navigate to ${{ label: translatedLabel }}`,
         preventDefault: true,
     });
 
@@ -191,7 +192,10 @@ function findActiveSidebarMenuLink(
             continue;
         }
         const { children, href, label } = element.props;
-        if (typeof href !== "string" || typeof label !== "string") {
+        if (
+            typeof href !== "string" ||
+            (typeof label !== "string" && !isMsg(label))
+        ) {
             continue;
         }
         if (!isActive(href)) {
@@ -272,7 +276,7 @@ export function SidebarProvider({
     });
 
     useHotkeys("mod+b", handleKeyDown, {
-        description: gt("Expand or collapse sidebar"),
+        description: gt`Expand or collapse sidebar`,
     });
 
     const state = isOpen ? "expanded" : "collapsed";
@@ -349,7 +353,7 @@ export function SidebarTrigger({
     return (
         <Button
             aria-expanded={isOpen}
-            aria-label={isOpen ? gt("Close sidebar") : gt("Open sidebar")}
+            aria-label={isOpen ? gt`Close sidebar` : gt`Open sidebar`}
             {...props}
             className={cn(
                 "hidden h-8 min-h-8 min-w-8 opacity-80 hover:opacity-100 lg:inline-flex",
@@ -624,7 +628,7 @@ export function SidebarMenu({
 
 interface SidebarMenuTriggerProps
     extends React.ComponentProps<typeof MenuTrigger> {
-    label: string;
+    label: string | Msg;
 }
 
 export function SidebarMenuTrigger({
@@ -674,9 +678,9 @@ export function SidebarMenuPopup({
 }
 
 interface SidebarMenuLinkItemProps
-    extends React.ComponentProps<typeof MenuLinkItem> {
+    extends Omit<React.ComponentProps<typeof MenuLinkItem>, "label"> {
     href: string;
-    label: string;
+    label: string | Msg;
 }
 
 export function SidebarMenuLinkItem({
@@ -707,7 +711,7 @@ export function SidebarMenuLinkItem({
 
 interface SidebarLinkItemProps extends LinkProps {
     href: string;
-    label: string;
+    label: string | Msg;
 }
 
 export function SidebarLinkItem({

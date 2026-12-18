@@ -134,7 +134,7 @@ function formatSyncSuccessMessage(
     payload: Pick<RouteSyncResponse, "errors" | "truncated">,
     m: TranslateMessage
 ): string {
-    const parts = [m(behavior.successMessage, { count: importedCount })];
+    const parts = [m(behavior.successMessage(importedCount))];
 
     if (payload.truncated) {
         parts.push(m(SYNC_NOTICE_MESSAGES.truncated));

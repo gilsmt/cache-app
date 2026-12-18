@@ -12,10 +12,7 @@ export async function generateMetadata({
     const gt = await getGT();
 
     return buildPageMetadata({
-        description: gt(
-            "Data Processing Agreement for {appName} — how we process and protect personal data.",
-            { appName: APP_NAME }
-        ),
+        description: gt`Data Processing Agreement for ${{ appName: APP_NAME }} — how we process and protect personal data.`,
         keywords: [
             "data processing agreement",
             "dpa",
@@ -25,7 +22,7 @@ export async function generateMetadata({
         ],
         locale,
         path: "/legal/dpa",
-        title: gt("Data Processing Agreement"),
+        title: gt`Data Processing Agreement`,
     });
 }
 

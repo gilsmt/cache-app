@@ -167,9 +167,7 @@ export async function generateMetadata({
     const gt = await getGT();
 
     const metadata = buildPageMetadata({
-        description: gt(
-            "The AI bookmark platform for busy people. View, manage, and organize bookmarks across platforms."
-        ),
+        description: gt`The AI bookmark platform for busy people. View, manage, and organize bookmarks across platforms.`,
         keywords: [
             "bookmark platform",
             "unify bookmarks",
@@ -181,7 +179,7 @@ export async function generateMetadata({
         locale,
         path: "/",
         title: {
-            absolute: `Cache App | ${gt("Unify your bookmarks across every platform")}`,
+            absolute: `Cache App | ${gt`Unify your bookmarks across every platform`}`,
         },
     });
 
@@ -906,7 +904,7 @@ export default async function Home() {
                                             }
                                         />
                                         <PopoverPopup
-                                            aria-label={gt("What is MCP?")}
+                                            aria-label={gt`What is MCP?`}
                                             side="top"
                                         >
                                             <div className="max-w-xs text-sm">
@@ -933,9 +931,7 @@ export default async function Home() {
                         </p>
                         <div className="flex items-center gap-2">
                             <ButtonLink
-                                aria-label={gt(
-                                    "Ask about the Cache App on ChatGPT"
-                                )}
+                                aria-label={gt`Ask about the Cache App on ChatGPT`}
                                 href={ASSISTANT_CHATGPT_URL}
                                 rel="noopener noreferrer"
                                 size="icon-lg"
@@ -945,9 +941,7 @@ export default async function Home() {
                                 <OpenAIIcon className="size-4.5" />
                             </ButtonLink>
                             <ButtonLink
-                                aria-label={gt(
-                                    "Ask about the Cache App on Claude"
-                                )}
+                                aria-label={gt`Ask about the Cache App on Claude`}
                                 href={ASSISTANT_CLAUDE_URL}
                                 rel="noopener noreferrer"
                                 size="icon-lg"
@@ -957,9 +951,7 @@ export default async function Home() {
                                 <ClaudeIcon className="size-4.5" />
                             </ButtonLink>
                             <ButtonLink
-                                aria-label={gt(
-                                    "Ask about the Cache App on Perplexity"
-                                )}
+                                aria-label={gt`Ask about the Cache App on Perplexity`}
                                 href={ASSISTANT_PERPLEXITY_URL}
                                 rel="noopener noreferrer"
                                 size="icon-lg"
@@ -969,9 +961,7 @@ export default async function Home() {
                                 <PerplexityIcon className="size-4.5" />
                             </ButtonLink>
                             <ButtonLink
-                                aria-label={gt(
-                                    "Ask about the Cache App on Gemini"
-                                )}
+                                aria-label={gt`Ask about the Cache App on Gemini`}
                                 href={ASSISTANT_GEMINI_URL}
                                 rel="noopener noreferrer"
                                 size="icon-lg"
@@ -981,9 +971,7 @@ export default async function Home() {
                                 <GeminiIcon className="size-4.5" />
                             </ButtonLink>
                             <ButtonLink
-                                aria-label={gt(
-                                    "Ask about the Cache App on Grok"
-                                )}
+                                aria-label={gt`Ask about the Cache App on Grok`}
                                 href={ASSISTANT_GROK_URL}
                                 rel="noopener noreferrer"
                                 size="icon-lg"

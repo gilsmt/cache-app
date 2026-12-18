@@ -9,9 +9,7 @@ import { Badge } from "@/components/ui/badge";
 export function OfflineBadge() {
     const gt = useGT();
 
-    const label = gt(
-        "You appear to be offline. You may lose changes you make until you reconnect. Check your connection and try again."
-    );
+    const label = gt`You appear to be offline. You may lose changes you make until you reconnect. Check your connection and try again.`;
 
     return (
         <OfflineOnly>

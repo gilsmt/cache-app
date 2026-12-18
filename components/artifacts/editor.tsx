@@ -639,7 +639,7 @@ function Editor({
             }
         } catch (error) {
             log.error("Failed to save pasted URL in Library", error);
-            setSaveError(gt("We couldn't save this URL right now."));
+            setSaveError(gt`We couldn't save this URL right now.`);
         }
     });
 
@@ -894,10 +894,8 @@ function EditorExportControls() {
     const assignedCollectionCount = noteItem?.collections.length ?? 0;
     const assignCollectionsLabel =
         assignedCollectionCount === 0
-            ? gt("Assign collections")
-            : gt("Change or add collections ({count} selected)", {
-                  count: assignedCollectionCount,
-              });
+            ? gt`Assign collections`
+            : gt`Change or add collections (${{ count: assignedCollectionCount }} selected)`;
 
     const handleCopyNote = useStableCallback(() => {
         if (!hasPlainText) {
@@ -912,7 +910,7 @@ function EditorExportControls() {
             plainText
         );
         saveFile(blob, {
-            description: gt("Markdown file"),
+            description: gt`Markdown file`,
             extension: "md",
             name,
         }).catch((error: unknown) => {
@@ -934,9 +932,7 @@ function EditorExportControls() {
 
             if (result === null || result.status === "UNCONFIRMED") {
                 setNotionStatus({
-                    message: gt(
-                        "We couldn't confirm the send. Check Notion before trying again."
-                    ),
+                    message: gt`We couldn't confirm the send. Check Notion before trying again.`,
                     tone: "error",
                 });
                 return;
@@ -944,7 +940,7 @@ function EditorExportControls() {
 
             if (result.status === "SUCCESS") {
                 setNotionStatus({
-                    message: gt("Sent to Notion"),
+                    message: gt`Sent to Notion`,
                     tone: "success",
                 });
                 openExternalUrl(result.pageUrl);
@@ -974,7 +970,7 @@ function EditorExportControls() {
                 />
             ) : null}
             <Button
-                aria-label={isCopied ? gt("Copied") : gt("Copy note")}
+                aria-label={isCopied ? gt`Copied` : gt`Copy note`}
                 disabled={!hasPlainText}
                 onClick={handleCopyNote}
                 size="icon-sm"
@@ -1015,8 +1011,8 @@ function EditorExportControls() {
                         <NotionIcon className="text-muted-foreground size-4" />
                         <TextMorph className="flex-1">
                             {isSendingToNotion
-                                ? gt("Sending to Notion…")
-                                : gt("Send to Notion")}
+                                ? gt`Sending to Notion…`
+                                : gt`Send to Notion`}
                         </TextMorph>
                         <ExternalLinkIcon className="text-muted-foreground size-4" />
                     </MenuItem>
@@ -1109,14 +1105,14 @@ function EditorStatus() {
     let isError = false;
 
     if (saveStatus === "saving") {
-        message = gt("Saving…");
+        message = gt`Saving…`;
     } else if (saveStatus === "error") {
-        message = gt("Not saved");
+        message = gt`Not saved`;
         isError = true;
     } else if (saveStatus === "saved") {
-        message = gt("Saved");
+        message = gt`Saved`;
     } else if (isDirty) {
-        message = gt("Unsaved");
+        message = gt`Unsaved`;
     }
 
     if (!message) {
@@ -1156,25 +1152,25 @@ function EditorExportMenuItem({
     let label: string;
     switch (provider.id) {
         case "chatgpt":
-            label = gt("Open in ChatGPT");
+            label = gt`Open in ChatGPT`;
             break;
         case "claude":
-            label = gt("Open in Claude");
+            label = gt`Open in Claude`;
             break;
         case "codex":
-            label = gt("Open in Codex");
+            label = gt`Open in Codex`;
             break;
         case "cursor":
-            label = gt("Open in Grok Build");
+            label = gt`Open in Grok Build`;
             break;
         case "google-docs":
-            label = gt("Open in Google Docs");
+            label = gt`Open in Google Docs`;
             break;
         case "t3-chat":
-            label = gt("Open in T3 Chat");
+            label = gt`Open in T3 Chat`;
             break;
         case "v0":
-            label = gt("Open in v0");
+            label = gt`Open in v0`;
             break;
         default:
             throw new Error(
@@ -1260,7 +1256,7 @@ function EditorFormatControls() {
 
     return (
         <div
-            aria-label={gt("Text formatting")}
+            aria-label={gt`Text formatting`}
             aria-orientation="horizontal"
             className="flex min-w-0 flex-wrap items-center justify-start gap-3"
             ref={mergedRefs}
@@ -1314,19 +1310,19 @@ function EditorBlockTypeButton({
     let label: string;
     switch (value) {
         case "h1":
-            ariaLabel = gt("Heading 1");
+            ariaLabel = gt`Heading 1`;
             label = "H1";
             break;
         case "h2":
-            ariaLabel = gt("Heading 2");
+            ariaLabel = gt`Heading 2`;
             label = "H2";
             break;
         case "h3":
-            ariaLabel = gt("Heading 3");
+            ariaLabel = gt`Heading 3`;
             label = "H3";
             break;
         case "paragraph":
-            ariaLabel = gt("Paragraph");
+            ariaLabel = gt`Paragraph`;
             label = "Text";
             break;
         default:
@@ -1370,13 +1366,13 @@ function EditorInlineFormatButton({
     const format = option.format;
     switch (format) {
         case "bold":
-            ariaLabel = gt("Bold");
+            ariaLabel = gt`Bold`;
             break;
         case "italic":
-            ariaLabel = gt("Italic");
+            ariaLabel = gt`Italic`;
             break;
         case "strikethrough":
-            ariaLabel = gt("Strikethrough");
+            ariaLabel = gt`Strikethrough`;
             break;
         default:
             throw new Error(

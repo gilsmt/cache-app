@@ -75,7 +75,7 @@ export function AccountDeleteDialogTrigger(
             } catch (error) {
                 log.error("deleteAccountAction failed", error);
                 setErrorMessage(
-                    gt("We couldn't delete your account. Try again.")
+                    gt`We couldn't delete your account. Try again.`
                 );
             } finally {
                 deleteSubmissionPendingRef.current = false;

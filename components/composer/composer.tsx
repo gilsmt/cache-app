@@ -99,9 +99,7 @@ function getAttachmentSelectionError(
     gt: ReturnType<typeof useGT>
 ): string | null {
     if (attachments.length + files.length > THREAD_ATTACHMENT_MAX_COUNT) {
-        return gt("Attach up to {count} files.", {
-            count: THREAD_ATTACHMENT_MAX_COUNT,
-        });
+        return gt`Attach up to ${{ count: THREAD_ATTACHMENT_MAX_COUNT }} files.`;
     }
 
     let sizeBytes = 0;
@@ -114,18 +112,13 @@ function getAttachmentSelectionError(
             !ATTACHMENT_MEDIA_TYPES.has(file.type) ||
             file.name.length > THREAD_ATTACHMENT_FILENAME_MAX_LENGTH
         ) {
-            return gt(
-                "Choose a PNG, JPEG, WebP, GIF, PDF, or plain text file with a name up to {maxLength} characters.",
-                { maxLength: THREAD_ATTACHMENT_FILENAME_MAX_LENGTH }
-            );
+            return gt`Choose a PNG, JPEG, WebP, GIF, PDF, or plain text file with a name up to ${{ maxLength: THREAD_ATTACHMENT_FILENAME_MAX_LENGTH }} characters.`;
         }
         sizeBytes += file.size;
     }
 
     if (sizeBytes > THREAD_ATTACHMENT_MAX_SIZE_BYTES) {
-        return gt("Files must total {size} MiB or less.", {
-            size: THREAD_ATTACHMENT_MAX_SIZE_BYTES / (1024 * 1024),
-        });
+        return gt`Files must total ${{ size: THREAD_ATTACHMENT_MAX_SIZE_BYTES / (1024 * 1024) }} MiB or less.`;
     }
 
     return null;
@@ -209,7 +202,7 @@ export function Composer({
         } catch (error) {
             log.error("Failed to read attachments", { error });
             setAttachmentError(
-                gt("Could not read these files. Try attaching them again.")
+                gt`Could not read these files. Try attaching them again.`
             );
         } finally {
             isPreparingFilesRef.current = false;
@@ -404,7 +397,7 @@ export function ComposerSubmitButton() {
 
     return isBusy ? (
         <Button
-            aria-label={gt("Stop generating")}
+            aria-label={gt`Stop generating`}
             className="rounded-full"
             onClick={stop}
             size="icon-sm"
@@ -414,7 +407,7 @@ export function ComposerSubmitButton() {
         </Button>
     ) : (
         <Button
-            aria-label={gt("Send message")}
+            aria-label={gt`Send message`}
             className="rounded-full"
             disabled={
                 isPreparingFiles || (!input.trim() && attachments.length === 0)
@@ -452,7 +445,7 @@ export function ComposerAttachButton() {
         <>
             <input
                 accept={THREAD_ATTACHMENT_ACCEPT}
-                aria-label={gt("Attach files")}
+                aria-label={gt`Attach files`}
                 className="hidden"
                 multiple
                 onChange={handleChange}
@@ -460,7 +453,7 @@ export function ComposerAttachButton() {
                 type="file"
             />
             <Button
-                aria-label={gt("Attach files")}
+                aria-label={gt`Attach files`}
                 className="rounded-full"
                 disabled={isBusy || isPreparingFiles}
                 isLoading={isPreparingFiles}
@@ -514,7 +507,7 @@ export function ComposerChip({ label, onRemove }: ComposerChipProps) {
         <span className="border-border/60 bg-background/90 text-foreground inline-flex max-w-[min(100%,12rem)] items-center gap-0.5 rounded-xl border py-0.5 ps-2 pe-0.5 text-xs font-medium shadow-xs/5">
             <span className="max-w-full min-w-0 truncate">{label}</span>
             <Button
-                aria-label={gt("Remove {label}", { label })}
+                aria-label={gt`Remove ${{ label }}`}
                 onClick={handleRemove}
                 size="icon-xs"
                 type="button"
@@ -556,7 +549,7 @@ export function ComposerAttachmentChip({
                     <AttachmentInfo />
                 </PopoverTrigger>
                 <AttachmentRemove
-                    label={gt("Remove attachment")}
+                    label={gt`Remove attachment`}
                     size="icon-xs"
                     type="button"
                 >
@@ -602,7 +595,7 @@ export function CopyResponseButton({ value }: CopyResponseButtonProps) {
     const gt = useGT();
     const { copyToClipboard, isCopied } = useCopyToClipboard();
 
-    const label = isCopied ? gt("Copied") : gt("Copy response");
+    const label = isCopied ? gt`Copied` : gt`Copy response`;
 
     const handleCopy = useStableCallback(() => copyToClipboard(value));
 

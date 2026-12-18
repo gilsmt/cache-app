@@ -138,14 +138,14 @@ export function ReadAloudButton({
     }
 
     const triggerLabel = isActive
-        ? gt("Read aloud controls")
-        : (label ?? gt("Read aloud"));
+        ? gt`Read aloud controls`
+        : (label ?? gt`Read aloud`);
 
-    let toggleLabel = gt("Play");
+    let toggleLabel = gt`Play`;
     if (isSpeaking) {
-        toggleLabel = gt("Pause reading");
+        toggleLabel = gt`Pause reading`;
     } else if (isPaused) {
-        toggleLabel = gt("Resume reading");
+        toggleLabel = gt`Resume reading`;
     }
 
     const elapsed = formatSpeechDuration(elapsedSeconds);
@@ -180,7 +180,7 @@ export function ReadAloudButton({
             </PopoverTrigger>
             <PopoverPopup
                 align={align}
-                aria-label={gt("Read aloud controls")}
+                aria-label={gt`Read aloud controls`}
                 className="w-80 max-w-sm p-3.5"
                 side={side}
             >
@@ -243,11 +243,8 @@ export function ReadAloudButton({
                         </Button>
 
                         <ProgressPrimitive.Root
-                            aria-label={gt("Read aloud progress")}
-                            aria-valuetext={gt("{elapsed} of {duration}", {
-                                duration,
-                                elapsed,
-                            })}
+                            aria-label={gt`Read aloud progress`}
+                            aria-valuetext={gt`${{ elapsed }} of ${{ duration }}`}
                             className="flex min-w-0 flex-1 items-center"
                             data-slot="read-aloud-progress"
                             max={100}
@@ -264,10 +261,7 @@ export function ReadAloudButton({
                         </span>
 
                         <Button
-                            aria-label={gt(
-                                "Playback speed, currently {rate} times",
-                                { rate }
-                            )}
+                            aria-label={gt`Playback speed, currently ${{ rate }} times`}
                             className="text-muted-foreground hover:text-foreground shrink-0 rounded-full px-2 font-mono text-[11px] tracking-tight tabular-nums"
                             onClick={handleRateChange}
                             size="xs"
@@ -278,11 +272,11 @@ export function ReadAloudButton({
                         </Button>
 
                         <Button
-                            aria-label={gt("Stop reading")}
+                            aria-label={gt`Stop reading`}
                             className="text-muted-foreground hover:text-foreground shrink-0 rounded-full"
                             onClick={handleStop}
                             size="icon-xs"
-                            title={gt("Stop reading")}
+                            title={gt`Stop reading`}
                             type="button"
                             variant="ghost"
                         >

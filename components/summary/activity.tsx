@@ -124,11 +124,8 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
             <HeatGraph.Root
                 aria-label={
                     totalCount === 1
-                        ? gt("Daily activity over the past year, 1 item added")
-                        : gt(
-                              "Daily activity over the past year, {count} items added",
-                              { count: numbers.format(totalCount) }
-                          )
+                        ? gt`Daily activity over the past year, 1 item added`
+                        : gt`Daily activity over the past year, ${{ count: numbers.format(totalCount) }} items added`
                 }
                 className="grid gap-2"
                 colorScale={ACTIVITY_COLOR_SCALE}
@@ -169,10 +166,8 @@ function SummaryActivity({ activity }: SummaryActivityProps) {
                     {({ cell }) => (
                         <>
                             {cell.count === 1
-                                ? gt("1 item added")
-                                : gt("{count} items added", {
-                                      count: numbers.format(cell.count),
-                                  })}{" "}
+                                ? gt`1 item added`
+                                : gt`${{ count: numbers.format(cell.count) }} items added`}{" "}
                             {dateFormatter.format(cell.date)}
                         </>
                     )}
@@ -216,19 +211,15 @@ function SummaryActivityStatus({ count }: SummaryActivityStatusProps) {
         <span className="text-muted-foreground text-[10px]">
             <T>
                 <Plural
-                    locale={locale}
                     n={count}
                     one={
                         <>
                             <Var>{formattedCount}</Var> entry this year
                         </>
                     }
-                    other={
-                        <>
-                            <Var>{formattedCount}</Var> entries this year
-                        </>
-                    }
-                />
+                >
+                    <Var>{formattedCount}</Var> entries this year
+                </Plural>
             </T>
         </span>
     );

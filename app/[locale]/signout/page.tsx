@@ -10,11 +10,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
     return {
         ...buildPageMetadata({
-            description: gt("Signing you out…"),
+            description: gt`Signing you out…`,
             keywords: ["sign out", "signout", "Cache App"],
             locale,
             path: "/signout",
-            title: gt("Sign out"),
+            title: gt`Sign out`,
         }),
         robots: {
             follow: false,

@@ -31,18 +31,15 @@ function getSummaryLabel(
     gt: ReturnType<typeof useGT>
 ): string {
     if (!hasLibraryItems) {
-        return gt("No saved items yet");
+        return gt`No saved items yet`;
     }
     if (!showSectionCount) {
-        return gt("Showing {results}", { results });
+        return gt`Showing ${{ results }}`;
     }
     if (sectionCount === 1) {
-        return gt("Showing {results}, 1 group", { results });
+        return gt`Showing ${{ results }}, 1 group`;
     }
-    return gt("Showing {results}, {count} groups", {
-        count: new Intl.NumberFormat(locale).format(sectionCount),
-        results,
-    });
+    return gt`Showing ${{ results }}, ${{ count: new Intl.NumberFormat(locale).format(sectionCount) }} groups`;
 }
 
 export function Summary(props: React.ComponentProps<typeof Popover>) {

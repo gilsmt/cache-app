@@ -290,9 +290,9 @@ export function AutomationsList({
 }: AutomationsListProps) {
     const gt = useGT();
     const cadenceLabels = {
-        daily: gt("Daily"),
-        monthly: gt("Monthly"),
-        weekly: gt("Weekly"),
+        daily: gt`Daily`,
+        monthly: gt`Monthly`,
+        weekly: gt`Weekly`,
     };
     const groupLabelId = React.useId();
     const managedLabelId = `${groupLabelId}-managed`;
@@ -360,9 +360,7 @@ export function AutomationsList({
                                         collections={collections}
                                         trigger={
                                             <Button
-                                                aria-label={gt("Add {title}", {
-                                                    title: template.title,
-                                                })}
+                                                aria-label={gt`Add ${{ title: template.title }}`}
                                                 className="rounded-full"
                                                 size="xs"
                                                 variant="outline"
@@ -382,7 +380,7 @@ export function AutomationsList({
                                     <p className="text-muted-foreground/80 mt-0.5 text-[11px]">
                                         {cadenceLabels[template.defaultCadence]}
                                         {template.requiresAllLibrary
-                                            ? ` · ${gt("All library only")}`
+                                            ? ` · ${gt`All library only`}`
                                             : null}
                                     </p>
                                 </AutomationsListItemValue>
@@ -618,9 +616,7 @@ function AutomationsListManagedItem({
                         automationId: automation.id,
                         error: exception,
                     });
-                    setError(
-                        gt("We couldn't update this automation right now.")
-                    );
+                    setError(gt`We couldn't update this automation right now.`);
                 }
             });
         }
@@ -653,7 +649,7 @@ function AutomationsListManagedItem({
                     error: exception,
                 });
                 setError(
-                    gt("Couldn't confirm the run. Try Run now again to check.")
+                    gt`Couldn't confirm the run. Try Run now again to check.`
                 );
             } finally {
                 requestingRun.current = false;
@@ -816,9 +812,7 @@ function AutomationsListItemMenu() {
     } = useAutomationsListManagedItemContext();
 
     const isActive = automation.status === "active";
-    const actionsLabel = gt("Actions for {title}", {
-        title: automation.title,
-    });
+    const actionsLabel = gt`Actions for ${{ title: automation.title }}`;
 
     return (
         <Menu>

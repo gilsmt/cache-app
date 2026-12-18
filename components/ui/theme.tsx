@@ -30,11 +30,11 @@ function getThemeOptionLabel(
 ): string {
     switch (value) {
         case "light":
-            return gt("Use light theme");
+            return gt`Use light theme`;
         case "dark":
-            return gt("Use dark theme");
+            return gt`Use dark theme`;
         default:
-            return gt("Use system theme");
+            return gt`Use system theme`;
     }
 }
 
@@ -52,7 +52,7 @@ export function ThemeSelector() {
 
     return (
         <ToggleGroup
-            aria-label={gt("Theme")}
+            aria-label={gt`Theme`}
             onValueChange={handleValueChange}
             render={<Group />}
             value={[theme]}
@@ -86,7 +86,7 @@ export function ThemeRuntime() {
     });
 
     useHotkeys("mod+shift+d", handleThemeToggle, {
-        description: gt("Cycle theme: light → dark → system"),
+        description: gt`Cycle theme: light → dark → system`,
         enableOnFormTags: false,
         preventDefault: true,
     });

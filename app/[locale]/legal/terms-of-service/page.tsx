@@ -13,14 +13,11 @@ export async function generateMetadata({
     const gt = await getGT();
 
     return buildPageMetadata({
-        description: gt(
-            "Terms of Service for {appName} — rules for using the service, accounts, and acceptable use.",
-            { appName: APP_NAME }
-        ),
+        description: gt`Terms of Service for ${{ appName: APP_NAME }} — rules for using the service, accounts, and acceptable use.`,
         keywords: ["terms of service", "terms", APP_NAME],
         locale,
         path: "/legal/terms-of-service",
-        title: gt("Terms of Service"),
+        title: gt`Terms of Service`,
     });
 }
 
