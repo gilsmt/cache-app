@@ -22,7 +22,6 @@ interface ContextMenuPopupProps extends ContextMenuPrimitive.Popup.Props {
     anchor?: ContextMenuPrimitive.Positioner.Props["anchor"];
     "data-slot"?: string;
     portalProps?: ContextMenuPrimitive.Portal.Props;
-    positionMethod?: ContextMenuPrimitive.Positioner.Props["positionMethod"];
     side?: ContextMenuPrimitive.Positioner.Props["side"];
     sideOffset?: ContextMenuPrimitive.Positioner.Props["sideOffset"];
 }
@@ -34,7 +33,6 @@ export function ContextMenuPopup({
     align = "start",
     alignOffset,
     anchor,
-    positionMethod,
     side,
     sideOffset,
     portalProps,
@@ -48,14 +46,13 @@ export function ContextMenuPopup({
                 anchor={anchor}
                 className="z-50 outline-none select-none"
                 data-slot="context-menu-positioner"
-                positionMethod={positionMethod}
                 side={side}
                 sideOffset={sideOffset}
             >
                 <ContextMenuPrimitive.Popup
                     {...props}
                     className={cn(
-                        "squircle before:squircle bg-popover text-popover-foreground relative origin-(--transform-origin) overflow-hidden rounded-xl border shadow-lg/8 transition-[scale,opacity] duration-100 outline-none not-dark:bg-clip-padding not-[class*='w-']:min-w-52 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
+                        "squircle before:squircle bg-popover text-popover-foreground relative origin-(--transform-origin) overflow-hidden rounded-xl border shadow-lg/8 transition-[scale,opacity] duration-100 outline-none not-dark:bg-clip-padding not-[class*='w-']:min-w-52 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:scale-98 data-ending-style:opacity-0 data-instant:transition-none data-starting-style:scale-98 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
                         className
                     )}
                     data-slot={dataSlot}
@@ -173,7 +170,6 @@ interface ContextMenuSubPopupProps extends ContextMenuPrimitive.Popup.Props {
     alignOffset?: ContextMenuPrimitive.Positioner.Props["alignOffset"];
     anchor?: ContextMenuPrimitive.Positioner.Props["anchor"];
     portalProps?: ContextMenuPrimitive.Portal.Props;
-    positionMethod?: ContextMenuPrimitive.Positioner.Props["positionMethod"];
     sideOffset?: ContextMenuPrimitive.Positioner.Props["sideOffset"];
 }
 
@@ -182,7 +178,6 @@ export function ContextMenuSubPopup({
     align = "start",
     alignOffset,
     anchor,
-    positionMethod,
     sideOffset,
     portalProps,
     ...props
@@ -198,7 +193,6 @@ export function ContextMenuSubPopup({
             className={cn("transition-none", className)}
             data-slot="context-menu-sub-popup"
             portalProps={portalProps}
-            positionMethod={positionMethod}
             side="inline-end"
             sideOffset={sideOffset}
         />

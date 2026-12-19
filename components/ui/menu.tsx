@@ -55,7 +55,7 @@ export function MenuPopup({
                 <MenuPrimitive.Popup
                     {...props}
                     className={cn(
-                        "squircle before:squircle bg-popover text-popover-foreground relative min-w-52 origin-(--transform-origin) overflow-hidden rounded-xl border shadow-lg/8 transition-[scale,opacity] duration-100 outline-none not-dark:bg-clip-padding before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
+                        "squircle before:squircle bg-popover text-popover-foreground relative min-w-52 origin-(--transform-origin) overflow-hidden rounded-xl border shadow-lg/8 transition-[scale,opacity] duration-100 outline-none not-dark:bg-clip-padding before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:scale-98 data-ending-style:opacity-0 data-instant:transition-none data-starting-style:scale-98 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
                         className
                     )}
                     data-slot={dataSlot}
@@ -73,7 +73,9 @@ export function MenuGroup(props: MenuPrimitive.Group.Props) {
     return <MenuPrimitive.Group {...props} data-slot="menu-group" />;
 }
 
-export function MenuRadioGroup(props: MenuPrimitive.RadioGroup.Props) {
+export function MenuRadioGroup<Value>(
+    props: MenuPrimitive.RadioGroup.Props<Value>
+) {
     return <MenuPrimitive.RadioGroup {...props} data-slot="menu-radio-group" />;
 }
 
