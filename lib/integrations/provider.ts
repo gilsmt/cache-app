@@ -39,9 +39,9 @@ export function compareProviderAccountsForScopePreference(
         }
     }
 
-    const linkOrder = left.createdAt.getTime() - right.createdAt.getTime();
-    if (linkOrder !== 0) {
-        return linkOrder;
+    const linkTimeDelta = left.createdAt.getTime() - right.createdAt.getTime();
+    if (linkTimeDelta !== 0) {
+        return linkTimeDelta;
     }
 
     return compareCodeUnitStrings(left.id, right.id);

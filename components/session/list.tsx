@@ -401,7 +401,7 @@ interface FilterItemsInput {
 }
 
 interface PreviewEntry {
-    orderSeed: number;
+    sortKey: number;
     url: string;
 }
 
@@ -1111,7 +1111,7 @@ function buildArtifactIndexes(
 
             if (previewUrl !== null) {
                 insertRankedPreview(previewEntries, {
-                    orderSeed: fnv1aHash(`${collection.id}:${item.id}`),
+                    sortKey: fnv1aHash(`${collection.id}:${item.id}`),
                     url: previewUrl,
                 });
             }
@@ -1148,7 +1148,7 @@ function insertRankedPreview(
         const previousEntry = entries[insertionIndex - 1];
         if (
             previousEntry === undefined ||
-            previousEntry.orderSeed <= candidate.orderSeed
+            previousEntry.sortKey <= candidate.sortKey
         ) {
             break;
         }
@@ -2278,8 +2278,8 @@ function compareSectionKeys(
         const isOldest =
             sortMode === "added-oldest" || sortMode === "created-oldest";
         // ISO YYYY[/-MM] keys (4-digit years) order chronologically by code unit.
-        const order = compareCodeUnitStrings(first, second);
-        return isOldest ? order : -order;
+        const comparison = compareCodeUnitStrings(first, second);
+        return isOldest ? comparison : -comparison;
     }
     if (groupBy === "host") {
         return NAME_COLLATOR.compare(
