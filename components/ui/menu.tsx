@@ -73,7 +73,7 @@ export function MenuGroup(props: MenuPrimitive.Group.Props) {
     return <MenuPrimitive.Group {...props} data-slot="menu-group" />;
 }
 
-export function MenuRadioGroup<Value>(
+export function MenuRadioGroup<Value = unknown>(
     props: MenuPrimitive.RadioGroup.Props<Value>
 ) {
     return <MenuPrimitive.RadioGroup {...props} data-slot="menu-radio-group" />;
