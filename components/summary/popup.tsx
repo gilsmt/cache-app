@@ -78,7 +78,7 @@ export function SummaryTriggerValue({
         gt
     );
 
-    return <TextMorph className="ms-1 min-w-0 truncate">{label}</TextMorph>;
+    return <TextMorph className="min-w-0 truncate">{label}</TextMorph>;
 }
 
 export function SummaryPopup({

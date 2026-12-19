@@ -3209,11 +3209,11 @@ function CollectionsListEmpty({
         <div
             {...props}
             className={cn(
-                "border-border/30 text-muted-foreground flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-4 py-7 text-center text-xs leading-tight font-medium italic",
+                "border-border/30 text-muted-foreground flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-4 py-7 text-center text-xs leading-tight font-medium text-nowrap italic",
                 className
             )}
         >
-            <div className="flex flex-col items-center gap-3">
+            <div className="flex flex-col flex-wrap items-center gap-3">
                 {collections.length > 0 ? (
                     <>
                         <span>
@@ -3245,7 +3245,7 @@ function CollectionsListEmpty({
                             src={EmptyCollectionStateDarkImage}
                             width={40}
                         />
-                        <span className="inline-flex items-center">
+                        <span className="inline-flex flex-wrap items-center justify-center">
                             <T>
                                 No collections found.&nbsp;{" "}
                                 <button

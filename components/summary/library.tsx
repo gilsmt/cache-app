@@ -68,10 +68,6 @@ export function SummaryLibrarySection({
                     <DataListItem>
                         <DataListLabel>
                             <DataListItemToggle
-                                disabled={
-                                    duplicateCount === 0 &&
-                                    !isDuplicatesFilterActive
-                                }
                                 isActive={isDuplicatesFilterActive}
                                 onClick={onToggleDuplicates}
                             >
@@ -83,8 +79,8 @@ export function SummaryLibrarySection({
                             {gt`${plural(
                                 { count: duplicatePreview.extraCount },
                                 {
-                                    one: part`${n} extra copy`,
-                                    other: part`${n} extra copies`,
+                                    one: part`${n} copy`,
+                                    other: part`${n} copies`,
                                 }
                             )}`}
                         </DataListValue>
@@ -107,8 +103,8 @@ export function SummaryLibrarySection({
                                             .size,
                                     },
                                     {
-                                        one: part`${n} extra copy has a favorite or collection the oldest copy lacks.`,
-                                        other: part`${n} extra copies have favorites or collections the oldest copies lack.`,
+                                        one: part`${n} copy has a favorite or collection the oldest copy lacks.`,
+                                        other: part`${n} copies have favorites or collections the oldest copies lack.`,
                                     }
                                 )}`}
                             </span>
