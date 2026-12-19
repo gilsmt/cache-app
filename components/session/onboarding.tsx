@@ -410,11 +410,7 @@ export function OnboardingMenuItem({
                     <Check className="size-3" />
                 </span>
             ) : (
-                <ProgressCircle
-                    aria-hidden
-                    className="inline-block size-4 shrink-0"
-                    value={0}
-                />
+                <ProgressCircle className="size-4" value={0} />
             )}
             <span className="min-w-0 flex-1 truncate">{children}</span>
         </MenuItem>
@@ -426,14 +422,7 @@ function OnboardingMenuIndicator() {
 
     const progressValue = (completedTaskIds.length / tasks.length) * 100;
 
-    return (
-        <ProgressCircle
-            aria-hidden
-            className="inline-block size-4 shrink-0"
-            size={10}
-            value={progressValue}
-        />
-    );
+    return <ProgressCircle className="size-4" value={progressValue} />;
 }
 
 interface PainPointSurveyDialogProps {

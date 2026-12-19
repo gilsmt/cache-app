@@ -9,14 +9,15 @@ import { cva } from "@/components/ui/cva";
 import { Spinner } from "@/components/ui/spinner";
 
 export const buttonVariants = cva({
-    base: "focus-visible:ring-ring focus-visible:ring-offset-background relative inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border text-base font-medium text-nowrap transition-shadow outline-none select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] focus-visible:ring-2 focus-visible:ring-offset-1 data-disabled:pointer-events-none data-disabled:opacity-64 data-loading:text-transparent sm:text-sm forced-colors:focus-visible:[outline:2px_solid_Highlight] forced-colors:focus-visible:-outline-offset-2 pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg:not([data-slot=spinner])]:-mx-0.5",
+    base: "focus-visible:ring-ring focus-visible:ring-offset-background relative inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border text-base font-medium text-nowrap transition-shadow outline-none select-none before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] focus-visible:ring-2 focus-visible:ring-offset-1 data-disabled:pointer-events-none data-disabled:opacity-64 data-loading:text-transparent sm:text-sm forced-colors:focus-visible:[outline:2px_solid_Highlight] forced-colors:focus-visible:-outline-offset-2 pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
     defaultVariants: {
         size: "default",
         variant: "default",
     },
     variants: {
         size: {
-            default: "h-9 px-[calc(--spacing(3)-1px)] sm:h-8",
+            default:
+                "h-9 px-[calc(--spacing(3)-1px)] sm:h-8 [&_svg:not([data-slot=spinner])]:-mx-0.5",
             icon: "size-9 sm:size-8",
             "icon-lg": "size-10 sm:size-9",
             "icon-sm": "size-8 sm:size-7",
@@ -24,9 +25,9 @@ export const buttonVariants = cva({
                 "size-11 sm:size-10 [&_svg:not([class*='size-'])]:size-5 sm:[&_svg:not([class*='size-'])]:size-4.5",
             "icon-xs":
                 "size-7 rounded-md before:rounded-[calc(var(--radius-md)-1px)] sm:size-6 not-in-data-[slot=input-group]:[&_svg:not([class*='size-'])]:size-4 sm:not-in-data-[slot=input-group]:[&_svg:not([class*='size-'])]:size-3.5",
-            lg: "h-10 px-[calc(--spacing(3.5)-1px)] sm:h-9",
-            sm: "h-8 gap-1.5 px-[calc(--spacing(2.5)-1px)] sm:h-7",
-            xl: "h-11 px-[calc(--spacing(4)-1px)] text-lg sm:h-10 sm:text-base [&_svg:not([class*='size-'])]:size-5 sm:[&_svg:not([class*='size-'])]:size-4.5",
+            lg: "h-10 px-[calc(--spacing(3.5)-1px)] sm:h-9 [&_svg:not([data-slot=spinner])]:-mx-0.5",
+            sm: "h-8 gap-1.5 px-[calc(--spacing(2.5)-1px)] sm:h-7 [&_svg:not([data-slot=spinner])]:-mx-0.5",
+            xl: "h-11 px-[calc(--spacing(4)-1px)] text-lg sm:h-10 sm:text-base [&_svg:not([class*='size-'])]:size-5 sm:[&_svg:not([class*='size-'])]:size-4.5 [&_svg:not([data-slot=spinner])]:-mx-0.5",
             xs: "h-7 gap-1 rounded-md px-[calc(--spacing(2)-1px)] text-sm before:rounded-[calc(var(--radius-md)-1px)] sm:h-6 sm:text-xs [&_svg:not([class*='size-'])]:size-4 sm:[&_svg:not([class*='size-'])]:size-3.5",
         },
         variant: {

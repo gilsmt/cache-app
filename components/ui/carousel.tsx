@@ -290,9 +290,8 @@ export function CarouselAutoplayIndicator({
 
     return (
         <ProgressCircle
-            aria-hidden
             className={cn(
-                "ml-9 size-3.5 shrink-0 motion-reduce:hidden",
+                "ml-9 size-3.5 motion-reduce:hidden",
                 isAutoplayRunning
                     ? "motion-safe:[&>circle:last-child]:animate-[carousel-progress_var(--carousel-autoplay-ms)_ease-out_both]"
                     : "invisible"

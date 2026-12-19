@@ -8,7 +8,7 @@ export function TailwindIndicator() {
     return (
         <div
             aria-hidden="true"
-            className="pointer-events-none fixed start-1 bottom-1 z-50 flex size-6 items-center justify-center rounded-full bg-gray-800 p-3 font-mono text-xs text-white select-none print:hidden"
+            className="bg-popover text-foreground pointer-events-none fixed inset-s-1 bottom-1 z-50 flex size-7 items-center justify-center rounded-lg font-mono text-xs text-nowrap select-none print:hidden"
         >
             <div className="block sm:hidden">xs</div>
             <div className="hidden sm:block md:hidden">sm</div>
