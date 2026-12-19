@@ -38,15 +38,15 @@
     },
     "dependencies": {
         "@ai-sdk/google": "4.0.146",
-        "@ai-sdk/openai": "4.0.140",
+        "@ai-sdk/openai": "4.0.141",
         "@ai-sdk/react": "4.0.211",
         "@ai-sdk/workflow": "2.0.137",
         "@arcjet/next": "1.17.0",
         "@arcjet/redact": "1.17.0",
         "@base-ui/react": "1.10.0",
         "@base-ui/utils": "0.6.0",
-        "@better-auth/core": "1.7.30",
-        "@better-auth/stripe": "1.7.30",
+        "@better-auth/core": "1.7.31",
+        "@better-auth/stripe": "1.7.31",
         "@blossom-carousel/react": "1.9.1",
         "@braintree/sanitize-url": "7.1.2",
         "@google/genai": "3.12.0",
@@ -72,7 +72,7 @@
         "@types/pg": "8.23.1",
         "@vercel/functions": "4.0.5",
         "ai": "7.1.15",
-        "better-auth": "1.7.30",
+        "better-auth": "1.7.31",
         "better-auth-localization": "4.0.0",
         "browser-fs-access": "0.39.0",
         "chrono-node": "2.10.3",
@@ -115,7 +115,7 @@
         "torph": "0.2.0",
         "undici": "8.14.1",
         "unified": "11.0.5",
-        "workflow": "5.13.0",
+        "workflow": "5.13.1",
         "zod": "4.6.7"
     },
     "devDependencies": {
@@ -134,7 +134,7 @@
         "typescript": "7.1.2",
         "ultracite": "8.3.2"
     },
-    "packageManager": "bun@1.4.5",
+    "packageManager": "bun@1.5.0",
     "engines": {
         "node": ">=26.x"
     }
