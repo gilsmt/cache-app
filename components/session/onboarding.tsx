@@ -2,6 +2,7 @@
 
 import { Checkbox } from "@base-ui/react/checkbox";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
+import { cn } from "cn";
 import { T, useGT } from "gt-next";
 import { Check } from "lucide-react";
 import * as React from "react";
@@ -135,12 +136,14 @@ interface OnboardingTask {
 
 interface OnboardingMenuContext {
     completedTaskIds: readonly OnboardingTaskId[];
+    dismiss: () => void;
     orderingCompletedTaskIds: readonly OnboardingTaskId[];
     tasks: OnboardingTask[];
 }
 
 const { useStore: useLibraryOnboardingStore } = createStore({
     completedOnboardingTaskIds: storage<StoredOnboardingTaskId[]>([]),
+    isOnboardingDismissed: storage<boolean>(false),
 });
 
 const OnboardingMenuContext = React.createContext<OnboardingMenuContext | null>(
@@ -183,8 +186,12 @@ export function OnboardingMenu({
     const { setIsOpen: setIsSidebarOpen } = useSidebarContext();
     const { copyToClipboard } = useCopyToClipboard();
     const ensureAccess = useCollectionAccessGate();
-    const { completedOnboardingTaskIds, setCompletedOnboardingTaskIds } =
-        useLibraryOnboardingStore();
+    const {
+        completedOnboardingTaskIds,
+        isOnboardingDismissed,
+        setCompletedOnboardingTaskIds,
+        setIsOnboardingDismissed,
+    } = useLibraryOnboardingStore();
     const {
         enable: enableSmartCollections,
         isEnabled: isSmartCollectionsEnabled,
@@ -251,6 +258,10 @@ export function OnboardingMenu({
         markTaskAsCompleted("pain-point-survey");
     });
 
+    const handleDismiss = useStableCallback(() => {
+        setIsOnboardingDismissed(true);
+    });
+
     const tasks: OnboardingTask[] = [
         {
             id: "pain-point-survey",
@@ -296,11 +307,12 @@ export function OnboardingMenu({
             onSelect: handleRequestShare,
         },
     ];
-
-    const completedTaskIds = tasks.flatMap(({ id, isCompleted }) =>
-        isCompleted ? [id] : []
+    const completedTaskIds: OnboardingTaskId[] = tasks.flatMap(
+        ({ id, isCompleted }) => (isCompleted ? [id] : [])
     );
+
     const isOnboardingCompleted = completedTaskIds.length === tasks.length;
+    const isOnboardingHidden = isOnboardingCompleted || isOnboardingDismissed;
 
     const handleMenuOpenChange = useStableCallback((nextOpen: boolean) => {
         if (nextOpen) {
@@ -313,17 +325,19 @@ export function OnboardingMenu({
 
     const contextValue: OnboardingMenuContext = {
         completedTaskIds,
+        dismiss: handleDismiss,
         orderingCompletedTaskIds,
         tasks,
     };
 
     return (
         <OnboardingMenuContext value={contextValue}>
-            {isOnboardingCompleted ? null : (
-                <Menu onOpenChange={handleMenuOpenChange}>{children}</Menu>
+            {isOnboardingHidden ? null : (
+                <div className="group/onboarding inline-flex items-center gap-1">
+                    <Menu onOpenChange={handleMenuOpenChange}>{children}</Menu>
+                </div>
             )}
-            {collectionToShare &&
-            (isShareDialogOpen || !isOnboardingCompleted) ? (
+            {collectionToShare && (isShareDialogOpen || !isOnboardingHidden) ? (
                 <CollectionShareDialog
                     collection={collectionToShare}
                     collections={collections}
@@ -332,7 +346,7 @@ export function OnboardingMenu({
                     open={isShareDialogOpen}
                 />
             ) : null}
-            {isSurveyDialogOpen || !isOnboardingCompleted ? (
+            {isSurveyDialogOpen || !isOnboardingHidden ? (
                 <PainPointSurveyDialog
                     onCompleted={handleSurveyCompleted}
                     onOpenChange={setIsSurveyDialogOpen}
@@ -355,16 +369,73 @@ export function OnboardingMenuTrigger({
         <MenuTrigger
             {...props}
             openOnHover={openOnHover}
-            title={gt`Get to know Cache, ${{ completedTaskCount: completedTaskIds.length }} of ${{ totalTasks: tasks.length }} checklist items complete`}
-        >
-            <OnboardingMenuIndicator />
+            title={
+                props.title ??
+                gt`Get to know Cache, ${{ completedTaskCount: completedTaskIds.length }} of ${{ totalTasks: tasks.length }} checklist items complete`
+            }
+        />
+    );
+}
+
+export function OnboardingMenuTriggerValue() {
+    const gt = useGT();
+    const { completedTaskIds, tasks } = useOnboardingMenuContext();
+
+    return (
+        <>
             <span>
                 <T>Get to know Cache</T>
             </span>
             <span className="text-muted-foreground tabular-nums">
                 {gt`${{ completed: completedTaskIds.length }} of ${{ total: tasks.length }}`}
             </span>
-        </MenuTrigger>
+        </>
+    );
+}
+
+export function OnboardingMenuIndicator() {
+    const { completedTaskIds, tasks } = useOnboardingMenuContext();
+
+    const progressValue = (completedTaskIds.length / tasks.length) * 100;
+
+    return <ProgressCircle className="size-4" value={progressValue} />;
+}
+
+export function OnboardingMenuDismiss({
+    className,
+    onClick,
+    size = "xs",
+    title,
+    type = "button",
+    variant = "ghost",
+    ...props
+}: React.ComponentProps<typeof Button>) {
+    const gt = useGT();
+    const { dismiss } = useOnboardingMenuContext();
+
+    const handleClick = useStableCallback<
+        NonNullable<React.ComponentProps<typeof Button>["onClick"]>
+    >((event) => {
+        onClick?.(event);
+        if (event.defaultPrevented) {
+            return;
+        }
+        dismiss();
+    });
+
+    return (
+        <Button
+            {...props}
+            className={cn(
+                "text-muted-foreground opacity-0 transition-opacity group-focus-within/onboarding:opacity-100 group-hover/onboarding:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-fine:pointer-events-none pointer-fine:group-focus-within/onboarding:pointer-events-auto pointer-fine:group-hover/onboarding:pointer-events-auto pointer-fine:focus-visible:pointer-events-auto",
+                className
+            )}
+            onClick={handleClick}
+            size={size}
+            title={title ?? gt`Dismiss onboarding checklist`}
+            type={type}
+            variant={variant}
+        />
     );
 }
 
@@ -415,14 +486,6 @@ export function OnboardingMenuItem({
             <span className="min-w-0 flex-1 truncate">{children}</span>
         </MenuItem>
     );
-}
-
-function OnboardingMenuIndicator() {
-    const { completedTaskIds, tasks } = useOnboardingMenuContext();
-
-    const progressValue = (completedTaskIds.length / tasks.length) * 100;
-
-    return <ProgressCircle className="size-4" value={progressValue} />;
 }
 
 interface PainPointSurveyDialogProps {

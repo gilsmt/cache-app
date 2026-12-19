@@ -112,9 +112,12 @@ import {
 } from "@/components/session/items";
 import {
     OnboardingMenu,
+    OnboardingMenuDismiss,
+    OnboardingMenuIndicator,
     OnboardingMenuItem,
     OnboardingMenuList,
     OnboardingMenuTrigger,
+    OnboardingMenuTriggerValue,
 } from "@/components/session/onboarding";
 import {
     Summary,
@@ -5220,7 +5223,13 @@ export function ItemsList({
                                                                 variant="ghost"
                                                             />
                                                         }
-                                                    />
+                                                    >
+                                                        <OnboardingMenuIndicator />
+                                                        <OnboardingMenuTriggerValue />
+                                                    </OnboardingMenuTrigger>
+                                                    <OnboardingMenuDismiss>
+                                                        <T>Dismiss</T>
+                                                    </OnboardingMenuDismiss>
                                                     <OnboardingMenuList>
                                                         {(task) => (
                                                             <OnboardingMenuItem
