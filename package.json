@@ -132,7 +132,7 @@
         "prisma": "7.10.1",
         "tailwindcss": "4.3.5",
         "typescript": "7.1.2",
-        "ultracite": "8.3.2"
+        "ultracite": "8.4.0"
     },
     "packageManager": "bun@1.5.0",
     "engines": {

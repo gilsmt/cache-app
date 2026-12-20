@@ -36,7 +36,6 @@ export function Textarea({
                 id={props.id}
                 name={props.name}
                 ref={ref}
-                // biome-ignore lint/performance/noJsxPropsBind: React Compiler memoizes inline render props automatically
                 render={(defaultProps: React.ComponentProps<"textarea">) => (
                     <textarea
                         {...mergeProps(defaultProps, props)}
