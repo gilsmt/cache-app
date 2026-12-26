@@ -1,7 +1,6 @@
 "use client";
 
 import { Combobox as BaseUICombobox } from "@base-ui/react/combobox";
-import { Select } from "@base-ui/react/select";
 import { useStableCallback } from "@base-ui/utils/useStableCallback";
 import { parseDate } from "chrono-node";
 import { T, useGT, useLocale, Var } from "gt-next";
@@ -20,7 +19,6 @@ import {
     ComboboxEmpty,
     ComboboxInput,
     ComboboxItem,
-    ComboboxItemValue,
     ComboboxList,
     ComboboxPopup,
     ComboboxTrigger,
@@ -36,8 +34,19 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { ErrorMessage } from "@/components/ui/error-message";
-import { CheckmarkIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
+import {
+    Select,
+    SelectEmpty,
+    SelectFilterProvider,
+    SelectInput,
+    SelectItem,
+    SelectItemText,
+    SelectList,
+    SelectPopup,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getMonthDayLabel } from "@/lib/common/date";
 import { isSubmitKey } from "@/lib/common/keyboard";
@@ -98,11 +107,6 @@ const MONTH_DAY_OPTIONS: ScheduleSelectOption<number>[] = Array.from(
         };
     }
 );
-
-const MONTH_DAY_COMBOBOX_ITEMS = BaseUICombobox.createItems(MONTH_DAY_OPTIONS, {
-    getLabel: (option) => option.label,
-    getValue: (option) => option.value,
-});
 
 const TIME_OF_DAY_COMBOBOX_ITEMS_12H = BaseUICombobox.createItems(
     TIME_OF_DAY_OPTIONS_12H,
@@ -608,6 +612,7 @@ function AutomationComposerScheduleFields({
     scopeErrorId,
     timezone,
 }: AutomationComposerScheduleFieldsProps) {
+    const gt = useGT();
     const locale = useLocale();
 
     const collectionId = React.useId();
@@ -639,7 +644,7 @@ function AutomationComposerScheduleFields({
             <span className="sr-only text-sm font-medium" id={collectionId}>
                 Collection
             </span>
-            <AutomationComposerCollectionCombobox
+            <AutomationComposerCollectionSelect
                 collections={collections}
                 errorId={scopeErrorId}
                 labelId={collectionId}
@@ -699,9 +704,16 @@ function AutomationComposerScheduleFields({
                     >
                         Month day
                     </span>
-                    <AutomationComposerMonthDayCombobox
+                    <AutomationComposerScheduleSelect
+                        filter={{
+                            emptyText: "No matching days",
+                            inputLabel: "Search month days",
+                            placeholder: "Day",
+                        }}
+                        items={MONTH_DAY_OPTIONS}
                         labelId={monthDayId}
                         onValueChange={handleMonthDayChange}
+                        popupLabel={gt`Choose a day of the month`}
                         value={formState.monthDay}
                     />
                 </>
@@ -740,7 +752,37 @@ function AutomationComposerOptionTrigger({
     );
 }
 
-interface AutomationComposerCollectionComboboxProps {
+interface AutomationComposerOptionSelectTriggerProps
+    extends Omit<React.ComponentProps<typeof SelectTrigger>, "render"> {
+    icon: LucideIcon;
+    labelId: string;
+}
+
+function AutomationComposerOptionSelectTrigger({
+    children,
+    icon: Icon,
+    labelId,
+    ...props
+}: AutomationComposerOptionSelectTriggerProps) {
+    return (
+        <SelectTrigger
+            {...props}
+            render={
+                <Button
+                    aria-labelledby={labelId}
+                    className="text-muted-foreground hover:text-foreground gap-1.5"
+                    size="xs"
+                    variant="ghost"
+                />
+            }
+        >
+            <Icon aria-hidden className="size-3.5" />
+            <span className="min-w-0 truncate">{children}</span>
+        </SelectTrigger>
+    );
+}
+
+interface AutomationComposerCollectionSelectProps {
     collections: AutomationCollectionOption[];
     errorId?: string;
     labelId: string;
@@ -748,13 +790,13 @@ interface AutomationComposerCollectionComboboxProps {
     value: AutomationCollectionOption;
 }
 
-function AutomationComposerCollectionCombobox({
+function AutomationComposerCollectionSelect({
     collections,
     errorId,
     labelId,
     onValueChange,
     value,
-}: AutomationComposerCollectionComboboxProps) {
+}: AutomationComposerCollectionSelectProps) {
     const gt = useGT();
 
     const baseOptions = [ALL_LIBRARY_OPTION, ...collections];
@@ -773,61 +815,69 @@ function AutomationComposerCollectionCombobox({
     );
 
     return (
-        <Combobox
-            autoHighlight
-            isItemEqualToValue={isAutomationCollectionEqual}
-            items={options}
-            itemToStringLabel={getAutomationCollectionLabel}
-            onValueChange={handleValueChange}
-            value={value}
-        >
-            <AutomationComposerOptionTrigger
-                aria-describedby={errorId}
-                aria-invalid={errorId ? true : undefined}
-                icon={FolderOpen}
-                labelId={labelId}
+        <SelectFilterProvider autoHighlight>
+            <Select
+                isItemEqualToValue={isAutomationCollectionEqual}
+                itemToStringLabel={getAutomationCollectionLabel}
+                onValueChange={handleValueChange}
+                value={value}
             >
-                <ComboboxValue />
-            </AutomationComposerOptionTrigger>
-            <ComboboxPopup aria-label={gt`Choose a collection`}>
-                <ComboboxInput
-                    aria-label="Search collections"
-                    placeholder="Collection"
-                    size="sm"
-                />
-                <ComboboxEmpty>No matching collections</ComboboxEmpty>
-                <ComboboxList>
-                    <ComboboxCollection>
-                        {(option: AutomationCollectionOption) => (
-                            <ComboboxItem
+                <AutomationComposerOptionSelectTrigger
+                    aria-describedby={errorId}
+                    aria-invalid={errorId ? true : undefined}
+                    icon={FolderOpen}
+                    labelId={labelId}
+                >
+                    <SelectValue />
+                </AutomationComposerOptionSelectTrigger>
+                <SelectPopup aria-label={gt`Choose a collection`}>
+                    <SelectInput
+                        aria-label="Search collections"
+                        placeholder="Collection"
+                    />
+                    <SelectEmpty>No matching collections</SelectEmpty>
+                    <SelectList aria-labelledby={labelId}>
+                        {options.map((option) => (
+                            <SelectItem
                                 key={option.id}
                                 shouldShowIndicatorLast
                                 value={option}
                             >
-                                <ComboboxItemValue>
+                                <SelectItemText className="truncate">
                                     {option.name}
-                                </ComboboxItemValue>
-                            </ComboboxItem>
-                        )}
-                    </ComboboxCollection>
-                </ComboboxList>
-            </ComboboxPopup>
-        </Combobox>
+                                </SelectItemText>
+                            </SelectItem>
+                        ))}
+                    </SelectList>
+                </SelectPopup>
+            </Select>
+        </SelectFilterProvider>
     );
 }
 
+interface AutomationComposerScheduleSelectFilter {
+    emptyText: string;
+    inputLabel: string;
+    placeholder: string;
+}
+
 interface AutomationComposerScheduleSelectProps<Value extends string | number> {
+    /** Set for longer option lists; short lists key off typeahead on the trigger. */
+    filter?: AutomationComposerScheduleSelectFilter;
     items: readonly ScheduleSelectOption<Value>[];
     labelId: string;
     onValueChange: (value: Value) => void;
+    popupLabel?: string;
     value: Value;
 }
 
 function AutomationComposerScheduleSelect<Value extends string | number>({
+    filter,
     items,
     labelId,
-    value,
     onValueChange,
+    popupLabel,
+    value,
 }: AutomationComposerScheduleSelectProps<Value>) {
     const handleValueChange = useStableCallback((nextValue: Value | null) => {
         if (nextValue !== null) {
@@ -835,117 +885,43 @@ function AutomationComposerScheduleSelect<Value extends string | number>({
         }
     });
 
-    return (
-        <Select.Root
-            items={items}
-            onValueChange={handleValueChange}
-            value={value}
-        >
-            <Select.Trigger
-                render={
-                    <Button
-                        aria-labelledby={labelId}
-                        className="text-muted-foreground hover:text-foreground gap-1.5"
-                        size="xs"
-                        variant="ghost"
-                    />
-                }
-            >
-                <CalendarDays aria-hidden className="size-3.5" />
-                <span className="min-w-0 truncate">
-                    <Select.Value />
-                </span>
-            </Select.Trigger>
-            <Select.Portal>
-                <Select.Positioner
-                    align="start"
-                    alignItemWithTrigger={false}
-                    className="z-50"
-                    sideOffset={4}
-                >
-                    <Select.Popup className="squircle bg-popover text-foreground flex max-h-(--available-height) min-w-(--anchor-width) flex-col rounded-xl border shadow-lg/8 outline-none">
-                        <Select.List
-                            aria-labelledby={labelId}
-                            className="min-h-0 overflow-y-auto p-1"
-                        >
-                            {items.map((option) => (
-                                <Select.Item
-                                    className="squircle data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 grid-cols-[1fr_1rem] items-center gap-2 rounded-lg px-2 py-1 text-base outline-none sm:min-h-7 sm:text-sm forced-colors:data-highlighted:outline-1 forced-colors:data-highlighted:-outline-offset-1 forced-colors:data-highlighted:outline-[Highlight]"
-                                    key={option.value}
-                                    value={option.value}
-                                >
-                                    <Select.ItemText>
-                                        {option.label}
-                                    </Select.ItemText>
-                                    <Select.ItemIndicator>
-                                        <CheckmarkIcon className="size-4" />
-                                    </Select.ItemIndicator>
-                                </Select.Item>
-                            ))}
-                        </Select.List>
-                    </Select.Popup>
-                </Select.Positioner>
-            </Select.Portal>
-        </Select.Root>
-    );
-}
-
-interface AutomationComposerMonthDayComboboxProps {
-    labelId: string;
-    onValueChange: (monthDay: number) => void;
-    value: number;
-}
-
-function AutomationComposerMonthDayCombobox({
-    labelId,
-    value,
-    onValueChange,
-}: AutomationComposerMonthDayComboboxProps) {
-    const gt = useGT();
-
-    const handleValueChange = useStableCallback(
-        (nextMonthDay: number | null) => {
-            if (nextMonthDay !== null) {
-                onValueChange(nextMonthDay);
-            }
-        }
-    );
-
-    return (
-        <Combobox
-            autoHighlight
-            items={MONTH_DAY_COMBOBOX_ITEMS}
-            onValueChange={handleValueChange}
-            value={value}
-        >
-            <AutomationComposerOptionTrigger
+    const select = (
+        <Select items={items} onValueChange={handleValueChange} value={value}>
+            <AutomationComposerOptionSelectTrigger
                 icon={CalendarDays}
                 labelId={labelId}
             >
-                <ComboboxValue />
-            </AutomationComposerOptionTrigger>
-            <ComboboxPopup aria-label={gt`Choose a day of the month`}>
-                <ComboboxInput
-                    aria-label="Search month days"
-                    placeholder="Day"
-                    size="sm"
-                />
-                <ComboboxEmpty>No matching days</ComboboxEmpty>
-                <ComboboxList>
-                    <ComboboxCollection>
-                        {(option: ScheduleSelectOption<number>) => (
-                            <ComboboxItem
-                                key={option.value}
-                                shouldShowIndicatorLast
-                                value={option.value}
-                            >
-                                {option.label}
-                            </ComboboxItem>
-                        )}
-                    </ComboboxCollection>
-                </ComboboxList>
-            </ComboboxPopup>
-        </Combobox>
+                <SelectValue />
+            </AutomationComposerOptionSelectTrigger>
+            <SelectPopup alignItemWithTrigger={false} aria-label={popupLabel}>
+                {filter ? (
+                    <>
+                        <SelectInput
+                            aria-label={filter.inputLabel}
+                            placeholder={filter.placeholder}
+                        />
+                        <SelectEmpty>{filter.emptyText}</SelectEmpty>
+                    </>
+                ) : null}
+                <SelectList aria-labelledby={labelId}>
+                    {items.map((option) => (
+                        <SelectItem
+                            key={option.value}
+                            shouldShowIndicatorLast
+                            value={option.value}
+                        >
+                            <SelectItemText>{option.label}</SelectItemText>
+                        </SelectItem>
+                    ))}
+                </SelectList>
+            </SelectPopup>
+        </Select>
+    );
+
+    return filter ? (
+        <SelectFilterProvider autoHighlight>{select}</SelectFilterProvider>
+    ) : (
+        select
     );
 }
 
