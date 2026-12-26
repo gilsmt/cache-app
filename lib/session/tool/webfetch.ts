@@ -6,8 +6,6 @@ import { isHttpUrl } from "@/lib/common/url";
 import type { AutomationAgentSource } from "../ai/runner";
 
 const WebFetchInputSchema = z.object({
-    // z.url() fails at WorkflowAgent tool schema compilation with unknown format "uri".
-    // Use a plain string with a runtime check instead.
     url: z
         .string()
         .trim()

@@ -40,7 +40,6 @@
         "@ai-sdk/google": "4.0.149",
         "@ai-sdk/openai": "4.0.144",
         "@ai-sdk/react": "4.0.216",
-        "@ai-sdk/workflow": "2.0.142",
         "@arcjet/next": "1.17.0",
         "@arcjet/redact": "1.17.0",
         "@base-ui/react": "1.10.0",
