@@ -48,7 +48,10 @@ const ArtifactIdsSchema = z.array(ArtifactIdSchema).min(1);
 
 const CreateArtifactNoteInputSchema = z.object({
     createKey: z.uuid(),
-    collectionIds: z.array(ArtifactIdSchema).max(MAX_COLLECTIONS_PER_ITEM),
+    collectionIds: z
+        .array(ArtifactIdSchema)
+        .max(MAX_COLLECTIONS_PER_ITEM)
+        .default([]),
     contentMarkdown: z.string().optional(),
 });
 
@@ -127,11 +130,7 @@ export async function createArtifactNote(input: {
     collectionIds?: string[];
     contentMarkdown?: string;
 }): Promise<ArtifactNoteMutationResult> {
-    const parsed = CreateArtifactNoteInputSchema.safeParse({
-        createKey: input.createKey,
-        collectionIds: input.collectionIds ?? [],
-        contentMarkdown: input.contentMarkdown,
-    });
+    const parsed = CreateArtifactNoteInputSchema.safeParse(input);
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
@@ -366,9 +365,7 @@ export async function trashArtifact(
 export async function trashArtifacts(input: {
     itemIds: string[];
 }): Promise<TrashArtifactsResult> {
-    const parsed = TrashArtifactsInputSchema.safeParse({
-        itemIds: unique(input.itemIds),
-    });
+    const parsed = TrashArtifactsInputSchema.safeParse(input);
     if (!parsed.success) {
         return {
             message: getValidationErrorMessage(
@@ -388,7 +385,7 @@ export async function trashArtifacts(input: {
 
     try {
         const result = await trash.trashArtifacts({
-            itemIds: parsed.data.itemIds,
+            itemIds: unique(parsed.data.itemIds),
             userId: actor.userId,
         });
 
