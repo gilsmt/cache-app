@@ -89,6 +89,7 @@ export default async function LibraryPage() {
                                 connectedIntegrations={connectedIntegrations}
                             />
                             <ErrorBoundary
+                                data-sidebar-collapsible=""
                                 title={<T>Could not load collections</T>}
                             >
                                 <Collections />

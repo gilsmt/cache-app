@@ -16,7 +16,10 @@ export default function ThreadsLayout({ children }: React.PropsWithChildren) {
     return (
         <NewThreadDraftProvider>
             <SidebarNavigation>
-                <ErrorBoundary title={<T>Could not load conversations</T>}>
+                <ErrorBoundary
+                    data-sidebar-collapsible=""
+                    title={<T>Could not load conversations</T>}
+                >
                     <React.Suspense fallback={<ThreadsSidebarSkeleton />}>
                         <ThreadsSidebar />
                     </React.Suspense>
