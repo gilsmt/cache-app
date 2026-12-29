@@ -104,6 +104,7 @@ export function CollectionCreateView({
             </button>
 
             <input
+                aria-label="Collection name"
                 autoComplete="off"
                 className={styles.createNameInput}
                 disabled={isSubmitting}
@@ -117,6 +118,7 @@ export function CollectionCreateView({
             />
 
             <textarea
+                aria-label="Collection description"
                 className={styles.createDescriptionTextarea}
                 disabled={isSubmitting}
                 maxLength={DESCRIPTION_MAX_LENGTH}

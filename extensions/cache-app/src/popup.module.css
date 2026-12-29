@@ -438,8 +438,17 @@
 }
 
 .createNameInput:focus {
-    outline: none;
     border-bottom-color: #0969da;
+}
+
+.createNameInput:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.createNameInput:focus-visible {
+    outline: 2px solid #0969da;
+    outline-offset: 2px;
+    border-radius: 4px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -449,6 +458,10 @@
 
     .createNameInput:focus {
         border-bottom-color: #58a6ff;
+    }
+
+    .createNameInput:focus-visible {
+        outline-color: #58a6ff;
     }
 }
 
@@ -470,13 +483,23 @@
     color: #8b949e;
 }
 
-.createDescriptionTextarea:focus {
+.createDescriptionTextarea:focus:not(:focus-visible) {
     outline: none;
+}
+
+.createDescriptionTextarea:focus-visible {
+    outline: 2px solid #0969da;
+    outline-offset: 2px;
+    border-radius: 4px;
 }
 
 @media (prefers-color-scheme: dark) {
     .createDescriptionTextarea::placeholder {
         color: #656d76;
+    }
+
+    .createDescriptionTextarea:focus-visible {
+        outline-color: #58a6ff;
     }
 }
 

@@ -180,6 +180,7 @@ function SearchField({
     return (
         <div className={styles.searchRow}>
             <input
+                aria-label="Search collections"
                 className={styles.searchInput}
                 disabled={disabled}
                 onChange={(event) => onChange(event.target.value)}
@@ -763,7 +764,11 @@ export default function PopupOverlay(): React.ReactElement {
             className={styles.overlay}
             role="dialog"
         >
-            <div className={styles.overlayBackdrop} onClick={handleClose} />
+            <div
+                aria-hidden="true"
+                className={styles.overlayBackdrop}
+                onClick={handleClose}
+            />
             <div className={styles.overlayPanel}>
                 <PopupPanel onClose={handleClose} tab={tab} />
             </div>

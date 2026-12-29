@@ -5422,6 +5422,7 @@ function CollectionsCreateDialog() {
                                     <Button
                                         className="mr-auto -ml-2"
                                         size="xs"
+                                        type="button"
                                         variant="link"
                                     />
                                 }
