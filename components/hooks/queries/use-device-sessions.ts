@@ -1,39 +1,48 @@
 import useSWR from "swr";
 import { authClient } from "@/lib/auth/client";
 import type { Session } from "@/lib/auth/session";
+import { createLogger } from "@/lib/common/logs/console/logger";
 
-const DEVICE_SESSIONS_SWR_KEY = ["device-sessions"] as const;
+const log = createLogger("use-device-sessions");
+
+const EMPTY_DEVICE_SESSIONS: DeviceSession[] = [];
 
 export interface DeviceSession {
     session: {
         token: string;
     };
-    user: NonNullable<Session>["user"];
+    user: Session["user"];
 }
 
 async function fetchDeviceSessions(): Promise<DeviceSession[]> {
     const result = await authClient.multiSession.listDeviceSessions();
     if (result.error) {
-        throw new Error("Failed to load device sessions.");
+        throw new Error("Failed to load device sessions.", {
+            cause: result.error,
+        });
     }
-    return result.data ?? [];
+    return result.data ?? EMPTY_DEVICE_SESSIONS;
 }
 
-export function useDeviceSessions(isEnabled: boolean) {
-    const {
-        data = [],
-        error,
-        isLoading,
-        mutate,
-    } = useSWR<DeviceSession[], Error>(
-        isEnabled ? DEVICE_SESSIONS_SWR_KEY : null,
-        fetchDeviceSessions
+export function useDeviceSessions(activeAccountSessionToken: string | null) {
+    const { data, error, isLoading, mutate } = useSWR<DeviceSession[], Error>(
+        activeAccountSessionToken
+            ? ["device-sessions", activeAccountSessionToken]
+            : null,
+        fetchDeviceSessions,
+        {
+            keepPreviousData: true,
+            onError: (loadError) => {
+                log.error("Failed to load device sessions", loadError);
+            },
+            shouldRetryOnError: false,
+        }
     );
 
     return {
-        deviceSessions: data,
-        deviceSessionsError: error,
-        isLoadingDeviceSessions: isLoading,
-        refreshDeviceSessions: mutate,
+        data: data ?? EMPTY_DEVICE_SESSIONS,
+        error,
+        isLoading: isLoading && data === undefined,
+        mutate,
     };
 }

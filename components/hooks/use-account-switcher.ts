@@ -17,9 +17,9 @@ const log = createLogger("use-account-switcher");
 export function useAccountSwitcher() {
     const router = useRouter();
     const localizeHref = useLocalizeHref();
-    const { data: activeSession, refetch } = useSession();
+    const { data: activeAccount, refetch } = useSession();
 
-    const [, startAccountChangeTransition] = React.useTransition();
+    const [, startAccountSwitchTransition] = React.useTransition();
     const [isAddingAccount, startAddAccountTransition] = React.useTransition();
     const [pendingSessionToken, setPendingSessionToken] = React.useState<
         null | string
@@ -30,17 +30,16 @@ export function useAccountSwitcher() {
     const [addAccountError, setAddAccountError] = React.useState<unknown>(null);
 
     const {
-        deviceSessions,
-        deviceSessionsError,
-        isLoadingDeviceSessions,
-        refreshDeviceSessions,
-    } = useDeviceSessions(!!activeSession);
+        data: deviceSessions,
+        error: deviceSessionsError,
+        isLoading: isLoadingDeviceSessions,
+    } = useDeviceSessions(activeAccount?.session.token ?? null);
 
     const handleAccountChange = useStableCallback((sessionToken: string) => {
         if (
-            !activeSession ||
+            !activeAccount ||
             pendingSessionToken !== null ||
-            sessionToken === activeSession.session.token
+            sessionToken === activeAccount.session.token
         ) {
             return;
         }
@@ -48,22 +47,22 @@ export function useAccountSwitcher() {
         setPendingSessionToken(sessionToken);
         setSwitchAccountError(null);
 
-        startAccountChangeTransition(async () => {
+        startAccountSwitchTransition(async () => {
             try {
                 const result = await authClient.multiSession.setActive({
                     sessionToken,
                 });
 
                 if (result.error) {
-                    log.error("Failed to switch active session", result.error);
+                    log.error("Failed to switch active account", result.error);
                     setSwitchAccountError(result.error);
                     return;
                 }
 
-                await Promise.all([refetch(), refreshDeviceSessions()]);
+                await refetch();
                 router.refresh();
             } catch (error) {
-                log.error("Failed to switch active session", error);
+                log.error("Failed to switch active account", error);
                 setSwitchAccountError(error);
             } finally {
                 setPendingSessionToken(null);
@@ -98,14 +97,14 @@ export function useAccountSwitcher() {
         deviceSessionsError
     );
 
-    const accountOptions = activeSession
-        ? getAccountOptions(deviceSessions, activeSession)
+    const accounts = activeAccount
+        ? getAccounts(deviceSessions, activeAccount)
         : [];
 
     return {
         accountMenuError,
-        accountOptions,
-        activeSession,
+        accounts,
+        activeAccount,
         handleAccountChange,
         handleAddAccount,
         isAddingAccount,
@@ -115,25 +114,25 @@ export function useAccountSwitcher() {
     };
 }
 
-function getAccountOptions(
+function getAccounts(
     deviceSessions: DeviceSession[],
-    activeSession: Session
+    activeAccount: Session
 ): DeviceSession[] {
-    const hasActiveSession = deviceSessions.some(
+    const hasActiveAccount = deviceSessions.some(
         (deviceSession) =>
-            deviceSession.session.token === activeSession.session.token
+            deviceSession.session.token === activeAccount.session.token
     );
 
-    if (hasActiveSession) {
+    if (hasActiveAccount) {
         return deviceSessions;
     }
 
     return [
         {
             session: {
-                token: activeSession.session.token,
+                token: activeAccount.session.token,
             },
-            user: activeSession.user,
+            user: activeAccount.user,
         },
         ...deviceSessions,
     ];

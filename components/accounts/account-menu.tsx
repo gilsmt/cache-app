@@ -15,6 +15,7 @@ import {
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useHotkeys } from "react-hotkeys-hook";
+import { AccountAvatar, AccountLabel } from "@/components/accounts/account";
 import { AccountDeleteDialogTrigger } from "@/components/accounts/account-delete-dialog";
 import { AccountExportDialogTrigger } from "@/components/accounts/account-export-dialog";
 import { WithSessionOnly } from "@/components/auth/session";
@@ -29,10 +30,8 @@ import {
     useSubscriptionUpgradeAction,
 } from "@/components/billing/subscription";
 import { useDesktopDownloads } from "@/components/hooks/queries/use-desktop-downloads";
-import type { DeviceSession } from "@/components/hooks/queries/use-device-sessions";
 import type { AccountMenuError } from "@/components/hooks/use-account-switcher";
 import { useAccountSwitcher } from "@/components/hooks/use-account-switcher";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorMessage } from "@/components/ui/error-message";
 import { AltKbd, CmdKbd, Kbd } from "@/components/ui/kbd";
@@ -61,7 +60,6 @@ import {
     STATUS_URL,
     SUPPORT_ADDRESS,
 } from "@/lib/common/constants";
-import { getInitials } from "@/lib/common/string";
 import { DESKTOP_ASSETS } from "@/lib/desktop/constants";
 import { detectDesktopPlatform } from "@/lib/desktop/platform";
 import type { DesktopDownload } from "@/lib/desktop/releases";
@@ -133,10 +131,7 @@ export function AccountMenuHeader() {
                 <div className="w-full min-w-0 flex-1 pb-1">
                     <MenuSub>
                         <MenuSubTrigger className="gap-5 rounded-xl">
-                            <AccountIdentityValue
-                                className="text-sm"
-                                user={user}
-                            />
+                            <AccountLabel className="text-sm" user={user} />
                         </MenuSubTrigger>
                         <MenuSubPopup align="end">
                             <MenuGroup>
@@ -233,22 +228,24 @@ export function AccountMenuFooter() {
     );
 }
 
-interface AccountFooterLinkProps {
-    children: React.ReactNode;
-    href: string;
-}
-
-function AccountFooterLink({ children, href }: AccountFooterLinkProps) {
+function AccountFooterLink({
+    className,
+    prefetch = false,
+    rel = "noopener noreferrer",
+    target = "_blank",
+    ...props
+}: React.ComponentProps<typeof Link>) {
     return (
         <Link
-            className={buttonVariants({ size: "xs", variant: "ghost" })}
-            href={href}
-            prefetch={false}
-            rel="noopener noreferrer"
-            target="_blank"
-        >
-            {children}
-        </Link>
+            {...props}
+            className={cn(
+                buttonVariants({ size: "xs", variant: "ghost" }),
+                className
+            )}
+            prefetch={prefetch}
+            rel={rel}
+            target={target}
+        />
     );
 }
 
@@ -289,43 +286,11 @@ function AccountMenuTriggerSkeleton() {
     );
 }
 
-interface AccountIdentityProps {
-    user: DeviceSession["user"];
-}
-
-function AccountAvatar({ user }: AccountIdentityProps) {
-    return (
-        <Avatar aria-hidden className="size-5.5 rounded-md">
-            <AvatarImage alt="" src={user.image ?? undefined} />
-            <AvatarFallback className="rounded-md text-xs">
-                {getInitials(user.name, user.email)}
-            </AvatarFallback>
-        </Avatar>
-    );
-}
-
-interface AccountIdentityValueProps extends AccountIdentityProps {
-    className?: string;
-}
-
-function AccountIdentityValue({ user, className }: AccountIdentityValueProps) {
-    return (
-        <span className={cn("min-w-0", className)}>
-            <span className="block truncate font-medium">
-                {user.name ?? <T>Cache account</T>}
-            </span>
-            <span className="text-muted-foreground block truncate text-xs">
-                {user.email}
-            </span>
-        </span>
-    );
-}
-
 function AccountSwitcherSubMenuContent() {
     const {
         accountMenuError,
-        accountOptions,
-        activeSession,
+        accounts,
+        activeAccount,
         handleAccountChange,
         handleAddAccount,
         isAddingAccount,
@@ -334,7 +299,7 @@ function AccountSwitcherSubMenuContent() {
         switchAccountError,
     } = useAccountSwitcher();
 
-    if (!activeSession || isLoadingDeviceSessions) {
+    if (!activeAccount || isLoadingDeviceSessions) {
         return (
             <MenuItem disabled>
                 <LoaderCircle className="text-muted-foreground size-4 animate-spin" />
@@ -348,9 +313,9 @@ function AccountSwitcherSubMenuContent() {
             <MenuRadioGroup
                 disabled={!!pendingSessionToken}
                 onValueChange={handleAccountChange}
-                value={activeSession.session.token}
+                value={activeAccount.session.token}
             >
-                {accountOptions.map((deviceSession) => {
+                {accounts.map((deviceSession) => {
                     const accountLabel =
                         deviceSession.user.name ?? deviceSession.user.email;
                     const isPendingSession =
@@ -365,10 +330,7 @@ function AccountSwitcherSubMenuContent() {
                         >
                             <span className="flex min-w-0 items-center gap-2">
                                 <AccountAvatar user={deviceSession.user} />
-                                <AccountIdentityValue
-                                    className="flex-1"
-                                    user={deviceSession.user}
-                                />
+                                <AccountLabel user={deviceSession.user} />
                                 {isPendingSession ? (
                                     <LoaderCircle className="text-muted-foreground ml-auto size-4 animate-spin" />
                                 ) : null}
@@ -509,6 +471,7 @@ function DesktopDownloadMenuItem({
 
 function AccountMenuUpgradeItem() {
     const action = useSubscriptionUpgradeAction();
+
     return (
         <AccountBillingActionItem {...action}>
             <T>Upgrade to Pro</T>
@@ -518,6 +481,7 @@ function AccountMenuUpgradeItem() {
 
 function AccountMenuBillingItem() {
     const action = useSubscriptionBillingPortalAction();
+
     return (
         <AccountBillingActionItem {...action}>
             <T>Billing</T>
