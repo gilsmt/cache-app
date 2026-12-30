@@ -81,7 +81,7 @@ export async function executeConnectBehavior(
     behavior: OAuthLinkConnectBehavior,
     localizeHref: ReturnType<typeof useLocalizeHref>
 ) {
-    const linkSocialResponse = await authClient.linkSocial({
+    const result = await authClient.linkSocial({
         callbackURL: localizeHref(behavior.callbackURL),
         disableRedirect: true,
         errorCallbackURL: localizeHref(behavior.errorCallbackURL),
@@ -95,29 +95,26 @@ export async function executeConnectBehavior(
         }),
     });
 
-    if (linkSocialResponse.error) {
+    if (result.error) {
         throw new IntegrationConnectionError(
             {
-                cause: linkSocialResponse.error,
-                message:
-                    linkSocialResponse.error.message ??
-                    CONNECTION_FLOW_ERROR_MESSAGE,
+                cause: result.error,
+                message: result.error.message ?? CONNECTION_FLOW_ERROR_MESSAGE,
                 operation: "executeConnectBehavior.oauthLink",
             },
-            { cause: linkSocialResponse.error }
+            { cause: result.error }
         );
     }
 
-    const url =
-        linkSocialResponse.data?.url ?? extractRedirectUrl(linkSocialResponse);
+    const url = result.data?.url ?? extractRedirectUrl(result);
     if (!url) {
         throw new IntegrationConnectionError(
             {
-                cause: linkSocialResponse,
+                cause: result,
                 message: CONNECTION_FLOW_ERROR_MESSAGE,
                 operation: "executeConnectBehavior.oauthLink",
             },
-            { cause: linkSocialResponse }
+            { cause: result }
         );
     }
 

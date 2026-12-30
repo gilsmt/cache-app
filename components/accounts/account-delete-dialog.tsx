@@ -28,12 +28,11 @@ const log = createLogger("accounts:delete-account-dialog");
 async function signOutDeletedAccount() {
     // Best effort: the account is already deleted, so sign-out failure must not block the redirect.
     try {
-        const signOutResult = await authClient.signOut();
-
-        if (signOutResult?.error) {
+        const result = await authClient.signOut();
+        if (result?.error) {
             log.error("signOut after account deletion failed", {
-                code: signOutResult.error.code,
-                status: signOutResult.error.status,
+                code: result.error.code,
+                status: result.error.status,
             });
         }
     } catch (error) {

@@ -50,6 +50,7 @@ export function startGoogleOneTap(
 
         try {
             const { credential } = GOOGLE_CREDENTIAL_SCHEMA.parse(response);
+
             const result = await authClient.$fetch("/one-tap/callback", {
                 body: { callbackURL, idToken: credential },
                 method: "POST",

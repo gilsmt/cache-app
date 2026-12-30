@@ -20,6 +20,7 @@ export function SessionDesktopRedirect() {
     const { replace } = useRouter();
     const localizeHref = useLocalizeHref();
     const { isDesktopApp } = useDesktopApp();
+
     const signInHref = localizeHref("/signin");
 
     React.useEffect(() => {
