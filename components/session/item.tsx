@@ -1181,7 +1181,7 @@ function ItemCardDetails() {
             </CollapsibleTrigger>
             <CollapsiblePanel className="text-muted-foreground px-2.5 text-[11px]">
                 {shouldShowFullTitle ? (
-                    <p className="wrap-break-words text-foreground max-w-52 py-0.5 whitespace-normal">
+                    <p className="text-foreground max-w-52 py-0.5 whitespace-normal">
                         {displayTitle}
                     </p>
                 ) : null}

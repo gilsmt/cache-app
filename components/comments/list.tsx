@@ -208,7 +208,7 @@ function CommentsListItemBody({
         <p
             {...props}
             className={cn(
-                "wrap-break-words text-foreground text-sm whitespace-pre-wrap",
+                "text-foreground text-sm whitespace-pre-wrap",
                 className
             )}
         />

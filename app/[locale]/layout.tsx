@@ -122,6 +122,7 @@ export const viewport: Viewport = {
 };
 
 const inter = Inter({
+    style: ["normal", "italic"],
     subsets: ["latin"],
     variable: "--font-inter",
 });
@@ -135,7 +136,7 @@ export default async function LocaleLayout(props: React.PropsWithChildren) {
 
     return (
         <html
-            className={`${inter.variable} h-full scrollbar-gutter-stable antialiased`}
+            className={inter.variable}
             dir="ltr"
             lang={locale}
             suppressHydrationWarning

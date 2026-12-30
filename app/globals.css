@@ -1,9 +1,8 @@
 @charset "utf-8";
+
 @import "tailwindcss";
 @import "shadcn/tailwind.css";
-
 @import "react-medium-image-zoom/dist/styles.css";
-
 @import "@pierre/words/styles.css" layer(components);
 
 /* ── Dark-mode variant ── */
@@ -18,7 +17,7 @@
         "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans",
         "Helvetica Neue", ui-sans-serif, system-ui;
     --font-mono:
-        ui-monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
         "Liberation Mono", "Courier New", monospace;
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
@@ -55,116 +54,103 @@
         linear 1 both;
 }
 
-/* ── Design tokens (light) ── */
-:root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.96 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.96 0 0);
-    --muted-foreground: oklch(0.6 0 0);
-    --accent: oklch(0.96 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.55 0.22 27);
-    --destructive-foreground: oklch(0.45 0.18 27);
-    --border: oklch(0.92 0 0);
-    --input: oklch(0.92 0 0);
-    --ring: oklch(0.55 0.2 262);
-    --radius: 0.625rem;
-    --info: oklch(0.62 0.19 255);
-    --info-foreground: oklch(0.45 0.16 255);
-    --success: oklch(0.65 0.15 160);
-    --success-foreground: oklch(0.42 0.12 160);
-    --warning: oklch(0.75 0.15 75);
-    --warning-foreground: oklch(0.48 0.12 60);
-    --gradient-wave-base: oklch(0.2 0 0);
-
-    font-synthesis: none;
-    word-break: break-word;
-    color-scheme: light;
-    text-rendering: optimizeLegibility;
-}
-
-/* ── Design tokens (dark) ── */
-.dark {
-    --background: oklch(0 0 0);
-    --foreground: oklch(0.97 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.97 0 0);
-    --popover: oklch(0.17 0 0);
-    --popover-foreground: oklch(0.97 0 0);
-    --primary: oklch(0.97 0 0);
-    --primary-foreground: oklch(0.2 0 0);
-    --secondary: oklch(0.24 0 0);
-    --secondary-foreground: oklch(0.97 0 0);
-    --muted: oklch(0.24 0 0);
-    --muted-foreground: oklch(0.7 0 0);
-    --accent: oklch(0.24 0 0);
-    --accent-foreground: oklch(0.97 0 0);
-    --destructive: oklch(0.65 0.2 25);
-    --destructive-foreground: oklch(0.78 0.12 25);
-    --border: oklch(1 0 0 / 5%);
-    --input: oklch(1 0 0 / 13%);
-    --ring: oklch(0.62 0.18 262);
-    --info: oklch(0.68 0.15 255);
-    --info-foreground: oklch(0.78 0.1 255);
-    --success: oklch(0.7 0.14 160);
-    --success-foreground: oklch(0.8 0.1 160);
-    --warning: oklch(0.78 0.14 80);
-    --warning-foreground: oklch(0.86 0.1 85);
-    --gradient-wave-base: oklch(0.97 0 0);
-
-    color-scheme: dark;
-}
-
 /* ── Base styles ── */
 @layer base {
+    /* ── Design tokens (light) ── */
+    :root {
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --card: oklch(1 0 0);
+        --card-foreground: oklch(0.145 0 0);
+        --popover: oklch(1 0 0);
+        --popover-foreground: oklch(0.145 0 0);
+        --primary: oklch(0.205 0 0);
+        --primary-foreground: oklch(0.985 0 0);
+        --secondary: oklch(0.96 0 0);
+        --secondary-foreground: oklch(0.205 0 0);
+        --muted: oklch(0.96 0 0);
+        --muted-foreground: oklch(0.6 0 0);
+        --accent: oklch(0.96 0 0);
+        --accent-foreground: oklch(0.205 0 0);
+        --destructive: oklch(0.55 0.22 27);
+        --destructive-foreground: oklch(0.45 0.18 27);
+        --border: oklch(0.92 0 0);
+        --input: oklch(0.92 0 0);
+        --ring: oklch(0.55 0.2 262);
+        --radius: 0.625rem;
+        --info: oklch(0.62 0.19 255);
+        --info-foreground: oklch(0.45 0.16 255);
+        --success: oklch(0.65 0.15 160);
+        --success-foreground: oklch(0.42 0.12 160);
+        --warning: oklch(0.75 0.15 75);
+        --warning-foreground: oklch(0.48 0.12 60);
+        --gradient-wave-base: oklch(0.2 0 0);
+
+        color-scheme: light;
+    }
+
+    /* ── Design tokens (dark) ── */
+    .dark {
+        --background: oklch(0 0 0);
+        --foreground: oklch(0.97 0 0);
+        --card: oklch(0.145 0 0);
+        --card-foreground: oklch(0.97 0 0);
+        --popover: oklch(0.17 0 0);
+        --popover-foreground: oklch(0.97 0 0);
+        --primary: oklch(0.97 0 0);
+        --primary-foreground: oklch(0.2 0 0);
+        --secondary: oklch(0.24 0 0);
+        --secondary-foreground: oklch(0.97 0 0);
+        --muted: oklch(0.24 0 0);
+        --muted-foreground: oklch(0.7 0 0);
+        --accent: oklch(0.24 0 0);
+        --accent-foreground: oklch(0.97 0 0);
+        --destructive: oklch(0.65 0.2 25);
+        --destructive-foreground: oklch(0.78 0.12 25);
+        --border: oklch(1 0 0 / 5%);
+        --input: oklch(1 0 0 / 13%);
+        --ring: oklch(0.62 0.18 262);
+        --info: oklch(0.68 0.15 255);
+        --info-foreground: oklch(0.78 0.1 255);
+        --success: oklch(0.7 0.14 160);
+        --success-foreground: oklch(0.8 0.1 160);
+        --warning: oklch(0.78 0.14 80);
+        --warning-foreground: oklch(0.86 0.1 85);
+        --gradient-wave-base: oklch(0.97 0 0);
+
+        color-scheme: dark;
+    }
+
     * {
         @apply border-border outline-ring/50;
     }
 
     html,
     body {
-        touch-action: manipulation;
-        scrollbar-width: thin;
-        scrollbar-color: color-mix(in oklab, var(--foreground) 20%, transparent)
-            transparent;
-        font-feature-settings: "case" on;
-        font-variation-settings: "opsz" auto;
-        min-height: 100%;
+        min-height: 100dvh;
         overflow-x: clip;
-        tab-size: 4;
-        -webkit-touch-callout: none;
-        -webkit-text-decoration-skip-ink: auto;
-        text-decoration-skip-ink: auto;
-        font-synthesis-weight: none;
+        background-color: var(--background);
     }
 
     html {
         @apply font-sans;
-        overflow-y: auto;
+        color: var(--foreground);
+        touch-action: manipulation;
+        font-synthesis-weight: none;
+        text-size-adjust: 100%;
+        scrollbar-gutter: stable;
+        overflow-wrap: break-word;
+        dynamic-range-limit: standard;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
         -webkit-tap-highlight-color: transparent;
         -webkit-text-size-adjust: 100%;
-        text-size-adjust: 100%;
-        scrollbar-gutter: stable;
     }
 
     body {
         position: relative;
-        min-height: 100dvh;
-        padding-inline-start: env(safe-area-inset-left, 0px);
-        padding-inline-end: env(safe-area-inset-right, 0px);
-        color: var(--foreground);
-        overflow-wrap: anywhere;
-        background-color: var(--background);
+        padding-right: env(safe-area-inset-right, 0px);
+        padding-left: env(safe-area-inset-left, 0px);
         isolation: isolate;
     }
 
@@ -176,7 +162,7 @@
         right: 0;
         left: 0;
         pointer-events: none;
-        background: var(--background);
+        background-color: var(--background);
     }
     .edge-top {
         top: 0;
@@ -195,13 +181,6 @@
 
     svg {
         flex-shrink: 0;
-        vertical-align: middle;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-    }
-
-    svg path {
-        shape-rendering: geometricPrecision;
     }
 
     h1,
@@ -217,46 +196,18 @@
         text-wrap: pretty;
     }
 
-    a,
     button,
-    select,
     summary,
-    img,
-    picture,
-    video,
-    audio,
-    canvas,
-    svg,
-    iframe,
-    embed,
-    object,
     [type="button"],
-    [type="file"],
-    [type="image"],
     [type="reset"],
-    [type="submit"],
-    [type="checkbox"],
-    [type="color"],
-    [type="radio"],
-    [type="range"],
-    [draggable] {
-        @apply select-none drag-none;
+    [type="submit"] {
+        @apply select-none;
     }
 
     img,
     picture,
-    video,
-    canvas,
-    iframe,
-    embed,
-    object {
-        dynamic-range-limit: standard;
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-        html {
-            interpolate-size: allow-keywords;
-        }
+    svg {
+        @apply select-none drag-none;
     }
 }
 
@@ -288,13 +239,11 @@
         outline: 2px solid Highlight;
         outline-offset: -2px;
     }
-}
 
-/* Shimmer paints text via a clipped gradient; forced colors strip backgrounds. */
-@media (forced-colors: active) {
     .shimmer {
         -webkit-text-fill-color: currentColor;
         background-image: none;
+        animation: none;
     }
 }
 
@@ -379,12 +328,9 @@
         pointer-events: none;
         content: "";
         background-color: var(--muted);
-        opacity: 1;
-        -webkit-mask-image: url(/texture-screen-light.webp);
         mask-image: url(/texture-screen-light.webp);
         mask-mode: luminance;
         mask-repeat: no-repeat;
-        -webkit-mask-position: var(--texture-position, 36% 9%);
         mask-position: var(--texture-position, 36% 9%);
         mask-size: 300% auto;
     }
@@ -403,30 +349,8 @@
     corner-shape: superellipse(1.2);
 }
 
-@utility content-auto {
-    content-visibility: auto;
-}
-
 @utility drag-none {
-    user-select: none;
     -webkit-user-drag: none;
-    -khtml-user-drag: none;
-    -moz-user-drag: none;
-    -o-user-drag: none;
-
-    &[alt] {
-        color: transparent;
-    }
-}
-
-@utility draggable-ui {
-    -webkit-app-region: drag;
-    app-region: drag;
-}
-
-@utility draggable-none {
-    -webkit-app-region: no-drag;
-    app-region: no-drag;
 }
 
 /* Suppress transitions during theme flips (applied by use-theme.ts). */
@@ -434,10 +358,7 @@ html.no-transitions,
 html.no-transitions *,
 html.no-transitions *::before,
 html.no-transitions *::after {
-    transition-delay: 0s !important;
-    transition-duration: 0s !important;
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
+    transition: none !important;
 }
 
 :root[data-keyboard-platform="apple"] .kbd-other,

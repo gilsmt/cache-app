@@ -522,6 +522,8 @@ export function CheckmarkIcon({
             height="24"
             role="img"
             stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             strokeWidth="2"
             viewBox="0 0 24 24"
             width="24"
