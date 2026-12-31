@@ -17,10 +17,14 @@ import { getErrorMessage } from "@/lib/common/error";
 const GOOGLE_SIGN_IN_ERROR_MESSAGE = "Could not start Google sign-in.";
 
 interface SignInButtonProps {
+    errorCallbackPath?: "/" | "/signin";
     hasServerSession: boolean;
 }
 
-export function SignInButton({ hasServerSession }: SignInButtonProps) {
+export function SignInButton({
+    errorCallbackPath = "/",
+    hasServerSession,
+}: SignInButtonProps) {
     const router = useRouter();
     const localizeHref = useLocalizeHref();
 
@@ -41,20 +45,26 @@ export function SignInButton({ hasServerSession }: SignInButtonProps) {
                     className={buttonVariants({ size: "xl" })}
                     href="/library"
                 >
-                    Go to my library
+                    <T>Go to my library</T>
                     <ChevronRight aria-hidden className="size-4" />
                 </Link>
                 <span className="text-muted-foreground mx-auto hidden text-center text-xs md:block">
-                    Press <Kbd>P</Kbd>
+                    <T>
+                        Press <Kbd>P</Kbd>
+                    </T>
                 </span>
             </div>
         );
     }
 
-    return <GoogleSignInButton />;
+    return <GoogleSignInButton errorCallbackPath={errorCallbackPath} />;
 }
 
-function GoogleSignInButton() {
+interface GoogleSignInButtonProps {
+    errorCallbackPath: "/" | "/signin";
+}
+
+function GoogleSignInButton({ errorCallbackPath }: GoogleSignInButtonProps) {
     const localizeHref = useLocalizeHref();
     const [isPending, startTransition] = React.useTransition();
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -65,7 +75,7 @@ function GoogleSignInButton() {
             try {
                 const result = await authClient.signIn.social({
                     callbackURL: localizeHref("/library"),
-                    errorCallbackURL: localizeHref("/"),
+                    errorCallbackURL: localizeHref(errorCallbackPath),
                     provider: "google",
                 });
 

@@ -59,6 +59,7 @@ import {
     SidePanelTrigger,
 } from "@/components/artifacts/panel";
 import { ItemPreviewSkeleton } from "@/components/artifacts/preview";
+import { AuthCallbackErrorAlert } from "@/components/auth/callback-error";
 import {
     BlockPaywallBanner,
     InlinePaywallBanner,
@@ -5270,6 +5271,7 @@ export function ItemsList({
                                         />
                                     )}
                                 </PaletteSuggestionsList>
+                                <AuthCallbackErrorAlert context="library" />
                                 {isPreviewOnly ? <InlinePaywallBanner /> : null}
                                 <AgentViewBar
                                     key={

@@ -3,6 +3,7 @@ import Link from "gt-next/link";
 import { getGT, getLocale } from "gt-next/server";
 import type { Metadata } from "next";
 import { buildPageMetadata } from "@/app/metadata";
+import { AuthCallbackErrorAlert } from "@/components/auth/callback-error";
 import { SignInButton } from "@/components/auth/sign-in";
 import { BrandIcon } from "@/components/brand/icon";
 import { PageShell } from "@/components/ui/page-shell";
@@ -49,7 +50,11 @@ export default async function SignInPage() {
                             <T>Sign up or log in to continue</T>
                         </p>
                     </div>
-                    <SignInButton hasServerSession={!!session} />
+                    <SignInButton
+                        errorCallbackPath="/signin"
+                        hasServerSession={!!session}
+                    />
+                    <AuthCallbackErrorAlert context="sign-in" />
                 </div>
             </div>
             <div className="flex flex-wrap justify-center gap-4 pb-5 md:gap-6">

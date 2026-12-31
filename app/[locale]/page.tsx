@@ -18,6 +18,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import type * as React from "react";
 import { buildPageMetadata } from "@/app/metadata";
+import { AuthCallbackErrorAlert } from "@/components/auth/callback-error";
 import { GoogleOneTapTrigger, SessionStatus } from "@/components/auth/session";
 import { SignInButton } from "@/components/auth/sign-in";
 import { BrandIcon } from "@/components/brand/icon";
@@ -218,6 +219,7 @@ export default async function Home() {
                             </p>
                         </T>
                         <SignInButton hasServerSession={!!session} />
+                        <AuthCallbackErrorAlert context="sign-in" />
                         <SessionStatus serverSession={session} />
                     </SidebarContent>
                     <SidebarFooter>
