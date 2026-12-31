@@ -1,7 +1,9 @@
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { betterAuth } from "better-auth/minimal";
 import { nextCookies } from "better-auth/next-js";
-import { genericOAuth, multiSession, oneTap } from "better-auth/plugins";
+import { genericOAuth } from "better-auth/plugins/generic-oauth";
+import { multiSession } from "better-auth/plugins/multi-session";
+import { oneTap } from "better-auth/plugins/one-tap";
 import { serverEnv } from "@/env/server";
 import { APP_NAME } from "@/lib/common/constants";
 import { listIntegrationAccountProviderIds } from "@/lib/integrations/registry";
@@ -65,7 +67,6 @@ function createAuth() {
             provider: "postgresql",
             transaction: true,
         }),
-        emailAndPassword: { enabled: false },
         plugins: [
             i18nPlugin(),
             multiSession(),

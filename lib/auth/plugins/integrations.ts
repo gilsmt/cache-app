@@ -1,4 +1,4 @@
-import type { GenericOAuthConfig } from "better-auth/plugins";
+import type { GenericOAuthConfig } from "better-auth/plugins/generic-oauth";
 import * as z from "zod";
 import { serverEnv } from "@/env/server";
 import { APP_NAME } from "@/lib/common/constants";

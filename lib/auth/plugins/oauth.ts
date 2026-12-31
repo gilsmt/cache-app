@@ -2,7 +2,7 @@ import type { OAuth2Tokens } from "@better-auth/core/oauth2";
 import type {
     GenericOAuthConfig,
     GenericOAuthUserInfo,
-} from "better-auth/plugins";
+} from "better-auth/plugins/generic-oauth";
 import type * as z from "zod";
 import { getErrorMessage } from "@/lib/common/error";
 import { createLogger } from "@/lib/common/logs/console/logger";
