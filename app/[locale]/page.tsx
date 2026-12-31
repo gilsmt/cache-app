@@ -18,11 +18,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import type * as React from "react";
 import { buildPageMetadata } from "@/app/metadata";
-import {
-    GoogleOneTapTrigger,
-    SessionDesktopRedirect,
-    SessionStatus,
-} from "@/components/auth/session";
+import { GoogleOneTapTrigger, SessionStatus } from "@/components/auth/session";
 import { SignInButton } from "@/components/auth/sign-in";
 import { BrandIcon } from "@/components/brand/icon";
 import { BrandLogo } from "@/components/brand/logo";
@@ -195,12 +191,10 @@ export async function generateMetadata({
 }
 
 export default async function Home() {
-    const session = await getServerSession();
-    const gt = await getGT();
+    const [session, gt] = await Promise.all([getServerSession(), getGT()]);
 
     return (
         <PageShell>
-            <SessionDesktopRedirect />
             <JsonLdScript data={HOME_JSON_LD} />
             <GoogleOneTapTrigger />
             <article className="flex flex-1 flex-col gap-8 lg:flex-row lg:justify-between">

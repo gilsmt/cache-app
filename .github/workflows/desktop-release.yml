@@ -36,7 +36,7 @@ permissions:
 
 env:
     APP_NAME: Cache
-    APP_URL: https://www.cachd.app
+    APP_URL: https://www.cachd.app/library
     APP_ICON: https://www.cachd.app/web-app-manifest-512x512.png
     APP_WIDTH: "1280"
     APP_HEIGHT: "860"
