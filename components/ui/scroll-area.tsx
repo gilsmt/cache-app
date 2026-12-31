@@ -3,18 +3,13 @@
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 import { cn } from "cn";
 
-interface ScrollAreaProps extends ScrollAreaPrimitive.Root.Props {
-    viewportClassName?: string;
-}
-
 export function ScrollArea({
     children,
-    viewportClassName,
     ...props
-}: ScrollAreaProps) {
+}: ScrollAreaPrimitive.Root.Props) {
     return (
         <ScrollAreaRoot {...props}>
-            <ScrollAreaViewport className={viewportClassName}>
+            <ScrollAreaViewport>
                 <ScrollAreaPrimitive.Content
                     className="min-h-full w-full min-w-0"
                     data-slot="scroll-area-content"
@@ -36,7 +31,7 @@ export function ScrollAreaRoot({
     return (
         <ScrollAreaPrimitive.Root
             {...props}
-            className={cn("size-full min-h-0", className)}
+            className={cn("flex size-full min-h-0 flex-col", className)}
             data-slot="scroll-area"
         />
     );
@@ -50,7 +45,7 @@ export function ScrollAreaViewport({
         <ScrollAreaPrimitive.Viewport
             {...props}
             className={cn(
-                "focus-visible:ring-ring focus-visible:ring-offset-background h-full overscroll-none rounded-[inherit] transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-offset-1",
+                "focus-visible:ring-ring focus-visible:ring-offset-background h-full min-h-0 overscroll-none rounded-[inherit] transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-offset-1",
                 "mask-t-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-start,0px)))] mask-r-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-end,0px)))] mask-b-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-end,0px)))] mask-l-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-start,0px)))] [--fade-size:1.5rem]",
                 className
             )}

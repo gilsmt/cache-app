@@ -255,10 +255,7 @@ function ShortcutsDialogContent({
             <AutocompleteEmpty>
                 <T>No shortcuts found</T>
             </AutocompleteEmpty>
-            <AutocompleteList
-                className="not-empty:px-0"
-                shouldUseScrollArea={false}
-            >
+            <AutocompleteList className="not-empty:px-0">
                 {(group: ShortcutGroup) => (
                     <AutocompleteGroup items={group.items} key={group.name}>
                         <AutocompleteGroupLabel className="text-foreground px-2 pt-3 pb-2 text-sm font-medium">

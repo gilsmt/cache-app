@@ -7,7 +7,6 @@ import { cn } from "cn";
 import type * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
 export const useAutocompleteFilter: typeof AutocompletePrimitive.useFilter =
     AutocompletePrimitive.useFilter;
@@ -150,7 +149,7 @@ export function AutocompletePopup({
                 <AutocompletePrimitive.Popup
                     {...props}
                     className={cn(
-                        "squircle before:squircle bg-popover relative w-full max-w-(--available-width) min-w-(--anchor-width) origin-(--transform-origin) rounded-xl border shadow-lg/8 outline-none not-dark:bg-clip-padding before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
+                        "squircle before:squircle bg-popover relative flex max-h-(--available-height) w-full max-w-(--available-width) min-w-(--anchor-width) origin-(--transform-origin) flex-col rounded-xl border shadow-lg/8 outline-none not-dark:bg-clip-padding before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
                         className
                     )}
                     data-slot="autocomplete-popup"
@@ -160,34 +159,20 @@ export function AutocompletePopup({
     );
 }
 
-interface AutocompleteListProps extends AutocompletePrimitive.List.Props {
-    /** Set to false when a parent scroll area owns scrolling. */
-    shouldUseScrollArea?: boolean;
-}
-
 export function AutocompleteList({
     className,
-    shouldUseScrollArea = true,
     ...props
-}: AutocompleteListProps) {
-    const list = (
+}: AutocompletePrimitive.List.Props) {
+    return (
         <AutocompletePrimitive.List
             {...props}
             className={cn(
-                shouldUseScrollArea &&
-                    "max-h-[min(32rem,var(--available-height))] outline-0 in-data-has-overflow-y:pe-3",
-                "outline-0 not-empty:scroll-py-2 not-empty:p-2",
+                "outline-0 not-empty:scroll-py-2 not-empty:p-2 in-[[data-slot=autocomplete-popup]]:max-h-[min(32rem,var(--available-height))] in-[[data-slot=autocomplete-popup]_[data-has-overflow-y]]:pe-3",
                 className
             )}
             data-slot="autocomplete-list"
         />
     );
-
-    if (!shouldUseScrollArea) {
-        return list;
-    }
-
-    return <ScrollArea>{list}</ScrollArea>;
 }
 
 export function AutocompleteItem({
@@ -243,7 +228,7 @@ export function AutocompleteEmpty({
         <AutocompletePrimitive.Empty
             {...props}
             className={cn(
-                "text-muted-foreground text-center text-base not-empty:p-2 not-empty:py-6 sm:text-sm",
+                "text-muted-foreground shrink-0 text-center text-base not-empty:p-2 not-empty:py-6 sm:text-sm",
                 className
             )}
             data-slot="autocomplete-empty"

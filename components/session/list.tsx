@@ -5116,20 +5116,22 @@ export function ItemsList({
                                                 <AutocompleteEmpty>
                                                     <T>No matching commands</T>
                                                 </AutocompleteEmpty>
-                                                <AutocompleteList className="max-w-2xl">
-                                                    {(
-                                                        group: ComposerCommandGroup,
-                                                        index: number
-                                                    ) => (
-                                                        <ComposerCommandSection
-                                                            group={group}
-                                                            key={
-                                                                group.label ??
-                                                                `composer-group-${index}`
-                                                            }
-                                                        />
-                                                    )}
-                                                </AutocompleteList>
+                                                <ScrollArea>
+                                                    <AutocompleteList className="max-w-2xl">
+                                                        {(
+                                                            group: ComposerCommandGroup,
+                                                            index: number
+                                                        ) => (
+                                                            <ComposerCommandSection
+                                                                group={group}
+                                                                key={
+                                                                    group.label ??
+                                                                    `composer-group-${index}`
+                                                                }
+                                                            />
+                                                        )}
+                                                    </AutocompleteList>
+                                                </ScrollArea>
                                             </AutocompletePopup>
                                             <AssistantResponseAnnouncement
                                                 response={assistantResponse}

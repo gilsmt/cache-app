@@ -301,7 +301,7 @@ export function ComboboxList({
     ...props
 }: ComboboxPrimitive.List.Props) {
     return (
-        <ScrollArea className="flex flex-col" viewportClassName="min-h-0">
+        <ScrollArea>
             <ComboboxPrimitive.List
                 {...props}
                 className={cn(
