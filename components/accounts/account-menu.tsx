@@ -324,7 +324,7 @@ function AccountSwitcherSubMenuContent() {
                     return (
                         <MenuRadioItem
                             closeOnClick={false}
-                            key={deviceSession.user.id}
+                            key={deviceSession.session.token}
                             label={accountLabel}
                             value={deviceSession.session.token}
                         >

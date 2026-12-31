@@ -134,7 +134,9 @@ function getAccounts(
             },
             user: activeAccount.user,
         },
-        ...deviceSessions,
+        ...deviceSessions.filter(
+            (deviceSession) => deviceSession.user.id !== activeAccount.user.id
+        ),
     ];
 }
 
