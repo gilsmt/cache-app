@@ -7,6 +7,7 @@ import { APP_NAME } from "@/lib/common/constants";
 import { listIntegrationAccountProviderIds } from "@/lib/integrations/registry";
 import { prisma } from "@/prisma";
 import { getGoogleSocialProvider } from "./plugins/google";
+import { googleOnlyAuthPlugin } from "./plugins/google-only";
 import { googlePhotosPlugin } from "./plugins/google-photos";
 import { i18nPlugin } from "./plugins/i18n";
 import {
@@ -64,9 +65,11 @@ function createAuth() {
             provider: "postgresql",
             transaction: true,
         }),
+        emailAndPassword: { enabled: false },
         plugins: [
             i18nPlugin(),
             multiSession(),
+            googleOnlyAuthPlugin(),
             oneTap({ clientId: google.clientId }),
             genericOAuth({ config: integrationsOAuthConfig }),
             googlePhotosPlugin(),
@@ -82,21 +85,8 @@ function createAuth() {
             freshAge: 60 * 60,
             updateAge: 60 * 60 * 24,
         },
-        socialProviders: {
-            google,
-        },
+        socialProviders: { google },
         trustedOrigins,
-        user: {
-            deleteUser: { enabled: true },
-            validateUserInfo: ({ source }) => {
-                if (
-                    source.method === "oauth" &&
-                    source.action === "sign-in" &&
-                    source.oauth?.providerId !== "google"
-                ) {
-                    return { error: "integration_sign_in_disabled" };
-                }
-            },
-        },
+        user: { deleteUser: { enabled: true } },
     });
 }
